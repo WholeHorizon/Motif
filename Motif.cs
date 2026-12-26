@@ -23,7 +23,7 @@ using Dalamud.Plugin.Services;
 using Dalamud.Game.Command;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-[assembly:System.Reflection.AssemblyVersion("0.11.0.2")]
+[assembly:System.Reflection.AssemblyVersion("0.11.0.3")]
 namespace Motif;
 // Scan results describe a file and its targets. Multiple race variants may refer to one physical file.
 // Keep per-user edits in MovementLink so a rescan cannot erase a nickname or explicit ID.
@@ -1833,6 +1833,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  string settingsTab="Appearance";
  bool announceUpdate,showChangelog;
  static readonly (string Title,string Detail)[] Releases=[
+ ("0.11.0.3   /   Shared dance links","New exports distinguish mod variants on the same emote. Review standard emote warnings and local Wardrobe matches. Emote Replacements explains failed preparation."),
  ("0.11.0.2   /   PlayerSync diagnostics and Yuuki","Enable Watch PlayerSync uploads before preparation to include local upload attempts and timing in diagnostics. Choose Yuuki for black and crimson or Cherry Blossom for pink. Find filtered idle and pose replacements under More filters > All animations."),
  ("0.11.0.1   /   Quick Set, countdown and Wardrobe","Quick Set checks animation lengths before generating. Choose Full Dances, Match Songs or Variety. Choose a 3, 6, 10 or 15 second PlayerSync countdown in Run Set. Choose separately whether to restore your outfit on early stop and at the scheduled end. Restoration now requests a reset of extra advanced footwear dyes."),
  ("0.11.0   /   Portable routines and notes","Share .motif routines, review local matches and open a new copy. Keep set notes handy in the Mini Player and private studio notes in Motif Sets. Tour sharing from Motif Sets. Diagnostics flag possible soundtrack interruptions after a local redraw."),
@@ -7731,7 +7732,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }
  ImGui.InputTextMultiline("##notepad",ref body,32768,new V(-1,-1));
  }
- // Portable sets contain labels and timing only. Resolve all references from local libraries.
+ // Portable sets use opaque mod references. Resolve playable sources from local libraries only.
  sealed record Portable(int Format,Routine Set);
  static readonly JsonSerializerOptions portableJson=new(){IgnoreReadOnlyProperties=true};
  const int ShareLimit=1048576;
@@ -7741,10 +7742,12 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  throw new InvalidDataException("Invalid routine or cue timing.");
  return set;
  }
+ // Opaque references distinguish same-emote variants without exporting pack paths.
+ static string ModRef(string key)=>"mod-"+Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(key)));
  static byte[] ShareBytes(Routine source,bool notes){
  var clean=source with{Name=source.Name.Trim(),Notes=notes?source.Notes:"",
  Audio=source.Audio.Select(c=>c with{Song=c.Song with{RelativeFile=Path.GetFileName(c.Song.RelativeFile)}}).ToArray(),
- Moves=source.Moves.Select(m=>m with{SourceKey=string.IsNullOrEmpty(m.SourceKey)?"":"mod"}).ToArray()};
+ Moves=source.Moves.Select(m=>m with{SourceKey=string.IsNullOrEmpty(m.SourceKey)?"":ModRef(m.SourceKey)}).ToArray()};
  var bytes=JsonSerializer.SerializeToUtf8Bytes(new Portable(1,CheckPortable(clean)),portableJson);
  if(bytes.Length>ShareLimit)throw new InvalidDataException("Set exceeds 1 MiB.");
  return bytes;
@@ -7769,17 +7772,20 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }catch(Exception e){feedback=shareStatus="Export failed. "+e.Message;}
  includeNotes=false;ImGui.CloseCurrentPopup();
  }
- sealed record LocalChoice(string Label,string Key,int Id=0,int Loop=0);
- sealed class MatchRow(string label,LocalChoice[] options,Func<LocalChoice,bool> matches){
+ sealed record LocalChoice(string Label,string Key,int Id=0,int Loop=0,string Reference="",string Original="",string Variant="");
+ static bool SameDance(Move m,LocalChoice x)=>m.Id==x.Id&&m.SourceKey==x.Reference;
+ static string DanceName(string name)=>string.Join(" ",name.Split((char[])null,StringSplitOptions.RemoveEmptyEntries)).ToUpperInvariant();
+ sealed class MatchRow(string label,LocalChoice[] options,IEnumerable<LocalChoice> candidates){
+ public MatchRow(string label,LocalChoice[] options,Func<LocalChoice,bool> matches):this(label,options,options.Where(matches)){}
  public string Label=label;
  public LocalChoice[] Options=options;
- public LocalChoice Pick=options.Where(matches).Take(2).ToArray() is [var only]?only:null;
+ public LocalChoice Pick=candidates.Take(2).ToArray() is [var only]?only:null;
  }
  sealed class ShareReview(Routine set,string revision){
  public Routine Set=set;
  public string Revision=revision;
  public Dictionary<string,MatchRow> Rows=new();
- public int Area,Editing=-1;
+ public int Area,Editing=-1,Limit=30;
  public string Search="";
  public bool Chat,Outfits;
  }
@@ -7802,11 +7808,19 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  string name=clip.Song.RelativeFile;
  page.Rows.TryAdd("Music / "+name,new(name,songs,x=>StringComparer.OrdinalIgnoreCase.Equals(name,x.Key)));
  }
- var moves=Standards().Select(x=>new LocalChoice(x.Name,"",x.Id)).Concat(
- LibraryItems().Where(x=>EffectiveId(x) is >0 and <=65535).Select(x=>new LocalChoice(DisplayMovement(x),x.Key,EffectiveId(x),LoopMillis(QuickSeconds(x))))).ToArray();
- foreach(var m in set.Moves){
- bool standard=m.SourceKey=="";
- page.Rows.TryAdd(MoveRef(m),new(m.Name,moves,x=>x.Id==m.Id&&(standard?x.Key=="":x.Key!=""&&x.Label==m.Name)));
+ var standardChoices=Standards().Select(x=>new LocalChoice(x.Name,"",x.Id));
+ var moves=
+ LibraryItems().Where(x=>EffectiveId(x) is >0 and <=65535).Select(x=>new LocalChoice(DisplayMovement(x),x.Key,EffectiveId(x),LoopMillis(QuickSeconds(x)),ModRef(x.Key),MovementName(x.Source),x.PackKey+" / "+x.Source.Group)).Concat(standardChoices).ToArray();
+ var exact=moves.ToLookup(x=>(x.Id,x.Reference));
+ var byName=moves.Where(x=>x.Key!="").SelectMany(x=>new[]{DanceName(x.Label),DanceName(x.Original)}.Distinct().Select(name=>(name,x))).ToLookup(v=>(v.x.Id,v.name),v=>v.x);
+ var distinct=set.Moves.DistinctBy(MoveRef).ToArray();
+ var sources=distinct.ToLookup(m=>(m.Id,DanceName(m.Name)));
+ foreach(var m in distinct){
+ var name=(m.Id,DanceName(m.Name));
+ var candidates=exact[(m.Id,m.SourceKey)].AsEnumerable();
+ if(!candidates.Any()&&m.SourceKey!=""&&sources[name].Count()==1)candidates=byName[name];
+ var row=new MatchRow(m.Name,moves,candidates);
+ page.Rows.Add(MoveRef(m),row);
  }
  var designs=ReadDesigns().Select(x=>new LocalChoice(x.Value,x.Key.ToString())).ToArray();
  foreach(var cue in set.Wardrobe.Where(c=>c.Design!=Guid.Empty)){
@@ -7822,14 +7836,19 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  Moves=original.Moves.Select(m=>{
  var choice=page.Rows[MoveRef(m)].Pick;
  var linked=m with{SourceKey=choice.Key};
- if(m.Id==choice.Id&&(choice.Key==""||choice.Label==m.Name))return linked;
+ if(SameDance(m,choice))return linked;
+ if(m.SourceKey=="mod"&&m.Id==choice.Id&&choice.Key!=""&&DanceName(choice.Label)==DanceName(m.Name))return linked;
  return linked with{Id=choice.Id,Name=choice.Label,Range=null,LoopMs=choice.Loop,Timing=TimingMode.Fixed};
  }).ToArray(),
  Stage=page.Chat?original.Stage:[],
  Wardrobe=page.Outfits?original.Wardrobe.Select(c=>c.Design==Guid.Empty?c:c with{Design=Guid.Parse(page.Rows["Design / "+c.Name].Pick.Key),Name=page.Rows["Design / "+c.Name].Pick.Label}).ToArray():[]});
  }
  static int ImportArea(string key)=>key.StartsWith("Music / ")?0:key.StartsWith("Movement / ")?1:2;
- static string ChoiceTitle(int area,LocalChoice choice)=>area==0?Path.GetFileName(choice.Label):choice.Label;
+ static string ChoiceTitle(int area,LocalChoice choice)=>area switch{
+ 0=>Path.GetFileName(choice.Label),
+ 1=>choice.Key==""?"Standard emote / "+choice.Label:"Modded dance / "+choice.Label+" / "+choice.Variant,
+ _=>choice.Label};
+ static bool SharedStandard(IEnumerable<MatchRow> rows)=>rows.Where(r=>r.Pick is {Key:""}).GroupBy(r=>r.Pick.Id).Any(g=>g.Count()>1);
  void MatchStatus(bool missing,string text){
  var d=ImGui.GetWindowDrawList();var p=ImGui.GetCursorScreenPos()+Pt(9,9);
  uint color=missing?Amber:Mint;
@@ -7851,6 +7870,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  int Missing(int area)=>groups[area].Count(x=>x.Pick==null);
  int missing=Missing(0)+Missing(1)+(page.Outfits?Missing(2):0);
  MatchStatus(missing>0,missing>0?$"Still to match    Songs {Missing(0)}    Movements {Missing(1)}    Designs {(page.Outfits?Missing(2):0)}":"Ready to open as a separate draft");
+ if(SharedStandard(groups[1]))ImGui.TextWrapped("Several dances use the same standard emote. They will all play its active mod. Choose separate modded dances in Movements to keep the choreography.");
  if(missing==0&&Btn("Open as new set")){OpenSet(LocalDraft(page));review=null;return;}
  if(missing==0)Same();
  if(Btn("Cancel import")){review=null;return;}
@@ -7869,32 +7889,34 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  return;
  }
  if(page.Area==2){
+ ImGui.TextWrapped("Match each design to a local Glamourer design. Equipment uses your installed mods. Shared sets include no mods or design files.");
  ImGui.Checkbox("Include Wardrobe",ref page.Outfits);
  foreach(var c in set.Wardrobe)ImGui.TextUnformatted(Stamp(c.At)+"   "+c.Label);
  if(!page.Outfits)return;
- }else ImGui.TextWrapped(page.Area==0?"Check that your songs match the original lengths.":"Replacement dances keep the block length and reset source trimming.");
+ }else ImGui.TextWrapped(page.Area==0?"Check that your songs match the original lengths.":"Choose a modded dance to keep a specific animation. Standard emotes use your active mods. Replacements keep block length and reset trimming.");
  int i=0;
  foreach(var row in groups[page.Area]){
  ImGui.Separator();
  bool pending=row.Pick==null;
  MatchStatus(pending,Fit(row.Label,W-40*s));Explain(row.Label.Replace("%","%%"));
- if(Btn("Match##"+i)){page.Editing=i;page.Search="";}
+ if(Btn("Match##"+i)){page.Editing=i;page.Search="";page.Limit=30;}
  Same();
  if(pending)Tint("Needs a local match",Amber);
  else{
  string label=ChoiceTitle(page.Area,row.Pick);
- Text(Fit(label==row.Label?"Matched":"Matched to "+label,W-6*s));Explain(row.Pick.Label.Replace("%","%%"));
+ Text(Fit(label==row.Label?"Matched":"Matched to "+label,W-6*s));Explain(label.Replace("%","%%"));
  }
  if(page.Editing==i){
  ImGui.InputTextWithHint("##match","Search local library",ref page.Search,128);
  Same();if(Btn("Close matches"))page.Editing=-1;
  Box("localMatches"+i,0,182*s,()=>{
  int j=0;
- foreach(var x in row.Options.Where(x=>x.Label.Contains(page.Search,StringComparison.OrdinalIgnoreCase)).Take(30)){
+ foreach(var x in row.Options.Where(x=>(x.Label+" "+x.Variant+" "+x.Original).Contains(page.Search,StringComparison.OrdinalIgnoreCase)).Take(page.Limit)){
  if(Btn("Use##choice"+j++)){row.Pick=x;page.Editing=-1;}
- Same();Text(Fit(ChoiceTitle(page.Area,x),W-6*s));Explain(x.Label.Replace("%","%%"));
+ Same();Text(Fit(ChoiceTitle(page.Area,x),W-6*s));Explain(ChoiceTitle(page.Area,x).Replace("%","%%"));
  }
  if(j==0)Tint("No matches. Try another name or check your library.");
+ if(j==page.Limit&&Btn("Show more matches"))page.Limit+=30;
  },PanelBg,true);
  }
  i++;
@@ -8603,7 +8625,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  foreach(var g in groups){
  var source=Native(g.Key);
  foreach(var key in g.Select(m=>m.SourceKey).Distinct()){
- if(string.IsNullOrWhiteSpace(key))throw new InvalidOperationException($"Choose Link dance on each unlinked {source.Name} block.");
+ if(string.IsNullOrWhiteSpace(key))throw new InvalidOperationException($"Choose Link dance on each unlinked {source.Name} block. For imports, match each dance to a modded option instead of the standard emote.");
  var match=list[key].Where(i=>Bases(i,source).Length>0).ToArray();
  if(match.Length!=1)throw new InvalidOperationException($"Missing or ambiguous {source.Name} loop. Rescan and relink the block.");
  links.Add((g.Key,key));entries.Add(match[0]);origins.Add(source);

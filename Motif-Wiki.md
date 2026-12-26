@@ -1,6 +1,6 @@
 # Motif user guide
 
-**0.11.0.2 · Alpha · By Cilian**
+**0.11.0.3 · Alpha · By Cilian**
 
 For a silent shared performance, enable **Watch PlayerSync uploads for this soundtrack** before preparing. The diagnostic report counts matching local upload starts and ends, shows the last reported duration and records local character rebuilds. A cached file may have no upload event. Ask listeners to check Transfers and confirm playback separately.
 
@@ -28,7 +28,7 @@ On Home, expand **Your first set** for a short walkthrough. **Continue editing**
 
 1. Unload Motif and copy your entire profile, including Music and Backups. Use the Alpha feed linked in the official release announcement once available. Disable the Pre-Alpha feed before adding Alpha in Dalamud’s custom plugin repositories. Install or update Motif, then check your sets before saving edits.
 2. For a manual development build, extract the **plugin ZIP** into a dedicated folder. Keep the files together. Add the extracted `Motif.dll` to Dalamud’s development plugin locations and enable the plugin. Avoid loading a second copy from the tester feed.
-3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.11.0.2. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
+3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.11.0.3. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
 4. Before changing versions, [back up your library](#backup-and-recovery). If you use a manual build, keep the last working folder until you verify the new one.
 
 ### Choose what you need
@@ -210,7 +210,7 @@ Hiding affects browsing in Motif, including the movement pickers in Sets. It lea
 
 In **Motif Sets**, choose **Export** beside **Run set**. Choose whether to include notes, then click **Export .motif**. Edit the suggested filename and choose a location. Existing files are protected, so use a new filename for each revision. In the editor, **More > Export .motif** includes your latest edits. Review the routine first. Song filenames, movement names, markers, performance text and Wardrobe references are visible in the file. Set notes are optional. Music, mods and studio notes stay local.
 
-In Motif Sets, choose **Import .motif**. Review **Songs**, **Movements**, **Wardrobe** and **Cues** separately. A check means matched and an exclamation mark means a local match is needed. Hover over a matched filename for its library path. Use **Match** and type part of a name to narrow the list. Check track lengths and rehearse replacement movements. Choose whether to bring over performance and Wardrobe cues. **Open as new set** creates an editable draft. Save it under a name you recognise.
+In Motif Sets, choose **Import .motif**. Review **Songs**, **Movements**, **Wardrobe** and **Cues** separately. A check means matched and an exclamation mark means a local match is needed. Hover over a matched filename for its library path. Use **Match** and type part of a name to narrow the list. New exports include a fingerprint of each mod link without its local path. Re-export the original set for best results. Older shares use unique name and emote matches. Choose **Modded dance** for a particular animation. Matching several rows to one **Standard emote** plays the active mod for all of them. Check track lengths and rehearse replacement movements. Wardrobe designs must be matched locally. No Glamourer design files or mods are transferred. Choose whether to bring over performance and Wardrobe cues. **Open as new set** creates an editable draft. Save it under a name you recognise.
 
 ### Keep notes
 

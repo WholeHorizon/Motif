@@ -2,12 +2,12 @@
   "Author": "Cilian",
   "Name": "Motif",
   "InternalName": "Motif",
-  "AssemblyVersion": "0.11.0.2",
+  "AssemblyVersion": "0.11.0.3",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
   "Punchline": "Every movement deserves a soundtrack.",
   "Description": "Choreograph dances, build timed sets and share music with an audience in Motif Live. Open /motif to get started. Windows only.",
-  "Changelog": "0.11.0.2 Alpha. Optional PlayerSync upload diagnostics, black and crimson Yuuki and the return of Cherry Blossom. Movement Library filters explicit idle and pose labels while keeping Hum dance support.",
+  "Changelog": "0.11.0.3 Alpha. Preserve distinct dance links in new exports. Review modded and standard matches, shared emote warnings and local Wardrobe requirements. Emote Replacements shows preparation errors.",
   "Tags": [
     "music",
     "dance"

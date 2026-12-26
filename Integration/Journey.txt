@@ -535,7 +535,9 @@ public static unsafe void Journey(string root,string mode,string dll){
  Check(Tours[14].Any(t=>t.Title.Contains("Export")));p.focusKey="";
 
  Check(ChoiceTitle(0,new(@"abc123\Golden Hour.wav",""))=="Golden Hour.wav");
- Check(ChoiceTitle(1,new("Intro / Base",""))=="Intro / Base");
+ Check(ChoiceTitle(2,new("Dress",""))=="Dress");
+ Check(ChoiceTitle(1,new("Intro / Base","")).StartsWith("Standard emote"));
+ Check(ChoiceTitle(1,new("Intro / Base","source")).StartsWith("Modded dance"));
  p.catalog=new(1,[r with{Name="Seb: Test.motif",Notes="private"}]);
  Hit(p.SetPage,"Export");Hit(p.SetPage,"Export .motif");
  Check(p.picker.Suggested=="Seb_ Test.motif");var saved=Path.Combine(root,"Custom.MOTIF");
@@ -605,6 +607,42 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.review.Area=2;Frame(p.ImportPanel);p.review.Outfits=true;p.review.Rows["Design / Dress"].Pick=null;Frame(p.ImportPanel);var id=Guid.NewGuid();
  p.review.Rows["Design / Dress"].Pick=new("Dress",id.ToString());
  var local=p.LocalDraft(p.review);Check(local.Moves[0].SourceKey=="gold"&&local.Wardrobe[0].Design==id);
+ var keys=Enumerable.Range(0,8).Select(i=>"private-pack-"+i).ToArray();
+ var template=p.library[0];
+ var goldPath="chara/human/c0101/animation/a0001/bt_common"+LoopSuffix(Native(119));
+ p.library=keys.Select(k=>template with{Key=k,Source=template.Source with{File=k+".pap",Paths=[goldPath]}}).ToList();
+ foreach(var k in keys)p.links[k]=new(119,"Shared name",0,false);
+ var shared=r with{Moves=keys.Select((k,i)=>first with{Id=119,SourceKey=k,Name="Shared name",At=i*1000,Length=1000,LoopMs=2000,Range=new(100,1100)}).ToArray()};
+ File.WriteAllBytes(file,ShareBytes(shared,false));
+ Check(!File.ReadAllText(file).Contains("private-pack"),"Keep local keys private");
+ p.links[keys[0]]=new(119,"Renamed",0,false);
+ p.LoadPortable(true,file);
+ Check(p.review.Rows.Keys.Count(k=>k.StartsWith("Movement /"))==8,"Each Gold Dance mod must have its own row");
+ var restored=p.LocalDraft(p.review);
+ Check(restored.Moves.Select(m=>m.SourceKey).SequenceEqual(keys)&&restored.Moves.All(m=>m.Range!=null),"Restore every original link and trim");
+ var routed=RoutePair(restored,p.library,_=>true,_=>true);
+ Check(routed.Items.Select(i=>i.Key).SequenceEqual(keys)&&routed.Routed.Moves.Select(m=>m.Id).Distinct().Count()==8,"Route all eight imported mods separately");
+ var rows=p.review.Rows.Where(x=>x.Key.StartsWith("Movement /")).Select(x=>x.Value).ToArray();
+ p.review.Area=1;Frame(p.ImportPanel);
+ Hit(p.ImportPanel,"Match");p.review.Limit=1;Hit(p.ImportPanel,"Show more matches");Check(p.review.Limit==31);p.review.Editing=-1;
+ rows[0].Pick=new("Gold Dance","",119);
+ Check(!SharedStandard(rows));
+ rows[1].Pick=rows[0].Pick;Check(SharedStandard(rows));Frame(p.ImportPanel);
+ Check(p.LocalDraft(p.review).Moves[0].Range==null);
+ try{RoutePair(p.LocalDraft(p.review),p.library,_=>true,_=>true);Check(false);}
+ catch(InvalidOperationException ex){Check(ex.Message.Contains("Link dance")&&ex.Message.Contains("Gold Dance"));}
+ p.library.RemoveAt(0);p.LoadPortable(true,file);
+ Check(p.review.Rows.Values.Count(x=>x.Pick==null)==1,"Missing variant never steals a sibling");
+ void Legacy(string label){
+ File.WriteAllBytes(file,JsonSerializer.SerializeToUtf8Bytes(new Portable(1,r with{Moves=[first with{Id=119,Name=label,SourceKey="mod"}]}),portableJson));
+ p.LoadPortable(true,file);}
+ Legacy("Shared name");Frame(p.ImportPanel);Check(p.review.Rows.Values.Last().Pick==null,"Never guess across duplicate names");
+ p.library.Add(template with{Key=keys[0]});Legacy(" RENAMED ");Check(p.LocalDraft(p.review).Moves[0].SourceKey==keys[0]);
+ var oldRow=p.review.Rows.Values.Last();
+ oldRow.Pick=new("Gold Dance","",119);Check(p.LocalDraft(p.review).Moves[0].SourceKey=="");
+ oldRow.Pick=new("Another","different",119);Check(p.LocalDraft(p.review).Moves[0].Name=="Another");
+ oldRow.Pick=new("Other","other",42);Check(p.LocalDraft(p.review).Moves[0].Id==42);
+ p.library=[template];p.links["gold"]=new(119,"",0,false);Legacy(p.DisplayMovement(template));Check(p.LocalDraft(p.review).Moves[0].SourceKey=="gold");
  return;
  }
  if(mode=="coverageWardrobe"){

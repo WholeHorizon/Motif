@@ -496,13 +496,16 @@ public sealed partial class Plugin {
                 ResetCheck();CheckDances();
                 OpenPair(soundFrom,priorityIds);
                 if(PairMode)soundSlots.Bind(pendingPair);
-                else soundError=feedback;
+                else{
+                    soundError=feedback;
+                    Diagnostic("Emote Replacements","Preparation failed. Check linked dances and temporary slots.",true);
+                }
                 return false;
             }
             Explain("Give dances that share an emote their own temporary slots. Also prepare linked dances that need priority.");
             bool conflicts=needsSlots;
             if(conflicts)ImGui.TextWrapped("Different dances share an emote. Prepare Emote Replacements before performing.");
-            if(conflicts&&soundError.Length>0)ImGui.TextWrapped(soundError.Replace("%","%%"));
+            if(soundError.Length>0)ImGui.TextWrapped(soundError.Replace("%","%%"));
             return !conflicts;
         }
         if(!UsingSoundSlots)return false;

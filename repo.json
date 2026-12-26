@@ -3,24 +3,24 @@
     "Author": "Cilian",
     "Name": "Motif",
     "InternalName": "Motif",
-    "AssemblyVersion": "0.11.0.2",
+    "AssemblyVersion": "0.11.0.3",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
     "Punchline": "Every movement deserves a soundtrack.",
     "Description": "Choreograph dances, build timed sets and share music with an audience in Motif Live. Open /motif to get started. Windows only.",
-    "Changelog": "0.11.0.2 Alpha. Optional PlayerSync upload diagnostics, black and crimson Yuuki and the return of Cherry Blossom. Movement Library filters explicit idle and pose labels while keeping Hum dance support.",
+    "Changelog": "0.11.0.3 Alpha. Preserve distinct dance links in new exports. Review modded and standard matches, shared emote warnings and local Wardrobe requirements. Emote Replacements shows preparation errors.",
     "Tags": [
       "music",
       "dance"
     ],
     "IconUrl": "https://raw.githubusercontent.com/WholeHorizon/Motif/2c8a90790b4b3d03c47838ac95009f2e091f1ff1/icon.png",
     "RepoUrl": "https://github.com/WholeHorizon/Motif",
-    "DownloadLinkInstall": "https://raw.githubusercontent.com/WholeHorizon/Motif/72bce551215c3381a564317db4284e527a2a06af/Motif-0.11.0.2.zip",
-    "DownloadLinkUpdate": "https://raw.githubusercontent.com/WholeHorizon/Motif/72bce551215c3381a564317db4284e527a2a06af/Motif-0.11.0.2.zip",
-    "DownloadLinkTesting": "https://raw.githubusercontent.com/WholeHorizon/Motif/72bce551215c3381a564317db4284e527a2a06af/Motif-0.11.0.2.zip",
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/WholeHorizon/Motif/f14f5ca85c1480165fa09bc85cf75f2105f2c0eb/Motif-0.11.0.3.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/WholeHorizon/Motif/f14f5ca85c1480165fa09bc85cf75f2105f2c0eb/Motif-0.11.0.3.zip",
+    "DownloadLinkTesting": "https://raw.githubusercontent.com/WholeHorizon/Motif/f14f5ca85c1480165fa09bc85cf75f2105f2c0eb/Motif-0.11.0.3.zip",
     "IsHide": false,
     "IsTestingExclusive": false,
-    "LastUpdate": "1798314115",
+    "LastUpdate": "1798325616",
     "DownloadCount": 0
   }
 ]

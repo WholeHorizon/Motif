@@ -1,4 +1,4 @@
-# Motif 0.11.0.1 Alpha
+# Motif 0.11.0.2 Alpha
 
 <img src="icon.png" alt="Motif" width="96">
 
@@ -23,7 +23,7 @@ Motif is a Dalamud plugin for Final Fantasy XIV. Build a dance around one song, 
 Share playlists through PlayerSync with a Mini Player. Pick nearby cues by time, shuffle matching tracks in Free Play and see what plays next. Cue text is clearer in Sebastriel and Yuuki.
 
 - Arrange music and movement on the timeline. Add expressions and timed Wardrobe changes with Glamourer.
-- Mix any of three layouts with your preferred palette, including Inara Edition, Yuuki (formerly Cherry Blossom) and Sebastriel (formerly Golden Hour).
+- Mix any of three layouts with your preferred palette, including Inara Edition, Cherry Blossom, black and crimson Yuuki and Sebastriel (formerly Golden Hour).
 - Drag expressions between dances across songs. Expression labels stay readable at boundaries. Drag a Wardrobe marker to move its changes together.
 - Settings has five tabs. Find the changelog under **Help & Updates** and review a diagnostic report under **Support** before sharing it. Update notices now cover patch releases too.
 

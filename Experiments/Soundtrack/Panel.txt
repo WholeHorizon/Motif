@@ -342,7 +342,16 @@ public sealed partial class Plugin {
         if(UsingSoundSlots&&pairLive){pairLive=false;labPhase=12;triggerBee=false;}
         EndBridge();
     }
+    (UploadWatch.Phase State,int Attempts)? lastTransfer;
+    void TraceTransfer(string checkpoint=""){
+        if(soundPrep?.Watch is not {} watch)return;
+        var current=(watch.State,watch.Attempts);
+        if(checkpoint==""&&lastTransfer==current)return;
+        lastTransfer=current;
+        Diagnostic("PlayerSync",checkpoint+watch.Summary,current.State==UploadWatch.Phase.Unavailable);
+    }
     void CloseSoundtrack(bool wait=false){
+        if(soundDraft!=null)TraceTransfer("Closing / ");
         if(soundClock.Active){
             StopPerformance();
             if(hearing)EndSetAudio();
@@ -399,6 +408,7 @@ public sealed partial class Plugin {
                 Diagnostic("PlayerSync","Run interrupted",true);message="Soundtrack run interrupted.";CloseSoundtrack();return;
             }
             if(soundPrep.Busy){bool ready=soundPrep.Ready;soundPrep.Tick(now,valid,PrepIdle(live)&&scan==null);if(ready!=soundPrep.Ready)Diagnostic("PlayerSync",soundPrep.Ready?"Soundtrack ready locally":"Local readiness lost",!soundPrep.Ready);}
+            TraceTransfer();
             if(soundSlots.Bound&&!soundPrep.Ready){message=soundPrep.Status;CloseSoundtrack();return;}
             if(!soundClock.Active)return;
             if(!soundPrep.Ready){message="Soundtrack paths lost. "+soundPrep.Status;CloseSoundtrack();return;}
@@ -422,7 +432,8 @@ public sealed partial class Plugin {
                 StartSilence(soundFrom);silentSince=soundClock.Deadline;
                 sequence=soundPlan;sequence.OpenMini=prefs.AutoMini;
                 if(soundPose){sequence.Compatible=true;bridge=new Bridge{Actor=soundActor};compatNote="";}
-                Diagnostic("PlayerSync","Shared timeline started",false,soundFrom);AttachTrace(sequence,soundFrom);
+                TraceTransfer("At start / ");
+                Diagnostic("PlayerSync",$"Shared timeline started | countdown={soundClock.Seconds}s lateness={now-soundClock.Deadline}ms",false,soundFrom);AttachTrace(sequence,soundFrom);
             }
         }catch(Exception e){message=soundError=e.Message;CloseSoundtrack();}
     }
@@ -719,7 +730,7 @@ public sealed partial class Plugin {
                 if(trySilentCue)CountdownOptions();
                 if(trySilentCue)ImGui.TextWrapped("Preparation sends /beam once and redraws you after two seconds. You or a listener may hear music, so prepare before the show. Check transfers before starting the countdown.");
                 else if(!playlist)ImGui.TextWrapped("Soundtrack only. Enable the countdown above to prepare dances and perform the set.");
-                if(observeUploads)ImGui.TextWrapped("Checks new Dalamud log entries locally for local character rebuilds and this audio file while prepared. No log is saved or sent.");
+                if(observeUploads)ImGui.TextWrapped("Checks new Dalamud log entries locally for local character rebuilds and this audio file while prepared. Diagnostics include counts and timing only. Listener playback is unconfirmed.");
                 ImGui.Checkbox("This collection is dedicated to me and I agree to share this audio",ref soundConsent);
                 ImGui.BeginDisabled(!soundConsent);
                 bool prepare=MainButton("Prepare soundtrack");FocusItem("prepareMusic");
@@ -731,10 +742,12 @@ public sealed partial class Plugin {
                         new global::Song(c.Song.RelativeFile),c.Ms,c.InMs,c.SourceMs,c.FadeIn,c.FadeOut)).ToArray(),soundFrom);
                     bool preload=delayedSound=trySilentCue;
                     soundClock.Configure(CountdownSeconds);
+                    lastTransfer=null;
                     ushort cueFrame=soundClock.CueFrame;
                     trySilentCue=false;
                     string library=home;
                     soundDraft=sourceSet;
+                    Diagnostic("PlayerSync",observeUploads?"Upload monitoring requested":"Upload monitoring off",false,soundFrom);
                     Diagnostic("PlayerSync",preload?$"Preparing soundtrack with {soundClock.Seconds}s countdown":"Soundtrack preparation requested",false,soundFrom);
                     soundPrep.Start(ctx.Id,(folder,ct)=>{
                         SetBank.Render(snapshot,library,folder,SoundAssets.Header,ct);

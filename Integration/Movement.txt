@@ -21,6 +21,17 @@ static Plugin MappedFixture(string temp){
  p.packs=Catalog.Read(p.root,[]);return p;
 }
 public static void CompactContract(string temp){
+ var fixture=MovementFixture(Directory.CreateDirectory(Path.Combine(temp,"classification")).FullName);
+ foreach(var title in new[]{"Swing idle - custom swinging animation for idle2 and hum","Moonlight","Midnight Dance (idle + hum)","Idlewild","Abundance pose"}){
+ WritePack(fixture,title,new{Name=title,Files=new Dictionary<string,string>{["chara/human/c0101/hum_loop.pap"]="loop.pap"}});
+ }
+ fixture.packs=Catalog.Read(fixture.root,[]);
+ var idle=fixture.LibraryItems().Single(row=>row.Source.Name.StartsWith("Swing"));
+ MediaCheck(fixture.DanceMatch("mixed",idle.Source with{Name="Moonlight",Motion="idle2, hum_loop"}),"A shared idle target must not hide Hum");
+ MediaCheck(fixture.FilterLibrary().Length==3&&fixture.QuickCandidates().Count()==3&&!fixture.InSetBrowser(idle),"Filter explicit idle and pose replacements while keeping /hum dances");
+ fixture.showOther=true;MediaCheck(fixture.FilterLibrary().Length==5,"All animations restores every candidate");
+ fixture.links[idle.Key]=new(401,"",0,false){MarkedDance=true};
+ MediaCheck(fixture.InSetBrowser(idle)&&fixture.QuickCandidates().Contains(idle),"Manual dance override");
  var p=MappedFixture(temp);
  var rows=p.LibraryItems();MediaCheck(rows.Count==4,"merge race targets");
  var loop=rows.Single(x=>x.Source.Motion=="hum_loop");

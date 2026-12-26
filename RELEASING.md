@@ -1,6 +1,6 @@
 # Motif release process
 
-Alpha **0.11.0.1** uses assembly and manifest version **0.11.0.1**. Never redistribute changed code under a published version.
+Alpha **0.11.0.2** uses assembly and manifest version **0.11.0.2**. Never redistribute changed code under a published version.
 
 ## Source and distribution
 
@@ -24,7 +24,7 @@ Alpha **0.11.0.1** uses assembly and manifest version **0.11.0.1**. Never redist
 
 ## Candidate checklist
 
-- Assign the agreed version in Motif.cs and Motif.json. For Alpha 0.11.0.1 use 0.11.0.1 in the four-part manifest and assembly. Update the changelog, wiki, stage labels, distribution configuration and release notes together. Regenerate the offline guide with pwsh -File wiki.ps1.
+- Assign the agreed version in Motif.cs and Motif.json. For Alpha 0.11.0.2 use 0.11.0.2 in the four-part manifest and assembly. Update the changelog, wiki, stage labels, distribution configuration and release notes together. Regenerate the offline guide with pwsh -File wiki.ps1.
 - On a trusted Windows checkout, follow [BUILD.md](BUILD.md). Review warnings and run `pwsh -NoProfile -File ./release-check.ps1` without a tester exception. Stop on failure or missing evidence. Record the measured counts for each suite. The source-only archive is for review and does not authorize distribution.
 - Inspect the candidate in a clean folder. Verify assembly and feed versions, matching source, license notices, checksums, install and update. Compare the extracted source with the reviewed commit and rebuild it. Test the public download links before changing any feed.
 - After approval, tag the reviewed commit, publish matching source and binaries, then update the feed last. Record the commit, test counts, hashes and known limitations. Keep recovery instructions available for anyone upgrading.
@@ -33,17 +33,17 @@ Alpha **0.11.0.1** uses assembly and manifest version **0.11.0.1**. Never redist
 
 Pause distribution. Preserve the original backup and the failed state separately. Reproduce on disposable copies and verify recovery before asking testers to retry. Do not assume an older build can read newer data. If needed, restore the last verified feed entry for new installs and ship a reviewed fix under a higher version for existing installs. Recheck the feed and download hashes after publication.
 
-## Stage Alpha 0.11.0.1 on Windows
+## Stage Alpha 0.11.0.2 on Windows
 
-Use a fresh trusted checkout. Set the assembly and manifest to 0.11.0.1, start the changelog with 0.11.0.1 and set IconUrl to `https://raw.githubusercontent.com/WholeHorizon/Motif/2c8a90790b4b3d03c47838ac95009f2e091f1ff1/icon.png`. Review in-game labels and links. Confirm the preview contains only the intended Alpha URLs.
+Use a fresh trusted checkout. Set the assembly and manifest to 0.11.0.2, start the changelog with 0.11.0.2 and set IconUrl to `https://raw.githubusercontent.com/WholeHorizon/Motif/2c8a90790b4b3d03c47838ac95009f2e091f1ff1/icon.png`. Review in-game labels and links. Confirm the preview contains only the intended Alpha URLs.
 
 ```powershell
 pwsh -NoProfile -File ./package.ps1 -Channel Alpha -Plan
 pwsh -NoProfile -File ./package.ps1 -Channel Alpha
 ```
 
-Plan prints the feed without compiling or writing files. The second command runs the Windows checks and stages files locally in `dist/alpha/0.11.0.1`. It refuses to overwrite an existing staging folder. Inspect any partial output before retrying in a fresh workspace. SourceOnly cannot produce a release. Neither command publishes.
+Plan prints the feed without compiling or writing files. The second command runs the Windows checks and stages files locally in `dist/alpha/0.11.0.2`. It refuses to overwrite an existing staging folder. Inspect any partial output before retrying in a fresh workspace. SourceOnly cannot produce a release. Neither command publishes.
 
 1. Verify SHA256SUMS against the plugin ZIP, source ZIP, icon and feed. Inspect both archives. Compare the embedded source with the standalone ZIP and rebuild from extracted source.
-2. After approval, create the v0.11.0.1 release from the reviewed commit in WholeHorizon/Motif. Attach both ZIPs, icon.png, repo.json and SHA256SUMS. Verify anonymous download access and hashes after publication. Check all three feed download links and the icon. Stop if any link requires sign-in.
+2. After approval, create the v0.11.0.2 release from the reviewed commit in WholeHorizon/Motif. Attach both ZIPs, icon.png, repo.json and SHA256SUMS. Verify anonymous download access and hashes after publication. Check all three feed download links and the icon. Stop if any link requires sign-in.
 3. Publish the verified repo.json unchanged at the root of a separate `alpha-feed` branch in WholeHorizon/Motif as the last step. The proposed subscription URL is `https://raw.githubusercontent.com/WholeHorizon/Motif/alpha-feed/repo.json`. Verify the served bytes before announcing it. Retain the previous feed commit for rollback. For a first release, withdraw the feed if necessary and communicate recovery steps.

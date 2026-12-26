@@ -73,8 +73,8 @@ test('distribution plans isolate the Alpha and tester feeds without building', t
   };
   const old={InternalName:'Motif',AssemblyVersion:'0.7.4.7',
     IconUrl:'https://raw.githubusercontent.com/WholeHorizon/Motif-PreAlpha/main/icon.png'};
-  const base='https://github.com/WholeHorizon/Motif/releases/download/v0.11.0.1';
-  const candidate={...old,AssemblyVersion:'0.11.0.1',Changelog:'0.11.0.1 Alpha',IconUrl:'https://raw.githubusercontent.com/WholeHorizon/Motif/2c8a90790b4b3d03c47838ac95009f2e091f1ff1/icon.png'};
+  const base='https://github.com/WholeHorizon/Motif/releases/download/v0.11.0.2';
+  const candidate={...old,AssemblyVersion:'0.11.0.2',Changelog:'0.11.0.2 Alpha',IconUrl:'https://raw.githubusercontent.com/WholeHorizon/Motif/2c8a90790b4b3d03c47838ac95009f2e091f1ff1/icon.png'};
   const alpha=['-Channel','Alpha'];
   const preview=plan(old);
   assert.equal(preview.status,0,preview.stderr);
@@ -90,7 +90,7 @@ test('distribution plans isolate the Alpha and tester feeds without building', t
   const [feed]=JSON.parse(result.stdout);
   assert.equal(feed.RepoUrl,'https://github.com/WholeHorizon/Motif');
   for(const op of ['Install','Update','Testing'])
-    assert.equal(feed['DownloadLink'+op],base+'/Motif-0.11.0.1.zip');
+    assert.equal(feed['DownloadLink'+op],base+'/Motif-0.11.0.2.zip');
   assert.equal(fs.existsSync(path.join(dir,'dist')),false);
 });
 

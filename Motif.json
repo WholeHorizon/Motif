@@ -2,12 +2,12 @@
   "Author": "Cilian",
   "Name": "Motif",
   "InternalName": "Motif",
-  "AssemblyVersion": "0.11.0.1",
+  "AssemblyVersion": "0.11.0.2",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
   "Punchline": "Every movement deserves a soundtrack.",
   "Description": "Choreograph dances, build timed sets and share music with an audience in Motif Live. Open /motif to get started. Windows only.",
-  "Changelog": "0.11.0.1 Alpha. Quick Set measures animations before generating. Choose Full Dances, Match Songs or Variety. Choose a 3, 6, 10 or 15 second PlayerSync countdown in Run Set. Choose separately whether to restore your outfit on early stop and at the scheduled end. Restoration now requests a reset of extra advanced footwear dyes.",
+  "Changelog": "0.11.0.2 Alpha. Optional PlayerSync upload diagnostics, black and crimson Yuuki and the return of Cherry Blossom. Movement Library filters explicit idle and pose labels while keeping Hum dance support.",
   "Tags": [
     "music",
     "dance"

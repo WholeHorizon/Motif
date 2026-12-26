@@ -9,7 +9,7 @@ version 3 only, as published by the Free Software Foundation. See LICENSE.
 This software comes without any warranty, including implied warranties of
 merchantability or fitness for a particular purpose.
 
-Matching source and build instructions are in Motif-Source-v0.11.0.1.zip.
+Matching source and build instructions are in Motif-Source-v0.11.0.2.zip.
 See THIRD-PARTY-NOTICES.txt, NAudio-LICENSE.txt and
 OggVorbisEncoder-LICENSE.txt for bundled components.
 No separate trademark or third-party music rights are granted.

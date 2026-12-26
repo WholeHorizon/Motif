@@ -204,11 +204,22 @@ public static unsafe void Journey(string root,string mode,string dll){
  Check(controls.All(x=>x.Center.X<width),"nav clipped");
  }
  width=1200;
- Check(ResolvePalette("cherry").Label=="Yuuki","preserve the cherry theme key");Check(ResolvePalette("golden").Label=="Sebastriel","preserve the existing theme key");Check(p.Workspace==0&&ResolvePalette("unknown").Key=="classic"&&Tone(White)==White);
+ Check(ResolvePalette("cherry").Label=="Cherry Blossom","preserve the cherry theme key");Check(ResolvePalette("golden").Label=="Sebastriel","preserve the existing theme key");Check(p.Workspace==0&&ResolvePalette("unknown").Key=="classic"&&Tone(White)==White);
  p.prefs.Workspace="unknown";Check(p.Workspace==0);
  Hit(p.Appearance,"Top");Check(p.TopNav);width=1600;Frame(p.GalleryNav);Frame(p.Panel);width=1360;Frame(p.GalleryNav);width=1600;
  p.prefs.ShowMovementLab=false;Frame(p.GalleryNav);p.prefs.ShowMovementLab=true;width=1200;
  Hit(p.Appearance,"Sidebar");Check(!p.TopNav);Hit(p.Appearance,"Auto");
+ Hit(p.Appearance,"Cherry Blossom");Check(p.prefs.ThemeKey=="cherry");
+ Hit(p.Appearance,"Yuuki");Check(JsonSerializer.Deserialize<Preferences>(File.ReadAllText(p.prefsPath)).ThemeKey=="yuuki");
+ skin=ResolvePalette("yuuki");
+ foreach(bool light in new[]{false,true}){
+ daylight=light;
+ foreach(uint token in new[]{White,Ink,PanelBg,Muted,Violet,0x101016u}){
+ uint rgb=Tone(token);
+ Check(rgb==(rgb&255)*0x010101u,"Neutral Yuuki interface");
+ Check(Tone(Mint)==(light?0x990022u:0xff5268u),"Crimson highlights");
+ }}
+ skin=null;daylight=false;
  Hit(p.Appearance,"Studio");Hit(p.Appearance,"Inara Edition");
  Check(p.Workspace==1&&p.prefs.ThemeKey=="inara"&&p.SlimNav);
  Hit(p.Sidebar,"##Settings");Check(p.page==5);Hit(p.Sidebar,"##Home");Check(p.page==6);
@@ -229,7 +240,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  Check(skin==null&&!daylight&&p.message==""&&p.prefs.GuidedSets==guided,p.message);
  combinations++;
  }
- Check(combinations==60);
+ Check(combinations==66);
  p.shapes[a]=new Peaks([.2f,.5f,.9f],2f,1f);
  Frame(()=>p.DashboardTimeline(r with{Audio=[r.Audio[0],new(new(Guid.NewGuid(),"C:/bad.wav"),500)]}));
 

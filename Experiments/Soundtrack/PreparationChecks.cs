@@ -87,11 +87,13 @@ static class PreparationChecks {
             File.AppendAllText(log,rebuild.Replace("MareSempiterne","Other")+rebuild+rebuild);
             Wait(()=>watch.Rebuilds==2);
             Check(watch.State==UploadWatch.Phase.Waiting,"character data alone never proves transfer");
+            Check(watch.Summary.StartsWith("No matching upload observed")&&watch.Attempts==0,"no upload inference");
             File.AppendAllText(log,end+(begin+end).Replace(hash,new string('B',40))+begin[..^2]);
             Thread.Sleep(650);
             Check(watch.State==UploadWatch.Phase.Waiting,"ignore unmatched, unrelated and partial lines");
             File.AppendAllText(log,"\r\n"+prefix+"invalid seconds.\n");
             Wait(()=>watch.State==UploadWatch.Phase.Sending);
+            Check(watch.Summary.StartsWith("Upload started")&&watch.Attempts==1,"upload in progress");
             File.AppendAllText(log,end);
             Wait(()=>watch.State==UploadWatch.Phase.Ended);
             File.AppendAllText(log,begin);
@@ -99,10 +101,13 @@ static class PreparationChecks {
             File.AppendAllText(log,end.Replace("UploadUnverifiedFiles","UploadStreams"));
             Wait(()=>watch.State==UploadWatch.Phase.Ended);
             Check(watch.Rebuilds==2,"keep local activity separate");
+            Check(watch.Summary=="Upload attempt ended (server acceptance unknown) | attempts=2 ended=2 last=2.790s | local rebuilds=2","safe summary for retry and elapsed time");
+            Check(!watch.Summary.Contains(hash)&&!watch.Summary.Contains(log),"no file identifiers");
             p.Stop("done",true);File.Delete(log);Clean();
             Check(p.Watch==null&&p.ReadySince==0,"clear previous attempt");
             p.Start(owner,Fake,log);Wait(()=>p.Ready);
             Check(p.Watch?.State==UploadWatch.Phase.Unavailable,"missing log cannot block prep");
+            Check(p.Watch.Summary.StartsWith("Upload log unavailable"),"missing log diagnostic");
             p.Stop("done",true);Clean();
             var original=File.ReadAllBytes("Assets/smirk.tmb");
             var beam=File.ReadAllBytes("Assets/beam.tmb");

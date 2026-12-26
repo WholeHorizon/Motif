@@ -1,6 +1,8 @@
 # Motif user guide
 
-**0.11.0.1 · Alpha · By Cilian**
+**0.11.0.2 · Alpha · By Cilian**
+
+For a silent shared performance, enable **Watch PlayerSync uploads for this soundtrack** before preparing. The diagnostic report counts matching local upload starts and ends, shows the last reported duration and records local character rebuilds. A cached file may have no upload event. Ask listeners to check Transfers and confirm playback separately.
 
 Under **Settings > Appearance**, mix Harmony (full sidebar), Studio (compact navigation and timeline preview) or Gallery (top navigation and set covers) with any of ten colour themes. Toggle Light mode or Compact spacing independently. Studio here changes the workspace, leaving Guided and Studio editing choices alone. The Sebastriel theme keeps the warm colours of Golden Hour. For deep hunter green, select Inara Edition with Light mode off. Choose Auto, Top or Sidebar independently under Navigation. Top navigation fits on one row and uses icons with hover labels in narrow windows. The sliders icon beside volume opens loop and shuffle. Use the sidebar arrow to switch between labels and icons. Hover over an icon for its name. The colour dots on Home offer five shortcuts. Restore appearance defaults returns to Harmony and Motif Classic.
 
@@ -26,7 +28,7 @@ On Home, expand **Your first set** for a short walkthrough. **Continue editing**
 
 1. Unload Motif and copy your entire profile, including Music and Backups. Use the Alpha feed linked in the official release announcement once available. Disable the Pre-Alpha feed before adding Alpha in Dalamud’s custom plugin repositories. Install or update Motif, then check your sets before saving edits.
 2. For a manual development build, extract the **plugin ZIP** into a dedicated folder. Keep the files together. Add the extracted `Motif.dll` to Dalamud’s development plugin locations and enable the plugin. Avoid loading a second copy from the tester feed.
-3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.11.0.1. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
+3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.11.0.2. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
 4. Before changing versions, [back up your library](#backup-and-recovery). If you use a manual build, keep the last working folder until you verify the new one.
 
 ### Choose what you need
@@ -178,7 +180,7 @@ Notes belong to the library entry. They never change playback timing. To remove 
 
 ### Mark a movement as a dance
 
-Motif recognizes Hum through its game emote mapping. If a replacement is missing, open **Movement Library → Mod packs**, enable **All animations**, find the option and open its editor. Check **Mark as dance** and choose **Save changes**. Turn All animations off to verify. Hidden options still stay hidden.
+Motif recognizes Hum through its game emote mapping. A shared idle animation file alone won't hide a Hum dance. The dance list skips entries labeled as idles or poses unless they also have a dance label or dance motion. Use **More filters > All animations** to see those entries. If a replacement is missing, open **Movement Library → Mod packs**, enable **All animations**, find the option and open its editor. Check **Mark as dance** and choose **Save changes**. Turn All animations off to verify. Hidden options still stay hidden.
 
 If the emote is missing or wrong, perform the intended emote and choose **Capture emote** before saving. A valid assignment is required for the set picker. Marking a dance does not change the assigned emote. For a Hum conversion that actually replaces Bee’s Knees, keep the Bee’s Knees assignment.
 

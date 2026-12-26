@@ -23,7 +23,7 @@ using Dalamud.Plugin.Services;
 using Dalamud.Game.Command;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-[assembly:System.Reflection.AssemblyVersion("0.11.0.1")]
+[assembly:System.Reflection.AssemblyVersion("0.11.0.2")]
 namespace Motif;
 // Scan results describe a file and its targets. Multiple race variants may refer to one physical file.
 // Keep per-user edits in MovementLink so a rescan cannot erase a nickname or explicit ID.
@@ -262,7 +262,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  foreach(var p in packs){
  if(p.Hidden||p.Error!=""||prefs.Hidden.Contains(p.Key)||(pack!=""&&pack!=p.Key))continue;
  bool whole=search==""||Has(p.Title,search)||Has(p.Key,search);
- var shown=p.Items.Where(d=>!Management.Excluded(prefs.Exclusions,p.Key,d)&&(all||d.Likely||DanceMatch(MovementKey(p,d),d))&&(whole||Has(d.Group,search)||Has(d.Option,search)||Has(d.Motion,search)||Has(d.Races,search))).ToList();
+ var shown=p.Items.Where(d=>!Management.Excluded(prefs.Exclusions,p.Key,d)&&(all||DanceMatch(MovementKey(p,d),d))&&(whole||Has(d.Group,search)||Has(d.Option,search)||Has(d.Motion,search)||Has(d.Races,search))).ToList();
  if(shown.Count==0)continue;
  if(pack==""){
  rows.Add(($"{p.Title}   ({shown.Count})",()=>{pack=p.Key;offset=0;},new Exclusion(p.Key)));continue;}
@@ -1833,6 +1833,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  string settingsTab="Appearance";
  bool announceUpdate,showChangelog;
  static readonly (string Title,string Detail)[] Releases=[
+ ("0.11.0.2   /   PlayerSync diagnostics and Yuuki","Enable Watch PlayerSync uploads before preparation to include local upload attempts and timing in diagnostics. Choose Yuuki for black and crimson or Cherry Blossom for pink. Find filtered idle and pose replacements under More filters > All animations."),
  ("0.11.0.1   /   Quick Set, countdown and Wardrobe","Quick Set checks animation lengths before generating. Choose Full Dances, Match Songs or Variety. Choose a 3, 6, 10 or 15 second PlayerSync countdown in Run Set. Choose separately whether to restore your outfit on early stop and at the scheduled end. Restoration now requests a reset of extra advanced footwear dyes."),
  ("0.11.0   /   Portable routines and notes","Share .motif routines, review local matches and open a new copy. Keep set notes handy in the Mini Player and private studio notes in Motif Sets. Tour sharing from Motif Sets. Diagnostics flag possible soundtrack interruptions after a local redraw."),
  ("0.10.0.6   /   Shared playlists and timeline cues","Share playlists through PlayerSync with a Mini Player. Pick nearby cues by time, shuffle matching tracks in Free Play and see what plays next. Cue text is clearer in Sebastriel and Yuuki."),
@@ -2131,8 +2132,9 @@ public sealed partial class Plugin:IDalamudPlugin {
  new("lavender","Lavender Dreams",0x6628ae,0xc7a3ff,0x006858,0x6be3c1,0xf6f1ff,0x171224),
  new("ocean","Ocean Glass",0x006579,0x5ce2f5,0x00614c,0x42f0c9,0xebf8fb,0x071b30),
  new("golden","Sebastriel",0xb13721,0xff9877,0x865100,0xffce83,0xfff4e9,0x241616),
- new("cherry","Yuuki",0xac205e,0xff9bc6,0x744396,0xdabbff,0xfff0f6,0x271421),
+ new("cherry","Cherry Blossom",0xac205e,0xff9bc6,0x744396,0xdabbff,0xfff0f6,0x271421),
  new("inara","Inara Edition",0x155335,0x9ed9ad,0x68501b,0xf2d492,0xf4f7ed,0x092d20),
+ new("yuuki","Yuuki",0x151515,0xffffff,0x990022,0xff5268,0xededed,0x060606),
  new("matcha","Matcha",0x386336,0xb4df86,0x126563,0x78ddc0,0xf4f8ea,0x142019),
  new("midnight","Midnight",0x4335ae,0xa9a1ff,0x005c92,0x66d6ff,0xeff1ff,0x0d1129),
  new("obsidian","Obsidian",0x343741,0xe6e8ef,0x484f5a,0xb8c5d5,0xf1f2f4,0x111215),
@@ -2151,9 +2153,9 @@ public sealed partial class Plugin:IDalamudPlugin {
  var t=skin;
  if(t==null||!daylight&&t.Key=="classic")return c;
  uint bg=daylight?t.Paper:t.Slate,accent=daylight?t.Day:t.Night,sea=daylight?t.Sea:t.Foam;
- uint ink=daylight?Blend(0x161421,t.Day,18):t.Key=="inara"?0xfff8e7u:0xf9f8ffu;
+ uint ink=t.Key=="yuuki"?(daylight?0x101010u:0xf7f7f7u):daylight?Blend(0x161421,t.Day,18):t.Key=="inara"?0xfff8e7u:0xf9f8ffu;
  if(c==White)return ink;
- if(c==Ink||c==0x281b12||c==0x142432)return daylight?0xffffffu:0x10101au;
+ if(c==Ink||c==0x281b12||c==0x142432)return daylight?0xffffffu:t.Key=="yuuki"?0x090909u:0x10101au;
  if(c==Muted||c==0xc0bfcf)return Blend(ink,bg,26);
  if(c==Violet||c==0xc19eff||c==0xb699ed||c==0x8266b6)return accent;
  if(c==Mint||c==0x57bcb4||c==0x76cfdf)return sea;
@@ -7079,7 +7081,15 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  static bool HumMotion(string motion)=>motion.Split(',',StringSplitOptions.TrimEntries).Any(x=>x.Equals("hum",StringComparison.OrdinalIgnoreCase)||x.StartsWith("hum_",StringComparison.OrdinalIgnoreCase)||x.Equals("humming",StringComparison.OrdinalIgnoreCase)||x.StartsWith("humming_",StringComparison.OrdinalIgnoreCase));
  // Visibility and assignment are separate. Marking a movement cannot grant an emote ID or
  // override a hidden pack. Set pickers still require a usable assignment.
- bool DanceMatch(string key,Dance source)=>source.Likely||links.GetValueOrDefault(key)?.MarkedDance==true||IsDanceId(EffectiveId(key,source))||HumMotion(source.Motion);
+ // Hum is a shared slot. Only suppress explicit idle/pose labels without dance evidence.
+ static readonly System.Text.RegularExpressions.Regex IdleLabel=new(@"(?i)(?<!\p{L})(?:idles?|poses?)(?!\p{L})",System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+ static readonly System.Text.RegularExpressions.Regex DanceEvidence=new(@"(?i)(?<!\p{L})danc(?:e|ing)",System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+ bool DanceMatch(string key,Dance source){
+ if(links.GetValueOrDefault(key)?.MarkedDance==true)return true;
+ var labels=$"{source.Name} {source.Group} {source.Option}";
+ if(IdleLabel.IsMatch(labels)&&!DanceEvidence.IsMatch(labels+" "+source.Motion))return false;
+ return source.Likely||IsDanceId(EffectiveId(key,source))||HumMotion(source.Motion);
+ }
  bool DanceMatch(LibraryItem item)=>DanceMatch(item.Key,item.Source);
  bool InSetBrowser(LibraryItem x)=>(allSetAnimations||DanceMatch(x))&&EffectiveId(x)>0;
 
@@ -7398,6 +7408,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }
  if(showMoreFilters){
  ImGui.Checkbox("All animations",ref showOther);
+ Explain("Include idle and pose replacements. To keep one in the dance list, open Edit and select Mark as dance.");
  JoinRow(160);if(ImGui.Checkbox("Needs emote",ref unmappedOnly)&&unmappedOnly)mappedOnly=false;
  JoinRow(275);ImGui.SetNextItemWidth(100*s);ImGui.InputInt("Minimum seconds",ref libraryMin,0);libraryMin=Math.Clamp(libraryMin,0,3600);
  Explain("Uses known loop lengths. Enter 0 to include unknown durations.");

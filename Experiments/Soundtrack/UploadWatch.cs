@@ -10,7 +10,26 @@ using System.Text;
 // Track one file per preparation. Never infer an audience receipt from a timer.
 sealed class UploadWatch {
     public enum Phase { Waiting, Sending, Ended, Unavailable }
-    volatile Phase phase;
+    // Single writer. Publish the phase and counters together, including fast start/end pairs.
+    sealed record Snapshot(Phase State,int Attempts=0,int Ended=0,string Last="none");
+    volatile Snapshot snapshot=new(Phase.Waiting);
+    Phase phase {
+        get=>snapshot.State;
+        set=>snapshot=snapshot with{State=value};
+    }
+    public int Attempts=>snapshot.Attempts;
+    public string Summary {
+        get {
+            var s=snapshot;
+            string status=s.State switch {
+                Phase.Waiting=>"No matching upload observed",
+                Phase.Sending=>"Upload started",
+                Phase.Ended=>"Upload attempt ended (server acceptance unknown)",
+                _=>"Upload log unavailable"
+            };
+            return $"{status} | attempts={s.Attempts} ended={s.Ended} last={s.Last} | local rebuilds={Rebuilds}";
+        }
+    }
     public Phase State=>phase;
     readonly FileStream stream;
     readonly string marker,streamMarker;
@@ -71,9 +90,9 @@ sealed class UploadWatch {
         int pos=text.IndexOf(match,plugin,StringComparison.Ordinal);
         if(pos<0)return;
         string result=text[(pos+match.Length)..];
-        if(result=="Starting.")phase=Phase.Sending;
+        if(result=="Starting.")snapshot=snapshot with{State=Phase.Sending,Attempts=snapshot.Attempts+1};
         else if(phase==Phase.Sending&&result.EndsWith(" seconds.",StringComparison.Ordinal)&&
             double.TryParse(result[..^9],System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var seconds)&&
-            double.IsFinite(seconds)&&seconds>=0)phase=Phase.Ended;
+            double.IsFinite(seconds)&&seconds>=0)snapshot=new(Phase.Ended,Attempts,snapshot.Ended+1,seconds.ToString("F3",System.Globalization.CultureInfo.InvariantCulture)+"s");
     }
 }

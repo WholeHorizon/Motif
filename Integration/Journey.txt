@@ -528,6 +528,30 @@ public static unsafe void Journey(string root,string mode,string dll){
  if(mode=="crowdChat")Check(p.cueOriginal==p.work.Stage[0]);
  if(mode=="crowdFace")Check(p.expressionOffset==20000);
  return;}
+ if(mode=="portableGroup"){
+ p.library=[];
+ var partner=r with{Id=Guid.NewGuid(),Name="Partner",Moves=[r.Moves[0]],Notes="private",Stage=[new(200,StageKind.Say,"partner cue")]};
+ p.catalog=new(1,[r,partner]);
+ Hit(p.SetPage,"Group choreography");Hit(p.SetPage,"Export group");Check(p.shareStatus.Contains("two roles"));
+ Hit(p.SetPage,"Add role");Hit(p.SetPage,"Remove##role");Hit(p.SetPage,"Add role");Hit(p.SetPage,"Add role",1);
+ p.groupParts[1].Label=" dancer 1 ";Hit(p.SetPage,"Export group");Check(p.shareStatus.Contains("different name"));
+ p.groupParts[1].Label="Partner";p.groupName=" ";Hit(p.SetPage,"Export group");Check(p.shareStatus.Contains("Name your group"));p.groupName="Duet";
+ Check(!SameScore(r,r with{Audio=[r.Audio[0]]}),"Duration mismatch");
+ try{CheckGroup([r,partner with{Audio=partner.Audio.Reverse().ToArray()}]);Check(false);}catch(InvalidDataException){}
+ Check(!SameScore(r,partner with{Audio=[partner.Audio[0] with{InMs=100},partner.Audio[1]]}),"Trims differ");
+ Hit(p.SetPage,"Export group");
+ string file=Path.Combine(root,"duet.motif");
+ p.picker.Single(true,file);
+ Check(File.Exists(file)&&!File.ReadAllText(file).Contains("private"),"Share both roles without notes");
+ Hit(p.SetPage,"Back to sets");p.LoadPortable(true,file);
+ Hit(p.SetPage,"Cancel import");Check(p.incomingRoles==null);
+ p.LoadPortable(true,file);p.tracks=null;Hit(p.SetPage,"Choose role");Check(p.shareStatus.StartsWith("Cannot open role"));
+ p.tracks=[a,b];p.LoadPortable(true,file);Hit(p.SetPage,"Choose role",1);
+ Check(p.review.Set.Moves.Length==1&&p.review.Set.Stage.Single().Body=="partner cue","Partner cues and moves only");
+ Hit(p.SetPage,"Open as new set");
+ Check(p.work.Name=="Duet / Partner"&&p.work.Id!=partner.Id&&p.work.Stage.Length==0&&p.catalog.Sets.Length==2,"New draft, optional cues off");
+ return;
+ }
  if(mode=="portableCard"){
  foreach(var target in new[]{"importSet","exportSet"}){
  Check(Tours[10].Any(t=>t.Target==target));p.focusKey=target;p.focusMax=V.Zero;Frame(p.SetPage);Check(p.focusMax!=V.Zero,target);
@@ -2427,7 +2451,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  Check(p.broadcast&&p.musicMode==2&&widgets.Any(x=>x.Name=="Close Run Set"),"outside click dismissed Run Set");
  Hit(editor,"Close Run Set");Frame(editor);Check(!p.broadcast);
  Hit(editor,"Run set");p.OpenSet(r);Check(!p.runSetup);p.OpenSet(r with{Audio=[],DanceOnly=true});
- p.PreviewSet(0);p.sequence=new Sequence(p.work,0,true,Intervention.Stop,0);Hit(editor,"Stop set");Check(!p.hearing);
+ p.PreviewSet(0);p.sequence=new Sequence(p.work,0,true,Intervention.Stop,0);p.feedback="";Hit(editor,"Stop set");Check(!p.hearing&&p.feedback=="Playback stopped.","Editor Stop bypassed performance cleanup");
  p.speedEdit=true;Frame(editor);p.speedEdit=false;p.blockSec=float.NaN;p.mixes.Clear();p.live=0;Hit(editor,"+ Movement");Frame(editor);Check(p.blockSec==8);return;}
  if(mode=="labUI"){
  Frame(p.BeeLab);var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"beeui")).FullName);

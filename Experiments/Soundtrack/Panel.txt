@@ -6,6 +6,80 @@ using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
 namespace Motif;
 public sealed partial class Plugin {
+    GroupStart groupSession;
+    Sequence groupPlan;
+    ulong groupActor;
+    int groupSize=2;
+    bool groupLead;
+    string groupInvite="",groupNotice="";
+    void GroupOptions(Sequence plan,int at){
+        if(!ImGui.CollapsingHeader("Group start   /   Shared countdown"))return;
+        ImGui.TextWrapped("Use the same updated Motif Live relay and matching set lengths. Check roles and active mods together. Ready lets the leader start your selected set once. Stay on this page.");
+        if(groupNotice!="")Tint(groupNotice,Amber);
+        if(at!=0||broadcast||NeedsSeparateEmotes(work)||plan.Cues.Length==0||!LaunchIdle(live)||objects.LocalPlayer==null){
+            ImGui.TextWrapped("Return to 00:00, stand idle and use local audio or dance only. Group starts currently require dances that work with active mods.");return;
+        }
+        ImGui.InputText("Relay address##group",ref relayUrl,220);
+        ImGui.Checkbox("Lead this group",ref groupLead);
+        if(groupLead){
+            ImGui.InputText("Host key##group",ref hostKey,40,ImGuiInputTextFlags.Password);
+            ImGui.SliderInt("Dancers including you",ref groupSize,2,10);
+            CountdownOptions();
+        }else ImGui.InputText("Group code",ref groupInvite,40,ImGuiInputTextFlags.Password);
+        if(!Btn(groupLead?"Create group and ready up":"Join and ready up"))return;
+        string token=(groupLead?hostKey:groupInvite).Trim();
+        if(groupSize is <2 or >10||!AirRoom.Endpoint(relayUrl.Trim())||!Guid.TryParseExact(token,"N",out _)){
+            groupNotice="Check relay address and key or code.";return;
+        }
+        groupActor=objects.LocalPlayer.GameObjectId;
+        groupPlan=plan;groupNotice="";
+        groupSession=new GroupStart(relayUrl.Trim(),token,groupLead,groupSize,CountdownSeconds,work.Length);
+        Diagnostic("Group","Ready requested",false,0);
+    }
+    void LeaveGroup(bool started=false){
+        groupSession?.Leave(started);groupSession=null;groupPlan=null;groupActor=0;
+    }
+    void GroupLobby(){
+        var g=groupSession;
+        Title("Group choreography",1.3f);
+        Text(work.Name);
+        var state=g.Latest;
+        if(state==null)Text("Connecting...");
+        else{
+            Tint($"{state.Ready} / {state.Total} ready",Mint);
+            if(state.Deadline>0)Title($"Starting in {Math.Max(0,state.Deadline-Environment.TickCount64)/1000.0:0.0} s",1.6f);
+            else if(g.Leader){
+                if(Btn("Copy group code"))ImGui.SetClipboardText(g.Code);
+                if(!g.Requested&&state.Ready==state.Total&&MainButton("Start group countdown"))g.Start();
+            }else Text("Waiting for the leader to start.");
+        }
+        if(Btn("Withdraw and cancel"))LeaveGroup();
+    }
+    void GroupTick(){
+        var g=groupSession;
+        if(g==null)return;
+        var state=g.Latest;
+        long now=Environment.TickCount64;
+        if(g.Error!=""||!visible||!runSetup||page!=10||!ReferenceEquals(work,groupPlan.Timeline)||
+           groupActor==0||objects.LocalPlayer?.GameObjectId!=groupActor||!LaunchIdle(live)||hearing||playing!=null||
+           backupJob!=null||reloadNeeded||labPhase!=0||broadcast||state!=null&&now-state.Received>1500){
+            message=groupNotice=g.Error!=""?g.Error:"Group readiness lost. Ready up again.";
+            Diagnostic("Group","Readiness lost",true);LeaveGroup();return;
+        }
+        if(state==null||state.Deadline==0||now<state.Deadline)return;
+        var plan=groupPlan;
+        LeaveGroup(true);
+        long late=now-state.Deadline;
+        if(late>300){message=groupNotice="Missed group start. Ready up again.";return;}
+        try{
+            StartSet(plan,0);
+            if(hearing){
+                if(silentClock)silentSince=state.Deadline;
+                runSetup=false;
+                Diagnostic("Group",$"Started / {state.Total} ready / {late}ms late",false,0);
+            }else groupNotice=feedback;
+        }catch(Exception){message=groupNotice="Group start failed. Check your local set.";EndSetAudio();}
+    }
     SoundPreparation soundPrep;
     RunExperience experience;
     int finishedDance;
@@ -20,8 +94,11 @@ public sealed partial class Plugin {
         // redraw. Never retry against a different actor or a later emote.
         var actor=(Character*)player.Address;
         if(!RunChoices.CanReturn(run.RunActor,finishedActor,run.LastSent,run.Expected,
-            actor->EmoteController.EmoteId,!run.Waiting&&!run.Suspended&&!run.Stopped,
-            actor->Mode==CharacterModes.EmoteLoop))return;
+            actor->EmoteController.EmoteId,!run.Suspended&&!run.Stopped,
+            actor->Mode==CharacterModes.EmoteLoop)){
+            Diagnostic("Movement",$"End dance skipped / expected={run.Expected} sent={run.LastSent} current={actor->EmoteController.EmoteId} mode={actor->Mode}",true);return;
+        }
+        Diagnostic("Movement","Returning set dance to idle");
         run.LastSent=0;
         try{actor->SetMode(CharacterModes.Normal,0);}
         catch(Exception){message="Move a step in XIV to end the dance.";}

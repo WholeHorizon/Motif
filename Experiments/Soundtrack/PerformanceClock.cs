@@ -1,5 +1,68 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 using System;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
+
+sealed class GroupStart {
+    public sealed record State(int Ready,int Total,long Deadline,long Received);
+    public volatile State Latest;
+    public volatile string Code="",Error="";
+    public readonly bool Leader;
+    volatile bool kick,cancel,complete;
+    public bool Requested{get;private set;}
+    public void Start(){if(!Requested){Requested=true;kick=true;}}
+    public void Leave(bool started){complete=started;cancel=true;}
+    public static State Read(string body,long sent,long received,State prior){
+        var parts=body.Split(' ');
+        if(parts.Length!=3||!int.TryParse(parts[0],out int ready)||!int.TryParse(parts[1],out int count)||
+           !int.TryParse(parts[2],out int left)||count<2||count>10||ready<1||ready>count||
+           left is < -1 or >15000||left>=0&&ready!=count||received-sent>1000)
+            throw new InvalidOperationException();
+        long due=left<0?0:sent+(received-sent)/2+left;
+        if(prior!=null){
+            if(count!=prior.Total||prior.Deadline!=0&&(due==0||Math.Abs(prior.Deadline-due)>600))
+                throw new InvalidOperationException();
+            if(prior.Deadline!=0)due=prior.Deadline;
+        }else if(left>=0)throw new InvalidOperationException();
+        return new(ready,count,due,received);
+    }
+    public GroupStart(string url,string token,bool leader,int count,int delay,int length){
+        Leader=leader;
+        _=Task.Run(async()=>{
+            try{
+                using var http=new HttpClient(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false}){
+                    BaseAddress=new Uri(url),Timeout=TimeSpan.FromSeconds(2),MaxResponseContentBufferSize=256};
+                http.DefaultRequestHeaders.Add("X-Dancer",Guid.NewGuid().ToString("N"));
+                http.DefaultRequestHeaders.Add("X-Length",length.ToString());
+                http.DefaultRequestHeaders.Add("X-Count",count.ToString());
+                http.DefaultRequestHeaders.Add("X-Delay",delay.ToString());
+                async Task<string> Post(string op){
+                    http.DefaultRequestHeaders.Authorization=new("Bearer",token);
+                    using var response=await http.PostAsync("group/"+op,null);
+                    response.EnsureSuccessStatusCode();
+                    return await response.Content.ReadAsStringAsync();
+                }
+                if(leader){
+                    var keys=(await Post("create")).Split(' ');
+                    if(keys.Length!=2||!Guid.TryParseExact(keys[0],"N",out _)||!Guid.TryParseExact(keys[1],"N",out _))throw new InvalidOperationException();
+                    token=keys[1];Code=keys[0];
+                }
+                try{
+                    long expires=Environment.TickCount64+320000;
+                    while(!cancel){
+                        if(Environment.TickCount64>=expires)throw new InvalidOperationException();
+                        var sent=Environment.TickCount64;
+                        bool start=kick;kick=false;
+                        var body=await Post(start?"start":"poll");
+                        Latest=Read(body,sent,Environment.TickCount64,Latest);
+                        await Task.Delay(200);
+                    }
+                }finally{if(!complete)await Post("leave");}
+            }catch{Error="Group unavailable. Check the updated relay, room code, capacity and set duration. Ready up again.";}
+        });
+    }
+}
 
 // XIV owns the soundtrack. Only the movement clock starts at the deadline.
 // Use the original deadline even when a framework tick arrives slightly late.

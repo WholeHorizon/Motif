@@ -3,6 +3,14 @@ using System;
 static class CountdownChecks {
     public static void Run(){
         static void Check(bool ok){if(!ok)throw new Exception("Countdown regression");}
+        var waiting=GroupStart.Read("1 2 -1",10,20,null);
+        var start=GroupStart.Read("2 2 6000",100,200,waiting);
+        Check(waiting.Deadline==0&&start.Deadline==6150);
+        Check(GroupStart.Read("2 2 5700",400,530,start).Deadline==6150);
+        foreach(var bad in new[]{"1 2 6000","2 2 -1","2 2 1000","bad","2 3 -1"}){
+            try{GroupStart.Read(bad,100,200,start);Check(false);}catch(InvalidOperationException){}
+        }
+        try{GroupStart.Read("2 2 500",0,100,null);Check(false);}catch(InvalidOperationException){}
         Check(RunChoices.Tour(RunExperience.Choose,false,false,false)==16);
         Check(RunChoices.Tour(RunExperience.Classic,false,false,false)==15);
         foreach(bool review in new[]{false,true}){

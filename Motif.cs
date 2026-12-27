@@ -23,7 +23,7 @@ using Dalamud.Plugin.Services;
 using Dalamud.Game.Command;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-[assembly:System.Reflection.AssemblyVersion("0.11.0.3")]
+[assembly:System.Reflection.AssemblyVersion("0.12.0.0")]
 namespace Motif;
 // Scan results describe a file and its targets. Multiple race variants may refer to one physical file.
 // Keep per-user edits in MovementLink so a rescan cannot erase a nickname or explicit ID.
@@ -435,6 +435,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  // Loss of the local player ends any work that depends on its identity.
  unsafe void Tick(IFramework _){
 #if SOUNDTRACK_LAB
+ GroupTick();
  SoundtrackTick();
 #endif
 
@@ -1833,6 +1834,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  string settingsTab="Appearance";
  bool announceUpdate,showChangelog;
  static readonly (string Title,string Detail)[] Releases=[
+ ("0.12.0   /   Group choreography preview","Package named roles from saved sets with matching music and timing. Import your part as a separate draft. Ready up on an updated relay for a shared countdown. Stop Set now tries to end your dance in the editor too."),
  ("0.11.0.3   /   Shared dance links","New exports distinguish mod variants on the same emote. Review standard emote warnings and local Wardrobe matches. Emote Replacements explains failed preparation."),
  ("0.11.0.2   /   PlayerSync diagnostics and Yuuki","Enable Watch PlayerSync uploads before preparation to include local upload attempts and timing in diagnostics. Choose Yuuki for black and crimson or Cherry Blossom for pink. Find filtered idle and pose replacements under More filters > All animations."),
  ("0.11.0.1   /   Quick Set, countdown and Wardrobe","Quick Set checks animation lengths before generating. Choose Full Dances, Match Songs or Variety. Choose a 3, 6, 10 or 15 second PlayerSync countdown in Run Set. Choose separately whether to restore your outfit on early stop and at the scheduled end. Restoration now requests a reset of extra advanced footwear dyes."),
@@ -7733,7 +7735,71 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  ImGui.InputTextMultiline("##notepad",ref body,32768,new V(-1,-1));
  }
  // Portable sets use opaque mod references. Resolve playable sources from local libraries only.
- sealed record Portable(int Format,Routine Set);
+ sealed record Portable(int Format,Routine Set,[property:System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] Routine[] Roles=null);
+ // The first saved set supplies the common score. Never retime a dancer silently.
+ static bool SameScore(Routine lead,Routine part){
+ static Clip Score(Clip c)=>c with{Song=new(Guid.Empty,Path.GetFileName(c.Song.RelativeFile))};
+ return lead.Length==part.Length&&lead.Audio.Select(Score).SequenceEqual(part.Audio.Select(Score));
+ }
+ static void CheckGroup(Routine[] roles){
+ if(roles is not {Length:>=2})throw new InvalidDataException("Add at least two roles.");
+ var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+ foreach(var role in roles){
+ CheckPortable(role);
+ if(!names.Add(role.Name.Trim()))throw new InvalidDataException("Give every role a different name.");
+ if(!SameScore(roles[0],role))throw new InvalidDataException("Use the same song order, trims, fades and total length for every role.");
+ }
+ }
+ sealed class GroupPart(Routine source,string label){
+ public readonly Routine Source=source;
+ public string Label=label;
+ }
+ List<GroupPart> groupParts;
+ Routine[] incomingRoles;
+ string groupRevision="",groupName="";
+ void GroupPanel(){
+ Title("Group choreography");
+ ImGui.TextWrapped("Add a saved set for each dancer. Use the same set twice for unison, or different choreography with matching music and duration. Everyone receives all parts and chooses one to import.");
+ if(Btn("Back to sets")){groupParts=null;includeNotes=false;return;}
+ ImGui.InputText("Group name",ref groupName,80);
+ for(int i=0;i<groupParts.Count;i++){
+ var part=groupParts[i];
+ ImGui.SetNextItemWidth(180*s);ImGui.InputText("##role"+i,ref part.Label,80);
+ Same();if(Btn("Remove##role"+i)){groupParts.RemoveAt(i);return;}
+ Same();Text(Fit(part.Source.Name,W-6*s));
+ }
+ ImGui.Checkbox("Include notes for all roles",ref includeNotes);
+ if(Btn("Export group .motif")){
+ try{
+ var roles=groupParts.Select(x=>ShareCopy(x.Source with{Name=x.Label},includeNotes)).ToArray();
+ CheckGroup(roles);
+ if(string.IsNullOrWhiteSpace(groupName))throw new InvalidDataException("Name your group set.");
+ var named=roles.Select(x=>x with{Name=groupName.Trim()+" / "+x.Name}).ToArray();
+ shareStatus="";
+ SavePortable(groupName,EncodePortable(new Portable(2,null,named)));
+ }catch(Exception e){shareStatus="Export failed. "+e.Message;}
+ }
+ ImGui.TextWrapped(shareStatus.Replace("%","%%"));
+ Gap();Tint("Saved sets",Mint);
+ foreach(var set in catalog.Sets){
+ if(Btn("Add role##"+set.Id))groupParts.Add(new(set,"Dancer "+(groupParts.Count+1)));
+ Same();Text(Fit(Stamp(set.Length)+"   "+set.Name,W-6*s));
+ }
+ }
+ void RolePanel(){
+ Title("Choose your role");
+ ImGui.TextWrapped("Only your selected part will open for matching. Rehearse the start together. This file does not synchronize playback.");
+ if(Btn("Cancel import")){incomingRoles=null;return;}
+ int i=0;
+ foreach(var role in incomingRoles){
+ if(Btn("Choose role##"+i++)){
+ incomingRoles=null;
+ try{ReviewPortable(role,groupRevision);}catch(Exception e){shareStatus="Cannot open role. "+e.Message;}
+ return;
+ }
+ Same();Text(Fit($"{role.Name}   /   {role.Moves.Length} movements   /   {Stamp(role.Length)}",W-6*s));
+ }
+ }
  static readonly JsonSerializerOptions portableJson=new(){IgnoreReadOnlyProperties=true};
  const int ShareLimit=1048576;
  static Routine CheckPortable(Routine set){
@@ -7744,11 +7810,15 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }
  // Opaque references distinguish same-emote variants without exporting pack paths.
  static string ModRef(string key)=>"mod-"+Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(key)));
- static byte[] ShareBytes(Routine source,bool notes){
+ static Routine ShareCopy(Routine source,bool notes){
  var clean=source with{Name=source.Name.Trim(),Notes=notes?source.Notes:"",
  Audio=source.Audio.Select(c=>c with{Song=c.Song with{RelativeFile=Path.GetFileName(c.Song.RelativeFile)}}).ToArray(),
  Moves=source.Moves.Select(m=>m with{SourceKey=string.IsNullOrEmpty(m.SourceKey)?"":ModRef(m.SourceKey)}).ToArray()};
- var bytes=JsonSerializer.SerializeToUtf8Bytes(new Portable(1,CheckPortable(clean)),portableJson);
+ return CheckPortable(clean);
+ }
+ static byte[] ShareBytes(Routine source,bool notes)=>EncodePortable(new Portable(1,ShareCopy(source,notes)));
+ static byte[] EncodePortable(Portable package){
+ var bytes=JsonSerializer.SerializeToUtf8Bytes(package,portableJson);
  if(bytes.Length>ShareLimit)throw new InvalidDataException("Set exceeds 1 MiB.");
  return bytes;
  }
@@ -7757,8 +7827,12 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  ImGui.Checkbox("Include set notes",ref includeNotes);
  if(!Btn("Export .motif"))return;
  try{
- var bytes=ShareBytes(source,includeNotes);
- string name=string.Join("_",source.Name.Split(Path.GetInvalidFileNameChars())).Trim().TrimEnd('.');
+ SavePortable(source.Name,ShareBytes(source,includeNotes));
+ }catch(Exception e){feedback=shareStatus="Export failed. "+e.Message;}
+ includeNotes=false;ImGui.CloseCurrentPopup();
+ }
+ void SavePortable(string title,byte[] bytes){
+ string name=string.Join("_",title.Split(Path.GetInvalidFileNameChars())).Trim().TrimEnd('.');
  if(name.Length==0)name="Motif Set";
  if(!name.EndsWith(".motif",StringComparison.OrdinalIgnoreCase))name+=".motif";
  picker.SaveFileDialog("Save portable set","Motif{.motif}",name,".motif",(ok,path)=>{
@@ -7769,8 +7843,6 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  feedback=shareStatus="Exported to "+path;
  }catch(Exception e){feedback=shareStatus="Export failed. "+e.Message;}
  });
- }catch(Exception e){feedback=shareStatus="Export failed. "+e.Message;}
- includeNotes=false;ImGui.CloseCurrentPopup();
  }
  sealed record LocalChoice(string Label,string Key,int Id=0,int Loop=0,string Reference="",string Original="",string Variant="");
  static bool SameDance(Move m,LocalChoice x)=>m.Id==x.Id&&m.SourceKey==x.Reference;
@@ -7794,15 +7866,20 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  static string MoveRef(Move m)=>$"Movement / {m.Id} / {m.SourceKey} / {m.Name}";
  void LoadPortable(bool ok,string file){
  if(!ok)return;
- review=null;shareStatus="";
+ review=null;incomingRoles=null;shareStatus="";
  try{
  using var input=File.OpenRead(file);
  if(input.Length>ShareLimit)throw new InvalidDataException("File exceeds 1 MiB.");
  byte[] bytes=new byte[input.Length];input.ReadExactly(bytes);
  var package=JsonSerializer.Deserialize<Portable>(bytes,portableJson);
+ groupRevision=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes))[..12];
+ if(package.Format==2){CheckGroup(package.Roles);incomingRoles=package.Roles;return;}
  if(package.Format!=1)throw new InvalidDataException("Unsupported .motif version.");
- var set=CheckPortable(package.Set);
- var page=new ShareReview(set,Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes))[..12]);
+ ReviewPortable(CheckPortable(package.Set),groupRevision);
+ }catch(Exception e){shareStatus="Cannot open set. "+e.Message;}
+ }
+ void ReviewPortable(Routine set,string revision){
+ var page=new ShareReview(set,revision);
  var songs=tracks.Select(f=>new LocalChoice(Path.GetRelativePath(home,f),Path.GetFileName(f))).ToArray();
  foreach(var clip in set.Audio){
  string name=clip.Song.RelativeFile;
@@ -7827,7 +7904,6 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  page.Rows.TryAdd("Design / "+cue.Name,new(cue.Name,designs,x=>x.Label==cue.Name));
  }
  review=page;
- }catch(Exception e){shareStatus="Cannot open set. "+e.Message;}
  }
  Routine LocalDraft(ShareReview page){
  var original=page.Set;
@@ -7932,9 +8008,11 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
 #if SOUNDTRACK_LAB
  FinishNotice();
 #endif
- if(runSetup){RunSetupPanel();return;}if(labPhase>=20){PackPanel();return;}if(PairMode&&!pairLive){PairPanel();return;}if(pairLive){Tint("EMOTE REPLACEMENTS   /   LIVE",Mint);Same();if(Btn("Stop and restore")){RestoreLab("Stopped.");return;}SlotStatus($"A   {pendingPair.First.Name} {pendingPair.First.Id}",beeA,slotsVerifiedA);ShowHosts();SetTimelineReadOnly();return;}
+ if(runSetup){RunSetupPanel();return;}if(labPhase>=20){PackPanel();return;}if(PairMode&&!pairLive){PairPanel();return;}if(pairLive){Tint("EMOTE REPLACEMENTS   /   LIVE",Mint);Same();if(Btn("Stop and restore")){StopMini();return;}SlotStatus($"A   {pendingPair.First.Name} {pendingPair.First.Id}",beeA,slotsVerifiedA);ShowHosts();SetTimelineReadOnly();return;}
  if(setError!=""){ImGui.TextWrapped(setError);if(Btn("Retry loading sets"))ReadSets();return;}
  if(work==null){
+ if(incomingRoles!=null){RolePanel();return;}
+ if(groupParts!=null){GroupPanel();return;}
  if(review!=null){ImportPanel();return;}
  Title("Motif Sets");
  if(quickOpen){QuickPanel();return;}
@@ -7944,6 +8022,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  JoinRow(196);
  if(StudioAction("Quick Motif Set",196,true)){BeginQuick();return;}FocusItem("quick");
  Explain("Choose a duration and get an editable routine with or without music.");
+ JoinRow(210);if(Btn("Group choreography")){groupParts=[];groupName="Group choreography";includeNotes=false;shareStatus="";return;}
  JoinRow(160);if(Btn("Studio notes"))studioPad=true;
  JoinRow(155);if(Btn("Import .motif"))picker.OpenFileDialog("Review shared set","Motif{.motif}",LoadPortable);FocusItem("importSet");
  ImGui.TextWrapped(shareStatus.Replace("%","%%"));
@@ -8194,6 +8273,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
   }
  void CancelRunSetup(){
 #if SOUNDTRACK_LAB
+ LeaveGroup();
  CloseSoundtrack();
 #endif
 
@@ -8231,8 +8311,8 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  Explain("Align the playhead, moved blocks and resized edges to beats and markers. Turn off for free positioning.");
  if(!hearing&&!review&&work.Audio.Length>0){JoinRow(300);Tint(Fit("Selected song   /   "+TrimLabel(TrimTarget()),W-8*s),Mint);}
  ImGui.Separator();
- Gap(2);if(StudioAction(sequence!=null?"Stop set":hearing?"Stop preview":work.NoSong?"Preview timing":"Play preview",156)){speedEdit=false;if(hearing)EndSetAudio();else PreviewSet(head>=work.Length?0:head);}
- Explain(sequence==null?(work.NoSong?"Run the timeline without dancing.":"Preview audio only at the playhead."):"Stop music and future cues. Cancel the current dance in XIV.");JoinRow(156);if(StudioAction("Return to start",156)){speedEdit=false;EndSetAudio();head=0;windowStart=0;}Explain("Stop preview and move the playhead to 00:00.");
+ Gap(2);if(StudioAction(sequence!=null?"Stop set":hearing?"Stop preview":work.NoSong?"Preview timing":"Play preview",156)){speedEdit=false;if(hearing)StopMini();else PreviewSet(head>=work.Length?0:head);}
+ Explain(sequence==null?(work.NoSong?"Run the timeline without dancing.":"Preview audio only at the playhead."):"Stop music and cues and try to end the current dance.");JoinRow(156);if(StudioAction("Return to start",156)){speedEdit=false;EndSetAudio();head=0;windowStart=0;}Explain("Stop preview and move the playhead to 00:00.");
  string clock=Stamp(head)+" / "+Stamp(work.Length);JoinRow(ImGui.CalcTextSize(clock).X/s);ImGui.PushStyleVar(ImGuiStyleVar.FramePadding,new V(0,Math.Max(0,(44*s-ImGui.GetFontSize())/2)));ImGui.AlignTextToFramePadding();ImGui.PopStyleVar();Tint(clock,Mint);if(!hearing&&(!Guided||review)){
  if(!Guided){JoinRow(150);if(StudioAction(studioReview?"Back to editing":"Review set",150))studioReview=!studioReview;}
  JoinRow(132);if(StudioAction("Run set",132,true)){OpenRunSetup();return;}FocusItem("run");}
@@ -9073,7 +9153,11 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(labPhase!=23)ImGui.TextWrapped("Stay here while Motif checks Penumbra and redraws your character. Once verified, choose Start prepared set within two minutes. If a check fails, Motif restores your settings and explains why on return.");
  foreach(var name in lab.Ticket.Packs)ImGui.TextUnformatted(name);
  ImGui.TextWrapped(labInfo);
- if(Btn("Stop and restore")){RestoreLab("Stopped by user.");return;}
+ if(Btn("Stop and restore")){
+#if SOUNDTRACK_LAB
+ NoteFinish(sequence);
+#endif
+ RestoreLab("Stopped by user.");return;}
 #if SOUNDTRACK_LAB
  if(DanceRun&&labPhase==22&&OfferCheck(work,preparedFrom,false))return;
 #endif
@@ -9088,6 +9172,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }
  void ShowRun(){
 #if SOUNDTRACK_LAB
+ if(groupSession!=null){GroupLobby();return;}
  if(RunChoicePanel())return;
 #endif
 
@@ -9203,6 +9288,10 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  ImGui.TextWrapped("For direct playback, choose Keep settings. To silence recognized music, prepare temporary pack settings.");
  else{
  if(danceIssues.Count>0&&!ImGui.CollapsingHeader("Perform with current mods"))return;
+#if SOUNDTRACK_LAB
+ GroupOptions(plan,at);
+ if(groupSession!=null)return;
+#endif
  if(StudioAction("Perform in game",190,true)){StartSet(plan,at);runSetup=false;return;}
  Same();ImGui.TextWrapped("Uses the active mod for each emote throughout the set.");
  }
@@ -9553,6 +9642,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(unloading)return;
  unloading=true;
 #if SOUNDTRACK_LAB
+ LeaveGroup();
  Cleanup(StopObservingRedraw);
  Cleanup(()=>CloseSoundtrack(true));
 #endif

@@ -22,6 +22,7 @@ public sealed class JourneyTests
     [InlineData("crowdChat")]
     [InlineData("crowdFace")]
     [InlineData("libraryMix")]
+    [InlineData("portableGroup")]
     [InlineData("portableCard")]
     [InlineData("portableNotes")]
     [InlineData("portableShare")]

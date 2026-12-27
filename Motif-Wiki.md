@@ -1,6 +1,6 @@
 # Motif user guide
 
-**0.11.0.3 · Alpha · By Cilian**
+**0.12.0 · Alpha · By Cilian**
 
 For a silent shared performance, enable **Watch PlayerSync uploads for this soundtrack** before preparing. The diagnostic report counts matching local upload starts and ends, shows the last reported duration and records local character rebuilds. A cached file may have no upload event. Ask listeners to check Transfers and confirm playback separately.
 
@@ -28,7 +28,7 @@ On Home, expand **Your first set** for a short walkthrough. **Continue editing**
 
 1. Unload Motif and copy your entire profile, including Music and Backups. Use the Alpha feed linked in the official release announcement once available. Disable the Pre-Alpha feed before adding Alpha in Dalamud’s custom plugin repositories. Install or update Motif, then check your sets before saving edits.
 2. For a manual development build, extract the **plugin ZIP** into a dedicated folder. Keep the files together. Add the extracted `Motif.dll` to Dalamud’s development plugin locations and enable the plugin. Avoid loading a second copy from the tester feed.
-3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.11.0.3. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
+3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.12.0. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
 4. Before changing versions, [back up your library](#backup-and-recovery). If you use a manual build, keep the last working folder until you verify the new one.
 
 ### Choose what you need
@@ -205,6 +205,14 @@ Hiding affects browsing in Motif, including the movement pickers in Sets. It lea
 **To bring something back**, open **Settings > Mods** and click **Restore** beside the entry in **Hidden mod packs** for a whole pack or **Hidden categories and options** for a group or option. Wait for the scan to finish after restoring a pack. If a movement is still missing, check whether its parent pack or group is also hidden. **Show file variants** and **All animations** respect hidden items.
 
 ## Motif Sets
+
+### Group choreography preview
+
+1. Save a set per role. For a duet, make a copy of the lead set and edit the partner movements. Keep song filenames, order, trims, fades and total length identical. You can also reuse one set for unison.
+2. Open **Motif Sets > Group choreography**, name the group and choose **Add role** beside each saved set. Give every role a distinct name. The role list is temporary. Export before going back.
+3. **Export group .motif** writes one file with every part. Anyone who gets it can read all roles, including chat and Wardrobe cues. Notes are optional for the whole group. Music and mods stay local. The file limit is 1 MiB.
+4. Each dancer needs the group preview or later. Choose **Import .motif > Choose role**, check local matches, opt into cues as needed, then open and save a new set. Rehearse with the same audio recording. Matching filenames cannot confirm identical audio.
+5. Agree on stage positions. For a shared start, use the updated relay and open **Run Set > Dance only** or local audio at 00:00. With active mods, open **Group start** beside Perform in game. The leader chooses the dancer count and countdown, creates the room and shares only the group code. Everyone joins and readies up before the leader starts the countdown. Verify roles together. Each dancer stops independently. Temporary emote replacements, PlayerSync soundtrack starts and ongoing drift correction are outside this preview.
 
 ### Share a routine
 

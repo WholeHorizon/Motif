@@ -6,6 +6,17 @@ Motif Relay by Cilian. AGPL-3.0-only. See LICENSE. The complete relay source is 
 
 For private testing only. Requires Node.js 24. No npm packages needed.
 
+## Group countdown (0.12 preview)
+
+Restart the updated relay before testing. Forward POST /group/create, /group/poll, /group/start and /group/leave with Authorization, X-Dancer, X-Length, X-Count and X-Delay. Use HTTPS for separate PCs. Keep the host key with the leader. Only share the one-use group code with your dancers.
+
+1. Each dancer opens their role at 00:00. In Run Set choose Dance only or local audio, review permissions and use active mods. Choose Keep settings for bundled music if needed. Open Group start near Perform in game.
+2. The leader selects Lead this group, enters the host key, sets 2–10 dancers including themselves and chooses 3, 6, 10 or 15 seconds. Create the group and copy the code.
+3. Each other dancer enters the same relay address and the group code and selects Join and ready up. Check roles verbally. The relay checks duration and counts connected sessions. It cannot verify identities or role assignments.
+4. Stay idle on Run Set. The leader can start once all slots are ready. Withdrawing during countdown cancels the room. A last-second disconnect or cancellation may reach others too late. After launch each dancer stops independently.
+
+The countdown carries timing and anonymous session data only. Each PC runs its own timeline. Network delay, frame stalls and audio startup can affect timing. Waiting rooms expire after five minutes. Recreate the room for each attempt.
+
 ## One PC
 Stop any older relay before launching this version. Extract the archive. On Windows double-click Start-Relay.cmd with Node.js installed, or open PowerShell in this folder and run:
 

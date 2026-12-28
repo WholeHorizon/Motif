@@ -1211,6 +1211,22 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.Skip(mode=="skipBack"?-1:1);Check(p.queue!=null&&p.queue.Index==(mode=="skipUnknown"?0:1));
  p.Skip(1);Check(p.queue!=null);p.Stop();return;}
  if(mode=="audio"){
+ p.work=r;p.runSetup=true;p.playing=mix;p.paused=true;p.live=216;
+ string reason=p.SoundtrackBlockers(1,0,100,null);
+ Check(reason.Contains("paused")&&reason.Contains(p.Song(a)),"Name the paused song");
+ Action gate=()=>p.SoundtrackWarning(p.SoundtrackBlockers(1,0,100,null));
+ Hit(gate,"Stop playback and continue");
+ Check(p.playing==null&&!p.paused&&p.blocked==216&&p.work==r&&p.runSetup,"Stop only the music");
+ Check(p.SoundtrackBlockers(1,0,100,null)=="","Ready at 100 ms");
+ p.playing=mix;Check(p.SoundtrackBlockers(1,0,100,null).Contains("playing"));
+ p.hearing=p.broadcast=true;p.pendingPair=new(r,[],[],[],[]);
+ reason=p.SoundtrackBlockers(0,1,100,"Scan pending");
+ Check(reason.Contains("character")&&reason.Contains("100 ms")&&reason.Contains("Motif Live")&&reason.Contains("Emote Replacements")&&reason.Contains("set playback")&&reason.Contains("Scan pending"),reason);
+ Frame(gate);Check(!widgets.Any(x=>x.Name=="Stop playback and continue"));
+ p.hearing=false;Frame(gate);p.broadcast=false;Frame(gate);
+ Check(p.SoundtrackBlockers(1,-1,1000,null).Contains("100 ms"));
+ p.pendingPair=null;p.playing=null;Frame(()=>p.SoundtrackWarning("Scan pending"));
+ p.work=null;p.runSetup=false;p.live=p.blocked=0;
  p.mixes=[mix];p.Advance(216);Check(p.playing==mix);p.Advance(0);Check(p.playing==null);
  p.PlayFile(a);p.free=true;p.output.Stop();p.Advance(0);Check(p.playing==null&&p.message.Contains("early"),"unexpected stop");
  p.PlayFile(a);p.free=true;p.output.Stop();p.score.Completed=true;p.Advance(0);Check(p.playing?.Audio==b,"next");

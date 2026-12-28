@@ -67,6 +67,26 @@ sealed class GroupStart {
 // XIV owns the soundtrack. Only the movement clock starts at the deadline.
 // Use the original deadline even when a framework tick arrives slightly late.
 enum RunExperience { Choose, DanceOnly, WithMusic, Classic }
+sealed class DanceStop {
+    ulong checkingActor;
+    public bool Pending=>checkingActor!=0;
+    public string Pulse(ulong actor,Func<bool> running,Action<string> send){
+        if(actor==0||Pending||running())return "skipped";
+        checkingActor=actor;
+        try{send("/automove on");}
+        finally{send("/automove off");}
+        return "sent";
+    }
+    public string Verify(ulong actor,Func<bool> running,Action<string> send){
+        ulong owner=checkingActor;
+        checkingActor=0;
+        if(owner==0||actor!=owner)return "cancelled";
+        if(!running())return "off";
+        send("/automove off");
+        return running()?"still active":"stopped";
+    }
+}
+
 static class RunChoices {
     // Persistent Spotlight keys distinguish setup, review and prepared audio.
     public static int Tour(RunExperience mode,bool review,bool ready,bool countdown)=>mode switch{

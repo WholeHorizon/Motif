@@ -23,7 +23,7 @@ using Dalamud.Plugin.Services;
 using Dalamud.Game.Command;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-[assembly:System.Reflection.AssemblyVersion("0.12.0.1")]
+[assembly:System.Reflection.AssemblyVersion("0.12.0.2")]
 namespace Motif;
 // Scan results describe a file and its targets. Multiple race variants may refer to one physical file.
 // Keep per-user edits in MovementLink so a rescan cannot erase a nickname or explicit ID.
@@ -435,6 +435,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  // Loss of the local player ends any work that depends on its identity.
  unsafe void Tick(IFramework _){
 #if SOUNDTRACK_LAB
+ VerifyEndMove();
  GroupTick();
  SoundtrackTick();
 #endif
@@ -1834,6 +1835,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  string settingsTab="Appearance";
  bool announceUpdate,showChangelog;
  static readonly (string Title,string Detail)[] Releases=[
+ ("0.12.0.2   /   Dance endings and soundtrack setup","Motif now ends its final dance with a brief automove on/off command at completion or Stop. If you keep moving, use /automove off. Run Set names soundtrack blockers and lets you stop paused music in place."),
  ("0.12.0.1   /   Spotlight tours and Home wave","Choose Tour this page in Music, Movements, Review or Studio. Quick Set, shared imports and group roles now have their own walkthroughs. The Home banner wave follows your colour theme."),
  ("0.12.0   /   Group choreography preview","Package named roles from saved sets with matching music and timing. Import your part as a separate draft. Ready up on an updated relay for a shared countdown. Stop Set now tries to end your dance in the editor too."),
  ("0.11.0.3   /   Shared dance links","New exports distinguish mod variants on the same emote. Review standard emote warnings and local Wardrobe matches. Emote Replacements explains failed preparation."),
@@ -6120,7 +6122,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  var run=sequence;
  if(run?.Stage.Outfit is {} outfit)outfit.Completed=true;
 #if SOUNDTRACK_LAB
- NoteFinish(run);
+ NoteFinish(run,true);
 #endif
  EndSetAudio();
 #if SOUNDTRACK_LAB
@@ -6149,7 +6151,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  int next=audioStart+playing.Length;var running=sequence;
  if(next>=work.Length&&running?.Stage.Outfit is {} outfit)outfit.Completed=true;
 #if SOUNDTRACK_LAB
- if(next>=work.Length)NoteFinish(running);
+ if(next>=work.Length)NoteFinish(running,true);
 #endif
  if(next==work.MusicEnd&&next<work.Length){StartSilence(next);return;}
  sequence=null;
@@ -8382,7 +8384,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  _=>"Music continues. Motif tries the next cue once if you are idle."});
  Gap();AutoMiniOption();
  Gap();Tint("TIMELINE",Mint);
- ImGui.TextWrapped("Gaps hold the last dance. Loop timing is estimated. Stop ends music and cues. Cancel the final dance in XIV.");
+ ImGui.TextWrapped("Gaps hold the last dance. Loop timing is estimated. Stop ends music and cues. Motif briefly switches automove on and off to end its dance.");
  Gap();
  }
  // Keep setup inside Studio. The game must receive outside clicks so the dancer can return to idle.
@@ -9011,7 +9013,9 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
 
  void AttachTrace(Sequence plan,int from){
 #if SOUNDTRACK_LAB
- if(plan!=null)plan.RunActor=objects.LocalPlayer?.GameObjectId??0;
+ if(plan!=null){
+ plan.RunActor=objects.LocalPlayer?.GameObjectId??0;
+ }
 #endif
  if(plan==null||plan.Rehearsal)return;
  plan.Trace=line=>Diagnostic("Movement",line,line.Split(' ')[0] is "declined" or "timeout" or "interruption" or "send" or "unexpected");
@@ -9160,6 +9164,23 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  Sequence preparedRun;
  int preparedFrom;
  // Re-evaluate every frame and again before any Penumbra writes.
+ string SoundtrackBlockers(ulong actor,int selected,int end,string packReason){
+ var reasons=new List<string>();
+ if(actor==0)reasons.Add("Your character is unavailable. Wait until you are back in game.");
+ if(hearing)reasons.Add("Motif Set playback is active. Stop set playback in the Mini Player or Studio.");
+ else if(playing!=null)reasons.Add("Music player: "+Song(playing.Audio)+(paused?" is paused. Paused tracks still hold the player.":" is playing."));
+ if(broadcast)reasons.Add("Motif Live sharing is selected. Turn off broadcasting before preparing PlayerSync audio.");
+ if(PairMode)reasons.Add("Emote Replacements are active. Finish or restore them first.");
+ if(selected<0||end-selected<100)reasons.Add("Move the playhead earlier so at least 100 ms of music remains.");
+ if(packReason!=null)reasons.Add(packReason);
+ return string.Join("\n",reasons);
+ }
+ void SoundtrackWarning(string reason){
+ ImGui.TextWrapped(reason.Replace("%","%%"));
+ if(playing!=null&&!hearing&&!broadcast&&!PairMode&&Btn("Stop playback and continue")){
+ blocked=live;Stop();
+ }
+ }
  string PackBlocker(){
  if(lab==null)return "Pack preparation is unavailable. Reload Motif and check Penumbra.";
  if(labPhase!=0)return "Stop the active test or prepared set and restore its settings first.";
@@ -9484,7 +9505,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  EndCast();
  bool liveRun=sequence?.Rehearsal==false;
  if(pairLive)RestoreLab("Stopped from mini player.");
- else{EndSetAudio();feedback=liveRun?"Stopped. Cancel the final dance in XIV.":"Playback stopped.";}
+ else{EndSetAudio();feedback=liveRun?"Set stopped.":"Playback stopped.";}
  }
  void ToggleSetPause(){
 #if SOUNDTRACK_LAB
@@ -9763,6 +9784,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(unloading)return;
  unloading=true;
 #if SOUNDTRACK_LAB
+ VerifyEndMove();
  LeaveGroup();
  Cleanup(StopObservingRedraw);
  Cleanup(()=>CloseSoundtrack(true));

@@ -84,24 +84,41 @@ public sealed partial class Plugin {
     RunExperience experience;
     int finishedDance;
     ulong finishedActor;
-    unsafe void NoteFinish(Sequence run){
+    readonly DanceStop endMove=new();
+    static unsafe bool AutoRunning()=>FFXIVClientStructs.FFXIV.Client.Game.Control.InputManager.IsAutoRunning();
+    void VerifyEndMove(){
+        if(!endMove.Pending)return;
+        try{
+            string result=endMove.Verify(objects.LocalPlayer?.GameObjectId??0,AutoRunning,SendStageChat);
+            var endMoveStatus="Automove check / "+result;
+            Diagnostic("Movement",endMoveStatus,result!="off");
+            if(result=="still active")message="Automove may still be active. Use /automove off.";
+        }catch(Exception){
+            message="Could not verify automove. Use /automove off.";
+            Diagnostic("Movement",message,true);
+        }
+    }
+    unsafe void NoteFinish(Sequence run,bool natural=false){
         if(run==null||!RunChoices.NeedsFinish(run.Rehearsal,run.Expected,live))return;
         finishedDance=live;
         var player=objects.LocalPlayer;
         finishedActor=player?.GameObjectId??0;
         if(player==null||player.Address==0||LaunchIdle(live))return;
-        // Natural completion or explicit Stop, before any restoration
-        // redraw. Never retry against a different actor or a later emote.
+        // Only touch a loop issued by this set on the same local actor.
         var actor=(Character*)player.Address;
         if(!RunChoices.CanReturn(run.RunActor,finishedActor,run.LastSent,run.Expected,
             actor->EmoteController.EmoteId,!run.Suspended&&!run.Stopped,
-            actor->Mode==CharacterModes.EmoteLoop)){
+            (actor->Mode==CharacterModes.EmoteLoop||actor->Mode==CharacterModes.Normal&&actor->EmoteController.IsInEmoteLoop()))){
             Diagnostic("Movement",$"End dance skipped / expected={run.Expected} sent={run.LastSent} current={actor->EmoteController.EmoteId} mode={actor->Mode}",true);return;
         }
-        Diagnostic("Movement","Returning set dance to idle");
         run.LastSent=0;
-        try{actor->SetMode(CharacterModes.Normal,0);}
-        catch(Exception){message="Move a step in XIV to end the dance.";}
+        try{
+            var result=endMove.Pulse(finishedActor,AutoRunning,SendStageChat);
+            Diagnostic("Movement",$"Dance stop / natural={natural} emote={live} automove={result}",result!="sent");
+        }catch(Exception){
+            message="Could not confirm dance stop. If moving, use /automove off.";
+            Diagnostic("Movement",message,true);
+        }
     }
     void FinishNotice(){
         if(finishedDance==0||finishedActor==0||hearing||objects.LocalPlayer?.GameObjectId!=finishedActor)return;
@@ -798,10 +815,8 @@ public sealed partial class Plugin {
             var actor=objects.LocalPlayer?.GameObjectId??0;
             if(ctx.Id!=soundCollection||actor!=soundActor){soundConsent=false;soundCollection=ctx.Id;soundActor=actor;}
             ImGui.TextWrapped(("Collection: "+ctx.Name+" / "+Stamp(sourceSet.MusicEnd)).Replace("%","%%"));
-            string reason=PackBlocker();
-            if(selected<0||sourceSet.MusicEnd-selected<100)reason="Choose a position with at least 100 ms of music remaining.";
-            if(actor==0||hearing||playing!=null||broadcast||PairMode)reason="Stop playback and sharing before preparing.";
-            if(reason!=null){soundConsent=false;ImGui.TextWrapped(reason.Replace("%","%%"));}
+            var reason=SoundtrackBlockers(actor,selected,sourceSet.MusicEnd,PackBlocker());
+            if(reason.Length!=0){soundConsent=false;SoundtrackWarning(reason);}
             else{
                 if(ImGui.CollapsingHeader("Advanced soundtrack options")){
                 if(!playlist)ImGui.Checkbox("Enable PlayerSync performance and countdown",ref trySilentCue);

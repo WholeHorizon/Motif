@@ -1,0 +1,32 @@
+name: Motif download report
+on:
+  release:
+    types: [published]
+  schedule:
+    - cron: '23 5,17 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: motif-download-report
+jobs:
+  report:
+    if: github.repository == 'WholeHorizon/Motif' && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - run: node .github/downloads.test.cjs
+      - run: node .github/downloads.cjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - run: cat DOWNLOADS.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: download-snapshot
+          path: |
+            DOWNLOADS.md
+            .github/downloads.svg
+          include-hidden-files: true

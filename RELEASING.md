@@ -47,3 +47,9 @@ Plan prints the feed without compiling or writing files. The second command runs
 1. Verify SHA256SUMS against the plugin ZIP, source ZIP, icon and feed. Inspect both archives. Compare the embedded source with the standalone ZIP and rebuild from extracted source.
 2. After approval, create the v0.8.7.0 release from the reviewed commit in WholeHorizon/Motif. Attach both ZIPs, icon.png, repo.json and SHA256SUMS. Verify anonymous download access and hashes after publication. Check all three feed download links and the icon. Stop if any link requires sign-in.
 3. Publish the verified repo.json unchanged at the root of a separate `alpha-feed` branch in WholeHorizon/Motif as the last step. The proposed subscription URL is `https://raw.githubusercontent.com/WholeHorizon/Motif/alpha-feed/repo.json`. Verify the served bytes before announcing it. Retain the previous feed commit for rollback. For a first release, withdraw the feed if necessary and communicate recovery steps.
+
+## Download tracking
+
+For every new Alpha, publish a GitHub pre-release tagged `vX.Y.Z.W` at the reviewed commit. Attach `Motif-X.Y.Z.W.zip` and the matching source separately. Before updating alpha-feed, verify all three DownloadLink fields use the plugin asset under `https://github.com/WholeHorizon/Motif/releases/download/vX.Y.Z.W/`. Verify the anonymous download hash. Raw Git files bypass counting.
+
+Run `node .github/downloads.cjs` from main with Node 22+ after uploading assets. Include DOWNLOADS.md and .github/downloads.svg in the release documentation PR. The README badge shows that snapshot. Check the read-only Motif download report under Actions for updated counts twice daily, on manual runs and on publication when the workflow exists on the tag. Each run also provides both snapshot files. No player telemetry or feed writes are involved.

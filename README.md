@@ -1,5 +1,7 @@
 # Motif 0.10.0.4 Alpha
 
+[![Plugin downloads](.github/downloads.svg)](DOWNLOADS.md)
+
 <img src="icon.png" alt="Motif" width="96">
 
 *Every movement deserves a soundtrack.*

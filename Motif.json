@@ -2,12 +2,12 @@
   "Author": "Cilian",
   "Name": "Motif",
   "InternalName": "Motif",
-  "AssemblyVersion": "0.12.0.0",
+  "AssemblyVersion": "0.12.0.1",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
   "Punchline": "Every movement deserves a soundtrack.",
   "Description": "Choreograph dances, build timed sets and share music with an audience in Motif Live. Open /motif to get started. Windows only.",
-  "Changelog": "0.12.0.0 Alpha. Group choreography preview. Combine saved sets with matching timing, share named roles and import one part. Start together with an updated Motif relay and a shared countdown. Improved mid-set dance stopping.",
+  "Changelog": "0.12.0.1 Alpha. A new misty wave follows your Home banner theme. Tour this page now guides you through Music, Movements, Review, Studio, Quick Set, importing, group roles and shared starts.",
   "Tags": [
     "music",
     "dance"

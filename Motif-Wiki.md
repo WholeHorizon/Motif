@@ -1,6 +1,6 @@
 # Motif user guide
 
-**0.12.0 · Alpha · By Cilian**
+**0.12.0.1 · Alpha · By Cilian**
 
 For a silent shared performance, enable **Watch PlayerSync uploads for this soundtrack** before preparing. The diagnostic report counts matching local upload starts and ends, shows the last reported duration and records local character rebuilds. A cached file may have no upload event. Ask listeners to check Transfers and confirm playback separately.
 
@@ -28,7 +28,7 @@ On Home, expand **Your first set** for a short walkthrough. **Continue editing**
 
 1. Unload Motif and copy your entire profile, including Music and Backups. Use the Alpha feed linked in the official release announcement once available. Disable the Pre-Alpha feed before adding Alpha in Dalamud’s custom plugin repositories. Install or update Motif, then check your sets before saving edits.
 2. For a manual development build, extract the **plugin ZIP** into a dedicated folder. Keep the files together. Add the extracted `Motif.dll` to Dalamud’s development plugin locations and enable the plugin. Avoid loading a second copy from the tester feed.
-3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.12.0. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
+3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.12.0.1. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
 4. Before changing versions, [back up your library](#backup-and-recovery). If you use a manual build, keep the last working folder until you verify the new one.
 
 ### Choose what you need
@@ -903,7 +903,7 @@ This is a local timing test on one PC. It needs no Simple Heels, network or part
 
 ### Spotlight tours
 
-On your first visit to Home, Spotlight highlights **Tour this page**. Choose **Take the Home tour** to begin or **Got it** to dismiss the welcome. Use **Settings > Help & Updates > Replay welcome** to see the card again. Returning users can start from **Settings > Help & Updates > Replay introduction**. Choose **Tour this page** in the sidebar to highlight controls in the current workspace. The Home tour covers the sidebar, the calendar and **+ Booking**. Save a set to unlock bookings. Open a set for a separate editor tour. In **Run Set**, choose **Tour this page** to compare performance types. After choosing a mode, use the same sidebar button for help with that stage of setup. Tours pause during soundcheck, countdown and playback.
+On your first visit to Home, Spotlight highlights **Tour this page**. Choose **Take the Home tour** to begin or **Got it** to dismiss the welcome. Use **Settings > Help & Updates > Replay welcome** to see the card again. Returning users can start from **Settings > Help & Updates > Replay introduction**. Choose **Tour this page** in the sidebar to highlight controls in the current workspace. The Home tour covers the sidebar, the calendar and **+ Booking**. Save a set to unlock bookings. In **Motif Sets**, start a tour in the library, **Quick Motif Set**, group editor, role picker or import review. In a guided draft, **Music**, **Movements** and **Review** each have a separate tour. Studio has its own editing tour and shares the playback walkthrough when you choose **Review set**. In **Run Set**, choose **Tour this page** to compare performance types. After choosing a mode, use the same sidebar button for help with that stage of setup. Tours pause during soundcheck, countdown and playback.
 
 Use **Back** and **Next** to move between steps. Clicking outside the card pauses a tour. Return to the same page and choose **Resume tour** to pick up where you left off. **Skip tour** clears the saved step. Tours only point to controls. They never press them or start a performance.
 

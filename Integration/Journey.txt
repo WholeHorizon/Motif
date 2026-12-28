@@ -210,6 +210,8 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.prefs.ShowMovementLab=false;Frame(p.GalleryNav);p.prefs.ShowMovementLab=true;width=1200;
  Hit(p.Appearance,"Sidebar");Check(!p.TopNav);Hit(p.Appearance,"Auto");
  Hit(p.Appearance,"Cherry Blossom");Check(p.prefs.ThemeKey=="cherry");
+ Check(RibbonPoint(1,0)==new V(.492f,.76f)&&V.Distance(RibbonPoint(.9999f,0),RibbonPoint(1,0))<.001f,"Continuous banner wave");
+ Check(RibbonDust.Length==1152&&RibbonDust[88]==DustPoint(88),"Stable mist");
  Hit(p.Appearance,"Yuuki");Check(JsonSerializer.Deserialize<Preferences>(File.ReadAllText(p.prefsPath)).ThemeKey=="yuuki");
  skin=ResolvePalette("yuuki");
  foreach(bool light in new[]{false,true}){
@@ -528,11 +530,24 @@ public static unsafe void Journey(string root,string mode,string dll){
  if(mode=="crowdChat")Check(p.cueOriginal==p.work.Stage[0]);
  if(mode=="crowdFace")Check(p.expressionOffset==20000);
  return;}
+ void CheckSetTour(int id){
+ p.page=10;Check(p.PageTour==id,"Wrong set tour "+id);
+ p.tour=id;
+ for(p.step=0;p.step<Tours[id].Length;p.step++){
+ p.TourFrame();Frame(p.focusKey=="nav6"?p.Sidebar:p.SetPage);Check(p.focusMax!=V.Zero,"Missing "+id+" "+p.focusKey);
+ }
+ p.tour=-1;p.focusKey="";
+ }
  if(mode=="portableGroup"){
+ p.catalog=new SetCatalog(1,[]);CheckSetTour(10);
+ p.quickOpen=true;CheckSetTour(26);p.quickOpen=false;
+ p.OpenSet(r);p.prefs.GuidedSets=true;
+ p.SetStage(0);CheckSetTour(14);p.SetStage(1);CheckSetTour(23);p.SetStage(2);CheckSetTour(24);
+ p.prefs.GuidedSets=false;CheckSetTour(25);p.studioReview=true;CheckSetTour(24);p.OpenSet(null);
  p.library=[];
  var partner=r with{Id=Guid.NewGuid(),Name="Partner",Moves=[r.Moves[0]],Notes="private",Stage=[new(200,StageKind.Say,"partner cue")]};
  p.catalog=new(1,[r,partner]);
- Hit(p.SetPage,"Group choreography");Hit(p.SetPage,"Export group");Check(p.shareStatus.Contains("two roles"));
+ Hit(p.SetPage,"Group choreography");CheckSetTour(28);Hit(p.SetPage,"Export group");Check(p.shareStatus.Contains("two roles"));
  Hit(p.SetPage,"Add role");Hit(p.SetPage,"Remove##role");Hit(p.SetPage,"Add role");Hit(p.SetPage,"Add role",1);
  p.groupParts[1].Label=" dancer 1 ";Hit(p.SetPage,"Export group");Check(p.shareStatus.Contains("different name"));
  p.groupParts[1].Label="Partner";p.groupName=" ";Hit(p.SetPage,"Export group");Check(p.shareStatus.Contains("Name your group"));p.groupName="Duet";
@@ -543,11 +558,11 @@ public static unsafe void Journey(string root,string mode,string dll){
  string file=Path.Combine(root,"duet.motif");
  p.picker.Single(true,file);
  Check(File.Exists(file)&&!File.ReadAllText(file).Contains("private"),"Share both roles without notes");
- Hit(p.SetPage,"Back to sets");p.LoadPortable(true,file);
+ Hit(p.SetPage,"Back to sets");p.LoadPortable(true,file);CheckSetTour(29);
  Hit(p.SetPage,"Cancel import");Check(p.incomingRoles==null);
  p.LoadPortable(true,file);p.tracks=null;Hit(p.SetPage,"Choose role");Check(p.shareStatus.StartsWith("Cannot open role"));
  p.tracks=[a,b];p.LoadPortable(true,file);Hit(p.SetPage,"Choose role",1);
- Check(p.review.Set.Moves.Length==1&&p.review.Set.Stage.Single().Body=="partner cue","Partner cues and moves only");
+ CheckSetTour(27);Check(p.review.Set.Moves.Length==1&&p.review.Set.Stage.Single().Body=="partner cue","Partner cues and moves only");
  Hit(p.SetPage,"Open as new set");
  Check(p.work.Name=="Duet / Partner"&&p.work.Id!=partner.Id&&p.work.Stage.Length==0&&p.catalog.Sets.Length==2,"New draft, optional cues off");
  return;

@@ -1,4 +1,4 @@
-# Motif 0.12.0 Alpha
+# Motif 0.12.0.1 Alpha
 
 <img src="icon.png" alt="Motif" width="96">
 

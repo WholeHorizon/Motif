@@ -23,7 +23,7 @@ using Dalamud.Plugin.Services;
 using Dalamud.Game.Command;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-[assembly:System.Reflection.AssemblyVersion("0.12.0.0")]
+[assembly:System.Reflection.AssemblyVersion("0.12.0.1")]
 namespace Motif;
 // Scan results describe a file and its targets. Multiple race variants may refer to one physical file.
 // Keep per-user edits in MovementLink so a rescan cannot erase a nickname or explicit ID.
@@ -1834,6 +1834,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  string settingsTab="Appearance";
  bool announceUpdate,showChangelog;
  static readonly (string Title,string Detail)[] Releases=[
+ ("0.12.0.1   /   Spotlight tours and Home wave","Choose Tour this page in Music, Movements, Review or Studio. Quick Set, shared imports and group roles now have their own walkthroughs. The Home banner wave follows your colour theme."),
  ("0.12.0   /   Group choreography preview","Package named roles from saved sets with matching music and timing. Import your part as a separate draft. Ready up on an updated relay for a shared countdown. Stop Set now tries to end your dance in the editor too."),
  ("0.11.0.3   /   Shared dance links","New exports distinguish mod variants on the same emote. Review standard emote warnings and local Wardrobe matches. Emote Replacements explains failed preparation."),
  ("0.11.0.2   /   PlayerSync diagnostics and Yuuki","Enable Watch PlayerSync uploads before preparation to include local upload attempts and timing in diagnostics. Choose Yuuki for black and crimson or Cherry Blossom for pink. Find filtered idle and pose replacements under More filters > All animations."),
@@ -1879,18 +1880,68 @@ public sealed partial class Plugin:IDalamudPlugin {
  new("booking","Add a booking","Choose + Booking to schedule a saved set. Add the local time and venue, then save the booking. Click a scheduled show to open its set.")],
  [4]=[new("import","Bring in your music","Choose audio files from your PC. Motif keeps the original files intact."),new("demo","Try a demo","Add six Motif Originals for practice. Adding them again reuses existing copies."),new("search","Find a track","Search titles, artists, albums or notes. Use Edit on a song to add your own reminders."),new("free","Keep the music going","Free play keeps the music going when you change dances. Turning on Shuffle here enables Free play for matching tracks."),
  new("nav8","Build a queue","Use Add to playlist on a track, then open Playlists to arrange the order.")],
- [11]=[new("scan","Refresh your packs","Rescan after changing your Penumbra mods. Open a movement to check its emote link or add notes."),new("standard","Dance without a pack","Browse standard emotes here. Right-clicking a mod movement offers an in-game test that others may see."),new("packs","Explore a pack","Expand a pack to compare its dance options. Select one to edit its name, favorites or notes."),
+ [11]=[new("scan","Refresh your packs","Rescan after changing your Penumbra mods. Open a movement to check its emote link or add notes."),new("packs","Find a hidden movement","Try All animations under More filters for idle or pose replacements. Check Settings to restore packs hidden from browsing."),new("standard","Dance without a pack","Browse standard emotes here. Right-clicking a mod movement offers an in-game test that others may see."),new("packs","Explore a pack","Expand a pack to compare its dance options. Select one to edit its name, favorites or notes."),
  new("nav5","Missing a movement?","Check your Penumbra mods folder in Settings, save it and scan again.")],
- [10]=[new("quick","Start with a draft","Quick Motif Set can build a routine for your music or a live DJ. Save the draft before performing."),new("newSet","Arrange it yourself","Choose New set to place songs and movements yourself. Add cues on the timeline, then rehearse from Review."),new("importSet","Bring in a shared set","Choose Import .motif and review Songs, Movements, Wardrobe and Cues. Match missing items locally. Open as new set creates a separate draft."),new("exportSet","Share your choreography","Choose Export beside Run set on a saved routine. Notes are optional. Check chat and Wardrobe cues before saving the file. Music and mods stay local."),new("setSearch","Find a routine","Search by set name. Open a saved routine to take a separate tour of the timeline."),
+ [10]=[
+ new("newSet","Your set library","New set opens a blank timeline. Quick Motif Set builds an editable draft. Open either page and choose Tour this page for its own walkthrough."),
+ new("groupSet","Build a group routine","Choose Group choreography to package saved sets for several dancers. Each dancer imports one role. Use Run Set for a shared start."),
+ new("studioPad","Keep a studio notebook","Studio notes stay available across routines. Use Set notes inside an editor for reminders you want to see in the Mini Player."),
+ new("quick","Start with a draft","Quick Motif Set can build a routine for your music or a live DJ. Save the draft before performing."),new("importSet","Bring in a shared set","Choose Import .motif and review Songs, Movements, Wardrobe and Cues. Match missing items locally. Open as new set creates a separate draft."),new("exportSet","Share your choreography","Choose Export beside Run set on a saved routine. Notes are optional. Check chat and Wardrobe cues before saving the file. Music and mods stay local."),new("setSearch","Find a routine","Search by set name. Open a saved routine to take a separate tour of the timeline."),
  new("nav6","Book a show","After saving a set, pick a date on Home and choose + Booking to schedule it.")],
- [14]=[new("setName","Shape your routine","Use the timeline to line up songs and dances. Right-click a song to trim it. Click a cue lane to add chat or wardrobe changes."),new("run","Check the show","Choose Run set from Review or Studio. Dance Only skips the set music. For shared sound, prepare the soundtrack and allow time for listener downloads."),new("run","Give the audience time","Soundcheck can preload dances in either mode. Check the Sound Effects volume for shared music and wait for the countdown before the first beat."),new("moreSet","Export your latest edits","Choose More, then Export .motif to share this draft. Include set notes only if you want to share them. Pick a new filename for each revision."),new("moreSet","Tailor your timeline","Open More to hide empty lanes or schedule a saved routine."),
- new("nav5","Switch editing layouts","Guided walks through Music, Movements and Review. Studio keeps the editing tools together. Both use the same draft.")],
- [15]=[new("runRehearse","Try the timing","Rehearse follows your cues locally without performing dances. Check the start time before you begin."),new("runShare","Choose who sees the show","Select a sharing mode and review permissions. Check the dance readiness list before performing."),new("closeRun","Adjust your start","Close Run Set to move the playhead or edit cues. Reopen Run Set to review the new timing.")],
+ [14]=[
+ new("setName","Music • Name your set","Give the draft a name you can find before a show. Save stores the arrangement. A star means you have unsaved edits."),
+ new("songSearch","Build the soundtrack","Add songs in playback order below the timeline. For a live DJ, choose Start without music before adding a song. The last movement then sets the duration."),
+ new("guide0","Trim and line up songs","Select a song and choose Trim song, or right-click it. Check the join with Play preview. Trimming leaves your library copy intact."),
+ new("guide1","Move on to dances","Choose Movements when the timing is ready. Tour this page there covers blocks, expressions and Wardrobe."),
+ new("moreSet","Export your latest edits","Open More and choose Export .motif. Notes are optional. The recipient matches music and mods on their own PC.")],
+ [23]=[
+ new("guide1","Movements • Add a dance","Choose a pack or standard emote below the timeline. Select a block to insert after it, or use the playhead to place a movement."),
+ new("zoomGuide","Fine-tune the timing","Scroll over the timeline to zoom. Drag blocks to move them or adjust their edges. Use Pan to reach another part of a zoomed timeline."),
+ new("snapGuide","Place edits precisely","Snap aligns edits to beats and markers. Turn it off to separate closely spaced cues."),
+ new("guide1","Layer in expressions","Select a movement to edit its expression. Drag the diamond to retime it across songs. Click a crowded spot to choose the cue by time."),
+ new("chatGuide","Time a message","Place the playhead and choose + Cue. Check the channel and text. Drag a cue to change its time."),
+ new("outfitGuide","Change your look","Choose + Wardrobe for an outfit or individual slot. Drag a marker to move its changes together. Open More to reveal hidden lanes."),
+ new("setNotes","Remember stage directions","Keep entrance reminders and costume notes with this set. Open them from the Mini Player during the show."),
+ new("guide2","Check the running order","Review becomes available once the set has a duration. Choose Tour this page there for playback and start options.")],
+ [24]=[
+ new("manual","Review • Plan for interruptions","Choose what happens if you change or cancel a dance. If music should keep playing, check how Resume cues brings you back in."),
+ new("previewSet","Listen before you perform","Preview checks audio or timing from the playhead. Use Return to start for a full run. Preview does not perform your dances."),
+ new("setNotes","Check your reminders","Open Set notes to review stage directions. Save the draft before the show."),
+ new("run","Check costume restoration","Before performing with Wardrobe, check both restore options. You can keep the final outfit at the scheduled end and still restore it after an early stop."),
+ new("run","Open Run Set","Choose Run set to rehearse or perform. Each setup screen has its own tour for soundcheck, sharing and the countdown.")],
+ [25]=[
+ new("setName","Studio • One shared draft","Name and save the set here. Music, Movements and Timing edit the same draft. You can switch back to Guided in Settings."),
+ new("studioTools","Arrange the soundtrack","Add music or start without it. Right-click a song to trim it. Scroll over the timeline to zoom and click the ruler to seek."),
+ new("studioMoves","Place your choreography","Choose Movements to add dances and Timing for adjustments. Select a block to insert after it. Drag cues to retime them."),
+ new("setNotes","Keep notes on hand","Write reminders here for the Mini Player. Studio notes on the Sets page are shared across your own routines."),
+ new("moreSet","Prepare for the stage","Use More to export, duplicate or schedule a saved set. Once the timeline has a duration, Review set opens playback options and Run set opens rehearsal.")],
+ [26]=[
+ new("slot","Quick Set • Pick a duration","Choose a preset or enter minutes and seconds. Allow time for your entrance and exit."),
+ new("source","Who provides the music?","Choose My music for a library or playlist. Trimming the last song fills the slot more closely. Live DJ creates the timing without a soundtrack."),
+ new("pool","Choose eligible dances","Use Favorites for a curated selection. A high minimum length can leave too few dances. Standard dances use your active mods."),
+ new("style","Choose how dances change","Full Dances keeps complete animations where possible. Match Songs follows track boundaries. Variety uses shorter blocks. Available choices depend on your sources."),
+ new("style","Generate and review","Generate set checks animation lengths for modded dances. Review the draft and check the final cut before saving.")],
+ [27]=[
+ new("match0","Import • Check the songs","Match missing tracks to local files and compare durations. A different recording can shift every dance after it."),
+ new("match1","Keep dances distinct","Match each dance to its specific pack and variant. Choosing the same standard emote repeatedly uses the same active mod."),
+ new("match2","Choose local outfits","Include Wardrobe only if you want the costume cues. Match each required design to a local Glamourer design."),
+ new("match3","Read the chat cues","Review the text and channels before including performance cues. Check permissions again before performing."),
+ new("importTitle","Save a separate copy","Resolve remaining matches to reveal Open as new set. Check timing and save the new draft. Your existing sets stay intact.")],
+ [28]=[
+ new("groupName","Group • Name the show","Give the group a name. Each dancer will see it alongside their role."),
+ new("groupSaved","Assign each dancer a role","Add a saved set per dancer. Repeat a set for unison or use different moves with identical music, trims and duration. Give each role a distinct name."),
+ new("groupNotes","Check what everyone receives","The exported file contains every role. Leave notes off if any dancer has private reminders."),
+ new("groupExport","Share the group file","Export group .motif and send it to your dancers. Everyone imports their own role. Arrange a separate shared countdown in Run Set.")],
+ [29]=[
+ new("roleTitle","Choose your part","Compare role names and durations with the leader. Choose role opens only that part for matching."),
+ new("roleDetails","Match your local files","Review Songs and Movements after choosing a role. Check outfit and chat permissions before saving your copy."),
+ new("roleTitle","Get ready together","Match local assets, save the draft and rehearse. Importing the group file does not start or synchronize anyone.")],
+ [15]=[new("runRehearse","Try the timing","Rehearse follows your cues locally without performing dances. Check the start time before you begin."),new("runShare","Choose who sees the show","Select a sharing mode and review permissions. Check the dance readiness list before performing."),new("runShare","Use a shared countdown","Choose Group start under active mods. Return to 00:00 and use matching durations. The leader creates a group and shares the invite. Each dancer joins and stays ready for one start."),new("closeRun","Adjust your start","Close Run Set to move the playhead or edit cues. Reopen Run Set to review the new timing.")],
  [16]=[new("only","Dance only","Choose this for a live DJ or external audio. The set keeps its timing. Dance mods may still have their own music."),new("music","Dance + music","Add a song to the set to enable shared music. PlayerSync shares your prepared soundtrack with eligible listeners. Choose a mode after this tour for its next steps."),new("closeRun","Check the starting point","Close Run Set and move the playhead to change the start. Add a track in the editor if Dance + music is unavailable.")],
- [17]=[new("runStart","Check the start time","The playhead determines where your set begins. Return to the editor to change it."),new("check","Warm up the dances","Soundcheck plays dances in game so pairs can load them. Allow more time per dance for slower connections. Shared emotes may need replacement slots first."),new("continue","Review before performing","Continue to performance to check sync, bundled sounds and any cue permissions. Prepare the selected dances before starting.")],
+ [17]=[new("runStart","Check the start time","The playhead determines where your set begins. Return to the editor to change it."),new("check","Resolve shared emotes","If two different dances use the same emote, check that each is linked to its own mod. Prepare Emote Replacements before soundcheck."),new("check","Warm up the dances","Soundcheck plays dances in game so pairs can load them. Allow more time per dance for slower connections. Shared emotes may need replacement slots first."),new("continue","Review before performing","Continue to performance to check sync, bundled sounds and any cue permissions. Prepare the selected dances before starting.")],
  [18]=[new("runStart","Choose the starting point","Select a 3, 6, 10 or 15 second countdown. Preparation builds one audio file from this position. To change it later, restore the soundtrack and prepare again."),new("effects","Check Sound Effects","Shared music uses XIV Sound Effects. The slider changes all effects on your PC and stays set after playback."),new("prepareMusic","Prepare before the show","Use a dedicated collection. Only share audio you have permission to distribute. Preparation may play sound and redraw you. Check listener transfers before starting.")],
  [19]=[new("transfers","Check your listeners","Ready locally means the files are on your PC. Ask a listener to check PlayerSync transfers before you start."),new("continue","Soundcheck and perform","Preload the dances before continuing. For shared emotes, prepare replacement slots first. Review permissions and let your selected countdown finish."),new("effects","Check your volume","Make sure XIV Sound Effects is audible. Your volume setting does not change the volume for listeners.")],
- [20]=[new("backSetup","Need another soundcheck?","Go back to dance setup to check the animations. Soundcheck is visible in game."),new("sharing","Review what you share","Check pose sharing and enable only the chat and Wardrobe cues you want. Review bundled music and any pack conflicts before starting."),new("closeRun","Need to edit a cue?","Return to the timeline to check cue placement. Review your sharing choices again before you perform.")],
+ [20]=[new("sharing","Start a group together","Use the same updated relay and matching set lengths. Start at 00:00 with active mods and local audio or dance only. Each dancer readies up once. Stay on this page until the leader starts."),new("backSetup","Need another soundcheck?","Go back to dance setup to check the animations. Soundcheck is visible in game."),new("sharing","Review what you share","Check pose sharing and enable only the chat and Wardrobe cues you want. Review bundled music and any pack conflicts before starting."),new("closeRun","Need to edit a cue?","Return to the timeline to check cue placement. Review your sharing choices again before you perform.")],
  [21]=[new("transfers","Ready on your PC","Listener downloads can take longer. Check with your audience before the countdown."),new("backSetup","Final checks","Go back for another soundcheck if needed. Review sharing and cues, then start the selected countdown when everyone is ready."),new("effects","Check levels","Set a comfortable Sound Effects level. Remind your listeners to check their own volume.")],
  [22]=[new("transfers","Soundtrack only","Confirm listener downloads first. Use /beam to play and /smirk to stop before restoring. To include dances, restore and enable the countdown before preparing again."),new("effects","Hear the soundtrack","Music plays through XIV Sound Effects. Your listeners control their own volume."),
  new("closeRun","Finish cleanly","Use /smirk before closing Run Set. Restoring temporary files alone cannot stop music already playing.")],
@@ -1902,7 +1953,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  new("nav10","Broadcast a set","Run Set offers audio and sharing choices. Use a rehearsal to check the order before going live.")],
  [9]=[new("speed","Try another tempo","Test the movement at different speeds, including Freeze. Others may see your in-game tests."),new("sync","Check with a partner","Use Sync check with a paired viewer before relying on shared movement changes."),new("slots","Avoid shared emote conflicts","Use Emote Replacements to put dances that share an animation on separate temporary emotes."),
  new("nav10","Bring it to the stage","Use Run Set to prepare your dances and soundcheck them before the performance.")],
- [5]=[new("diagnostics","Get help","Open Diagnostics to preview a private report. Copy or save it if you choose to share it."),new("news","Catch up","Open Changelog to review updates or silence announcements."),new("layout","Choose a workspace","Guided walks through music, movements and review. Studio keeps more editing tools together."),new("firstPref","Simplify Home","Hide the first-set guide once you know the basics. Clear this checkbox to show it again."),
+ [5]=[new("diagnostics","Get help","Open Diagnostics to preview a private report. Copy or save it if you choose to share it."),new("diagnostics","Troubleshoot a silent listener","Enable detailed logging before a short test. Ask a paired listener when audio dropped, then review the report together. Local preparation cannot confirm what they heard."),new("news","Catch up","Open Changelog to review updates or silence announcements."),new("layout","Choose a workspace","Guided walks through music, movements and review. Studio keeps more editing tools together."),new("firstPref","Simplify Home","Hide the first-set guide once you know the basics. Clear this checkbox to show it again."),
  new("labPref","Practice in the Lab","Enable Movement Lab to experiment with animation speed before adding changes to a set.")],
  [13]=[new("credits","Meet the team","Find version information and credits here."),new("licenses","Explore the project","Expand Third-party licenses to see what powers Motif."),new("nav5","See recent changes","Open Settings > Help & Updates and choose Changelog to catch up on recent releases."),
  new("nav6","Return to the Studio","Head Home to check your next booking or continue your latest set.")]};
@@ -1919,7 +1970,19 @@ public sealed partial class Plugin:IDalamudPlugin {
  return 15;
 #endif
  }}
- int PageTour=>page==10&&work!=null?(runSetup?RunTour:14):page;
+ int PageTour{
+ get{
+ if(page!=10)return page;
+ if(runSetup)return RunTour;
+ if(work==null){
+ if(incomingRoles!=null)return 29;
+ if(groupParts!=null)return 28;
+ if(review!=null)return 27;
+ return quickOpen?26:10;
+ }
+ if(!Guided)return studioReview?24:25;
+ return guideStep==2?24:guideStep==1?23:14;
+ }}
  bool TourSafe=>(!runSetup||page==10)&&!PerformanceBusy&&playing==null
 #if SOUNDTRACK_LAB
  &&!danceCheck.Active&&!soundClock.Active&&soundPrep is not {Busy:true,Ready:false}
@@ -1971,6 +2034,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  TourStep CurrentStep{
  get{
  var current=Tours[tour][step];
+ if(tour==10&&catalog.Sets.Length==0&&current.Target is "exportSet" or "setSearch")return current with{Target="newSet",Hint="Save your first set to unlock this option. "+current.Hint};
  if(current.Target=="nav9"&&!prefs.ShowMovementLab)return new("nav5","Enable Movement Lab","Open Settings and turn on Show Movement Lab to test speed, Freeze and sync with a partner.");
  if(current.Target=="booking"&&catalog.Sets.Length==0)return new("booking","Schedule your first show","Save a Motif Set first. Then select a day on Home and choose + Booking to add your set, time and venue.");
  return current;
@@ -2220,6 +2284,68 @@ public sealed partial class Plugin:IDalamudPlugin {
  d.AddLine(P(24,19),P(24,26),note,2*s*k);d.AddLine(P(31,18),P(31,24),note,2*s*k);
  d.AddCircleFilled(P(22,26),2.7f*s*k,note);d.AddCircleFilled(P(29,24),2.7f*s*k,note);
  }
+ // Keep the same dust distribution across frames and UI scale changes.
+ static V DustPoint(int index){
+ uint seed=(uint)(index+1);
+ float Next(){
+ seed=unchecked(seed*1664525u+1013904223u);
+ return (seed>>8)/16777216f;
+ }
+ Next();
+ return new V(Next()*2,(Next()+Next()+Next()-1.5f)*.12f);
+ }
+ static readonly V[] RibbonDust=Enumerable.Range(0,1152).Select(DustPoint).ToArray();
+ static (V a,V b,V c,V e) RibbonCurve(bool first,float strand){
+ float y=.76f+.023f*strand;
+ V a,b,c,e;
+ if(first){
+ a=new(-.03f,.94f+.1f*strand);b=new(.20f,1.08f+.14f*strand);
+ c=new(.32f,.89f+.27f*strand);e=new(.492f,y);
+ }else{
+ a=new(.492f,y);b=new(.664f,2*y-.89f-.27f*strand);
+ c=new(.77f,1.09f+.24f*strand);e=new(1.035f,.21f+.25f*strand);
+ }
+ return (a,b,c,e);
+ }
+ static V RibbonPoint(float u,float strand){
+ var (a,b,c,e)=RibbonCurve(u<1,strand);
+ u%=1;
+ float v=1-u;
+ return a*(v*v*v)+b*(3*v*v*u)+c*(3*v*u*u)+e*(u*u*u);
+ }
+ // A separate, tintable ribbon for future themes.
+ void WaveRibbon(V p,float w,float h,uint tint){
+ var draw=ImGui.GetWindowDrawList();
+ V size=new(w,h);
+ draw.PushClipRect(p,p+size,true);
+ try{
+ void Strand(float t,uint color,float thickness){
+ for(int segment=0;segment<2;segment++){
+ var (a,b,c,e)=RibbonCurve(segment==0,t);
+ draw.AddBezierCubic(p+size*a,p+size*b,p+size*c,p+size*e,color,thickness*s,48);
+ }
+ }
+ uint rgb=RawU(tint)&0xffffff;
+ for(int j=18;j>0;j--)Strand(0,rgb|((uint)(20-j)<<24),1+j*j*.24f);
+ for(int j=-15;j<=15;j++)Strand(j/15f,rgb|((uint)(77-3*Math.Abs(j))<<24),.8f);
+ for(int i=0;i<RibbonDust.Length;i++){
+ var grain=RibbonDust[i];
+ var position=RibbonPoint(grain.X,grain.Y*3);
+ position.Y+=grain.Y;
+ var point=p+position*size;
+ float fade=Math.Clamp(1-Math.Abs(grain.Y)*6,0,1);
+ float radius=(.38f+.12f*(i%5))*s;
+ uint alpha=(uint)(fade*(40+i%97))<<24;
+ draw.AddCircleFilled(point,radius,rgb|alpha,6);
+ if(i%19==0){
+ draw.AddCircleFilled(point,3*radius,rgb|0x10000000,8);
+ draw.AddCircleFilled(point,radius,0x00f6ccff|alpha,8);
+ }
+ }
+ Strand(0,rgb|0xff000000,3);
+ Strand(0,0xfff1d4ff,1.15f);
+ }finally{draw.PopClipRect();}
+ }
  void Cover(float width,float height,int seed,bool banner=false){
  var d=ImGui.GetWindowDrawList();var p=ImGui.GetCursorScreenPos();var q=p+new V(width,height);
  int index=(seed&int.MaxValue)%5;
@@ -2236,12 +2362,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  uint wash=Blend(baseTone,secondary,(int)(18*t*t));
  d.AddRectFilled(F(t,0),F(t+.013f,1),RawU(wash));
  }
- for(int i=0;i<26;i++){
- float t=i/25f;
- d.AddBezierCubic(F(.25f,1.03f),F(.58f,1.12f-t*.23f),F(.58f,-.22f+t*.66f),F(.78f,.68f+t*.2f),RawU(primary)&0x49ffffff,s);
- d.AddBezierCubic(F(.78f,.68f+t*.2f),F(.89f,.99f),F(.95f,.38f),F(1.04f,.57f+t*.32f),RawU(primary)&0x49ffffff,s);
- d.AddBezierCubic(F(.36f,1.07f),F(.85f,1.2f),F(.8f,-.42f+t*.44f),F(1.05f,.26f+t*.52f),RawU(Blend(secondary,0xffffff,i*3))&0xbaffffff,s);
- }
+ WaveRibbon(p,width,height,primary);
  }else{
  float cx=.56f;
  uint waveInk=RawU(fg);
@@ -6812,7 +6933,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(!Guided||guideStep!=0){if(Btn("Songs"))moveShelf=mapShelf=false;Same();if(Btn("Dance mods")){mapShelf=true;moveShelf=false;}Same();if(Btn("Performances")){moveShelf=true;mapShelf=false;}Same();}
  ImGui.SetNextItemWidth(W*.48f);
  if(mapShelf)MovementSearch("##mappedFind","Search movements",ref mappingFilter);else if(moveShelf)MovementSearch("##danceFind","Search performances",ref moveFilter);
- else ImGui.InputTextWithHint("##findSongs","Title, artist, album or file",ref trackFilter,160);
+ else ImGui.InputTextWithHint("##findSongs","Title, artist, album or file",ref trackFilter,160);FocusItem("songSearch");
  Same();if(Guided&&guideStep==0){ImGui.BeginDisabled(work.Length==0);if(Btn("Next"))SetStage(1);ImGui.EndDisabled();}else if(Btn("Done")){rack=false;ReleaseItem();}
  float col=(W-12*s)*.5f;
  if(mapShelf){ImGui.PushStyleVar(ImGuiStyleVar.FramePadding,Pt(1,1));if(standardRack)Tint("STANDARD EMOTES",Mint);else{SetAnimationToggle();Same();FileSwitch();}ImGui.PopStyleVar();}else Tint(moveShelf?"SAVED PERFORMANCES":"MUSIC LIBRARY",Violet);ImGui.SameLine(ImGui.GetStyle().WindowPadding.X+col+10*s);Tint($"SET ORDER    {work.Audio.Length} tracks   /   {Clock(work.Length/1000f)}",Mint);
@@ -7635,7 +7756,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  Gap();Title("Quick Motif Set",1.25f);
  ImGui.TextWrapped("Pick your time and soundtrack. Generate a draft, then make it your own.");
  var before=(quickMinSeconds,quickMinutes,quickSeconds,quickMusic,quickPlaylist,quickStars,quickStandard,quickTrim,quickFade,quickStyle);
- Gap();Tint("1   /   How long is your slot?",Mint);
+ Gap();Tint("1   /   How long is your slot?",Mint);FocusItem("slot");
  foreach(int n in new[]{15,20,30}){
  if(n!=15)JoinRow(106);
  if(StudioAction(n+" min",106)){quickMinutes=n;quickSeconds=0;}
@@ -7643,7 +7764,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  ImGui.SetNextItemWidth(90*s);ImGui.InputInt("Minutes",ref quickMinutes,0);
  JoinRow(175);ImGui.SetNextItemWidth(90*s);ImGui.InputInt("Seconds",ref quickSeconds,0);
  quickMinutes=Math.Clamp(quickMinutes,0,180);quickSeconds=Math.Clamp(quickSeconds,0,59);
- Gap();Tint("2   /   Who brings the music?",Mint);
+ Gap();Tint("2   /   Who brings the music?",Mint);FocusItem("source");
  if(StudioAction("My music",148,quickMusic))quickMusic=true;
  JoinRow(170);if(StudioAction("Live DJ",170,!quickMusic))quickMusic=false;
  if(quickMusic){
@@ -7656,13 +7777,13 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  Explain("Turn off to use whole songs only. Your set can finish early.");
  ImGui.Checkbox("Fade out the final song (3 seconds)",ref quickFade);
  }
- Gap();Tint("3   /   Choose your dances",Mint);
+ Gap();Tint("3   /   Choose your dances",Mint);FocusItem("pool");
  if(StudioAction("All dances",128,!quickStandard&&!quickStars)){quickStandard=quickStars=false;}
  JoinRow(130);if(StudioAction("Favorites",130,quickStars)){quickStars=true;quickStandard=false;}
  JoinRow(176);if(StudioAction("Standard dances",176,quickStandard)){quickStandard=true;quickStars=false;}
  ImGui.TextWrapped("Uses unlocked emotes at normal speed. Active mods determine the dance you see. Songs and dances can repeat to fill your time.");
  QuickMinimum();
- Gap();Tint("4   /   Choreography",Mint);
+ Gap();Tint("4   /   Choreography",Mint);FocusItem("style");
  if(!quickStandard){
  if(StudioAction("Full Dances",145,DanceStyle==QuickStyle.Full))quickStyle=QuickStyle.Full;
  JoinRow(150);
@@ -7761,15 +7882,15 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  Title("Group choreography");
  ImGui.TextWrapped("Add a saved set for each dancer. Use the same set twice for unison, or different choreography with matching music and duration. Everyone receives all parts and chooses one to import.");
  if(Btn("Back to sets")){groupParts=null;includeNotes=false;return;}
- ImGui.InputText("Group name",ref groupName,80);
+ ImGui.InputText("Group name",ref groupName,80);FocusItem("groupName");
  for(int i=0;i<groupParts.Count;i++){
  var part=groupParts[i];
  ImGui.SetNextItemWidth(180*s);ImGui.InputText("##role"+i,ref part.Label,80);
  Same();if(Btn("Remove##role"+i)){groupParts.RemoveAt(i);return;}
  Same();Text(Fit(part.Source.Name,W-6*s));
  }
- ImGui.Checkbox("Include notes for all roles",ref includeNotes);
- if(Btn("Export group .motif")){
+ ImGui.Checkbox("Include notes for all roles",ref includeNotes);FocusItem("groupNotes");
+ bool exportGroup=Btn("Export group .motif");FocusItem("groupExport");if(exportGroup){
  try{
  var roles=groupParts.Select(x=>ShareCopy(x.Source with{Name=x.Label},includeNotes)).ToArray();
  CheckGroup(roles);
@@ -7780,15 +7901,15 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }catch(Exception e){shareStatus="Export failed. "+e.Message;}
  }
  ImGui.TextWrapped(shareStatus.Replace("%","%%"));
- Gap();Tint("Saved sets",Mint);
+ Gap();Tint("Saved sets",Mint);FocusItem("groupSaved");
  foreach(var set in catalog.Sets){
  if(Btn("Add role##"+set.Id))groupParts.Add(new(set,"Dancer "+(groupParts.Count+1)));
  Same();Text(Fit(Stamp(set.Length)+"   "+set.Name,W-6*s));
  }
  }
  void RolePanel(){
- Title("Choose your role");
- ImGui.TextWrapped("Only your selected part will open for matching. Rehearse the start together. This file does not synchronize playback.");
+ Title("Choose your role");FocusItem("roleTitle");
+ ImGui.TextWrapped("Only your selected part will open for matching. Rehearse the start together. This file does not synchronize playback.");FocusItem("roleDetails");
  if(Btn("Cancel import")){incomingRoles=null;return;}
  int i=0;
  foreach(var role in incomingRoles){
@@ -7940,7 +8061,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }
  void ImportPanel(){
  var page=review;var set=page.Set;
- Title("Review shared set");
+ Title("Review shared set");FocusItem("importTitle");
  ImGui.TextUnformatted(set.Name+"   /   Revision "+page.Revision);
  var groups=page.Rows.ToLookup(x=>ImportArea(x.Key),x=>x.Value);
  int Missing(int area)=>groups[area].Count(x=>x.Pick==null);
@@ -7956,7 +8077,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  float width=(W-3*ImGui.GetStyle().ItemSpacing.X)/4;
  for(int t=0;t<4;t++){
  if(t>0)Same();
- if(ToolTab(tabs[t],page.Area==t,width)){page.Area=t;page.Editing=-1;}
+ if(ToolTab(tabs[t],page.Area==t,width)){page.Area=t;page.Editing=-1;}FocusItem("match"+t);
  }
  Gap(5);
  if(page.Area==3){
@@ -8022,8 +8143,8 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  JoinRow(196);
  if(StudioAction("Quick Motif Set",196,true)){BeginQuick();return;}FocusItem("quick");
  Explain("Choose a duration and get an editable routine with or without music.");
- JoinRow(210);if(Btn("Group choreography")){groupParts=[];groupName="Group choreography";includeNotes=false;shareStatus="";return;}
- JoinRow(160);if(Btn("Studio notes"))studioPad=true;
+ JoinRow(210);if(Btn("Group choreography")){groupParts=[];groupName="Group choreography";includeNotes=false;shareStatus="";return;}FocusItem("groupSet");
+ JoinRow(160);if(Btn("Studio notes"))studioPad=true;FocusItem("studioPad");
  JoinRow(155);if(Btn("Import .motif"))picker.OpenFileDialog("Review shared set","Motif{.motif}",LoadPortable);FocusItem("importSet");
  ImGui.TextWrapped(shareStatus.Replace("%","%%"));
  if(catalog.Sets.Length==0){
@@ -8055,8 +8176,8 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }
  if(cutIndex>=0){CutPanel();return;} bool dirty=DirtySet;
  if(Btn("< Sets")){warnDraft=null;if(!dirty){OpenSet(null);return;}confirmExit=true;confirmRemove=false;}
- Same();ImGui.SetNextItemWidth(Math.Clamp(W-455*s,90*s,620*s));ImGui.InputText("##setname",ref workName,90);FocusItem("setName");
- Same();if(Btn(dirty?"Save *###saveSet":"Save###saveSet")){StoreSet();confirmExit=false;} Same();NotesButton();Same();if(Btn("More")){includeNotes=false;warnDraft=null;ImGui.OpenPopup("setActions");}FocusItem("moreSet");if(ImGui.BeginPopup("setActions")){try{bool hide=prefs.HideEmptyCues;
+ Same();ImGui.SetNextItemWidth(Math.Clamp(W-455*s,90*s,620*s));ImGui.InputText("##setname",ref workName,90);FocusItem("setName");FocusItem("studioTools");FocusItem("studioMoves");
+ Same();if(Btn(dirty?"Save *###saveSet":"Save###saveSet")){StoreSet();confirmExit=false;} Same();NotesButton();FocusItem("setNotes");Same();if(Btn("More")){includeNotes=false;warnDraft=null;ImGui.OpenPopup("setActions");}FocusItem("moreSet");if(ImGui.BeginPopup("setActions")){try{bool hide=prefs.HideEmptyCues;
  ExportOptions(work with{Name=workName,Notes=workNotes});
  if(ImGui.Checkbox("Hide empty chat cue lane",ref hide)){prefs.HideEmptyCues=hide;SavePrefs();}
  bool hideWardrobe=prefs.HideEmptyWardrobe;
@@ -8117,7 +8238,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  ImGui.PushStyleColor(ImGuiCol.Button,Color(active?Violet:0x343147u));
  ImGui.PushStyleColor(ImGuiCol.ButtonHovered,Color(active?0xd6c1ffu:0x514568u));
  ImGui.PushStyleColor(ImGuiCol.ButtonActive,Color(active?0xc19effu:0x665581u));
- bool click=ImGui.Button("##guideStep"+i,new V(width,h));if(i==2)FocusItem("run");
+ bool click=ImGui.Button("##guideStep"+i,new V(width,h));FocusItem("guide"+i);if(i==1){FocusItem("zoomGuide");FocusItem("snapGuide");FocusItem("chatGuide");FocusItem("outfitGuide");}
  ImGui.PopStyleColor(3);
  var d=ImGui.GetWindowDrawList();
  bool wide=width>=209*s;
@@ -8249,7 +8370,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  // Both layouts edit the same playback preferences. Consent belongs only to the live run.
  void ReviewPlayback(){
  Gap();ImGui.Separator();Gap();Tint("PLAYBACK",Mint);
- ImGui.TextWrapped("If you change or cancel a dance");
+ ImGui.TextWrapped("If you change or cancel a dance");FocusItem("manual");
  ImGui.SetNextItemWidth(Math.Min(W,440*s));
  if(ImGui.BeginCombo("##onManual",responses[(int)intervention])){
  for(int i=0;i<responses.Length;i++)if(ImGui.Selectable(responses[i],i==(int)intervention))intervention=(Intervention)i;
@@ -8300,18 +8421,18 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  EmptyLane();
  rack=true;RackBody();return;}
  ImGui.SetNextItemWidth(W*.43f);
- ImGui.SliderFloat("##scale",ref zoomSet,1,32,"Zoom %.1fx");zoomSet=float.IsFinite(zoomSet)?Math.Clamp(zoomSet,1,32):1;
+ ImGui.SliderFloat("##scale",ref zoomSet,1,32,"Zoom %.1fx");FocusItem("zoomGuide");zoomSet=float.IsFinite(zoomSet)?Math.Clamp(zoomSet,1,32):1;
  Explain("Scroll over the timeline to zoom at the pointer.");
  Same();ImGui.BeginDisabled(zoomSet<=1);ImGui.SetNextItemWidth(-1);ImGui.SliderInt("##pan",ref windowStart,0,work.Length-(int)(work.Length/zoomSet),"Pan");ImGui.EndDisabled();SetTimeline(review);if(!rack&&!ImGui.IsMouseDown(ImGuiMouseButton.Left))ReleaseItem(); 
  Gap(2);
  if(work.NoSong)Tint("Dance only   /   No soundtrack",Mint);else if(work.SilentMs>0)Tint(SilentWarning(work),Amber);
- if(!music&&!review){if(StudioAction("+ Cue",132)){EndSetAudio();EditCue(null,Math.Min(head,work.Length-1));}JoinRow(160);if(StudioAction("+ Wardrobe",160)){EndSetAudio();EditOutfit(null,Math.Max(0,Math.Min(head,work.Length-1)));}JoinRow(132);}
+ if(!music&&!review){if(StudioAction("+ Cue",132)){EndSetAudio();EditCue(null,Math.Min(head,work.Length-1));}FocusItem("chatGuide");JoinRow(160);if(StudioAction("+ Wardrobe",160)){EndSetAudio();EditOutfit(null,Math.Max(0,Math.Min(head,work.Length-1)));}FocusItem("outfitGuide");JoinRow(132);}
  if(!review&&work.Audio.Length>0){if(StudioAction("Trim song")&&TrimTarget()>=0){OpenCut(TrimTarget());return;}Explain(("Trim "+TrimLabel(TrimTarget())).Replace("%","%%"));JoinRow(100);}
- ImGui.PushStyleVar(ImGuiStyleVar.FramePadding,Pt(10,12));ImGui.Checkbox("Snap",ref snapSet);ImGui.PopStyleVar();
+ ImGui.PushStyleVar(ImGuiStyleVar.FramePadding,Pt(10,12));ImGui.Checkbox("Snap",ref snapSet);FocusItem("snapGuide");ImGui.PopStyleVar();
  Explain("Align the playhead, moved blocks and resized edges to beats and markers. Turn off for free positioning.");
  if(!hearing&&!review&&work.Audio.Length>0){JoinRow(300);Tint(Fit("Selected song   /   "+TrimLabel(TrimTarget()),W-8*s),Mint);}
  ImGui.Separator();
- Gap(2);if(StudioAction(sequence!=null?"Stop set":hearing?"Stop preview":work.NoSong?"Preview timing":"Play preview",156)){speedEdit=false;if(hearing)StopMini();else PreviewSet(head>=work.Length?0:head);}
+ Gap(2);if(StudioAction(sequence!=null?"Stop set":hearing?"Stop preview":work.NoSong?"Preview timing":"Play preview",156)){speedEdit=false;if(hearing)StopMini();else PreviewSet(head>=work.Length?0:head);}FocusItem("previewSet");
  Explain(sequence==null?(work.NoSong?"Run the timeline without dancing.":"Preview audio only at the playhead."):"Stop music and cues and try to end the current dance.");JoinRow(156);if(StudioAction("Return to start",156)){speedEdit=false;EndSetAudio();head=0;windowStart=0;}Explain("Stop preview and move the playhead to 00:00.");
  string clock=Stamp(head)+" / "+Stamp(work.Length);JoinRow(ImGui.CalcTextSize(clock).X/s);ImGui.PushStyleVar(ImGuiStyleVar.FramePadding,new V(0,Math.Max(0,(44*s-ImGui.GetFontSize())/2)));ImGui.AlignTextToFramePadding();ImGui.PopStyleVar();Tint(clock,Mint);if(!hearing&&(!Guided||review)){
  if(!Guided){JoinRow(150);if(StudioAction(studioReview?"Back to editing":"Review set",150))studioReview=!studioReview;}
@@ -8333,10 +8454,10 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  rack=songs;timingTools=timing;moveShelf=mapShelf=false;ReleaseItem();
  }
  if(!Guided){
- if(ToolTab("Music",rack,tabWidth))SwitchTool(true,false);
+ if(ToolTab("Music",rack,tabWidth))SwitchTool(true,false);FocusItem("studioTools");
  Explain("Add songs, change their order or right-click a song to trim it.");Same();
  }
- if(ToolTab("Movements",!rack&&!timingTools,tabWidth))SwitchTool(false,false);
+ if(ToolTab("Movements",!rack&&!timingTools,tabWidth))SwitchTool(false,false);FocusItem("studioMoves");
  Same();if(ToolTab("Timing",timingTools&&!rack,tabWidth))SwitchTool(false,true);
  if(rack){RackBody();return;}
  Gap(3);

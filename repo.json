@@ -3,24 +3,24 @@
     "Author": "Cilian",
     "Name": "Motif",
     "InternalName": "Motif",
-    "AssemblyVersion": "0.12.0.3",
+    "AssemblyVersion": "0.12.0.4",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
     "Punchline": "Every movement deserves a soundtrack.",
     "Description": "Choreograph dances, build timed sets and share music with an audience in Motif Live. Open /motif to get started. Windows only.",
-    "Changelog": "0.12.0.3 Alpha. Stop and natural endings no longer trigger autorun. If others still see you dancing, take a step in XIV when safe. PlayerSync now shows preparation and cleanup errors together and offers Retry cleanup now.",
+    "Changelog": "0.12.0.4 Alpha. Run Set opens PlayerSync for sets with songs and Dance Only otherwise. Motif plans emote replacements and highlights missing links with a rescan option. Timing tools are under the tracks. Right-click a movement to remove it, Shift + right-click for its menu, or Undo to restore it.",
     "Tags": [
       "music",
       "dance"
     ],
     "IconUrl": "https://raw.githubusercontent.com/WholeHorizon/Motif/2c8a90790b4b3d03c47838ac95009f2e091f1ff1/icon.png",
     "RepoUrl": "https://github.com/WholeHorizon/Motif",
-    "DownloadLinkInstall": "https://github.com/WholeHorizon/Motif/releases/download/v0.12.0.3/Motif-0.12.0.3.zip",
-    "DownloadLinkUpdate": "https://github.com/WholeHorizon/Motif/releases/download/v0.12.0.3/Motif-0.12.0.3.zip",
-    "DownloadLinkTesting": "https://github.com/WholeHorizon/Motif/releases/download/v0.12.0.3/Motif-0.12.0.3.zip",
+    "DownloadLinkInstall": "https://github.com/WholeHorizon/Motif/releases/download/v0.12.0.4/Motif-0.12.0.4.zip",
+    "DownloadLinkUpdate": "https://github.com/WholeHorizon/Motif/releases/download/v0.12.0.4/Motif-0.12.0.4.zip",
+    "DownloadLinkTesting": "https://github.com/WholeHorizon/Motif/releases/download/v0.12.0.4/Motif-0.12.0.4.zip",
     "IsHide": false,
     "IsTestingExclusive": false,
-    "LastUpdate": "1798502453",
+    "LastUpdate": "1798505209",
     "DownloadCount": 0
   }
 ]

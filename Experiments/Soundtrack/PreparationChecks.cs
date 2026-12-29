@@ -131,6 +131,20 @@ static class PreparationChecks {
             string prefix="[INF] [MareSempiterne] [FileUp...anager]{2} [UploadUnverifiedFiles() uploading "+hash+"]: ";
             string begin=prefix+"Starting.\r\n",end=prefix+"2.7904902 seconds.\r\n";
             File.WriteAllText(log,begin+end);
+            using(var cancel=new CancellationTokenSource()){
+                string a=Path.Combine(root,"host109.pap"),b=Path.Combine(root,"direct.pap");
+                File.WriteAllText(a,"test");File.WriteAllText(b,"other");
+                var rows=UploadWatch.Animations(log,[a,b,a,a+".missing"],cancel.Token);
+                File.AppendAllText(log,begin+end);
+                Wait(()=>rows[2].State==UploadWatch.Phase.Ended&&rows[3].State==UploadWatch.Phase.Unavailable);
+                Check(rows[0].Attempts==1&&rows[1].Attempts==0&&rows[1].Activity=="No upload observed","per-file events ignore history and unrelated hosts");
+                Check(rows[0].Activity=="Upload attempt ended"&&!rows[0].Summary.Contains(hash),"no receipt or file identifier");
+                File.AppendAllText(log,begin.Replace("UploadUnverifiedFiles","UploadStreams"));
+                Wait(()=>rows[0].Activity=="Upload started");
+                cancel.Cancel();
+                Check(UploadWatch.Animations(log+".missing",[a],cancel.Token)[0].Activity=="Observation unavailable","missing log");
+                File.Delete(a);File.Delete(b);
+            }
             p.Start(owner,Fake,log);Wait(()=>p.Ready);
             var watch=p.Watch;
             Check(watch.State==UploadWatch.Phase.Waiting,"ignore history");

@@ -1,5 +1,11 @@
 # Motif pre-Alpha | In-game acceptance
 
+## Replacement animations with a paired observer
+
+- Use two different linked dances sharing an emote. Include Bomb Dance (#109) as a temporary host when available. Establish the observer's baseline with the same mod in Penumbra.
+- In Dance Only and again with a PlayerSync soundtrack, enable **Watch PlayerSync animation uploads** before preparing. Compare each Soundcheck emote with the observer's view during Soundcheck and the set. Record the actual host ID, route and activity. Repeat with cached files and observation off. No upload event alone proves a failure or success.
+- Restore after a stop and after a natural ending. Verify temporary copies disappear, original animations and music are unchanged, and observation stops.
+
 All checks start unverified. Record pass, fail or blocked for each row, along with the build, date, Windows playback device, installed sync plugins and any timing offset. Use a disposable profile and two consenting testers. Keep character names, paths, room codes and host keys out of shared screenshots.
 
 ## Set up a repeatable show

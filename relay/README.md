@@ -22,7 +22,7 @@ Stop any older relay before launching this version. Extract the archive. On Wind
 
     node .\relay.cjs
 
-On each client, enable **Settings > Mods > Advanced > Show Motif Live**. Experimental rooms and the Motif Live and Hybrid performance modes are hidden by default in Alpha 0.12.0.8.
+On each client, enable **Settings > Mods > Advanced > Show Motif Live**. Experimental rooms and the Motif Live and Hybrid performance modes are hidden by default in Alpha 0.12.0.9.
 
 Keep the console open. Copy its temporary host key into Motif Live on this PC. The default address is http://127.0.0.1:17871. Create a room and broadcast a demo to hear the returned stream. Press Ctrl+C in the console when finished. The host key changes on restart unless MOTIF_HOST_KEY is set to 32 lowercase hexadecimal characters.
 

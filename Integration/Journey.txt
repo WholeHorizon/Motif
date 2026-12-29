@@ -2917,8 +2917,9 @@ public static unsafe void Journey(string root,string mode,string dll){
  if(mode=="guardSlotsDelay"){
  foreach(var item in q.beeOptions)File.WriteAllBytes(item.Source.File,SlotFixture());
  q.labConsent=true;q.PrepareSlots(100);Check(q.labPhase==10,q.labInfo);
+ var staged=q.slotFile;Check(File.Exists(staged)&&Path.GetDirectoryName(staged)==q.testRoot,"Rebound dance must be inside the Penumbra root");
  var api=(MockRedirect)q.penApi;api.badResolve=true;q.SlotTick(101,true);Check(q.labPhase==10,q.labInfo);
- api.Collection=Guid.NewGuid();q.RestoreLab("Changed collection");Check(!q.lab.Applied);return;}
+ api.Collection=Guid.NewGuid();q.RestoreLab("Changed collection");Check(!q.lab.Applied);Check(!File.Exists(staged)&&File.Exists(q.beeB.Source.File));return;}
  if(mode=="guardSlotsBusy"){
  q.scan=new TaskCompletionSource<List<Pack>>().Task;Frame(q.BeeLab);Frame(q.SlotsPage);q.scan=null;
  q.labPhase=4;Frame(q.BeeLab);Check(!q.lab.Applied);return;}

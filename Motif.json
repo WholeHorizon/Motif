@@ -2,12 +2,12 @@
   "Author": "Cilian",
   "Name": "Motif",
   "InternalName": "Motif",
-  "AssemblyVersion": "0.12.0.8",
+  "AssemblyVersion": "0.12.0.9",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
   "Punchline": "Every movement deserves a soundtrack.",
   "Description": "Choreograph dances, build timed sets and share soundtracks through PlayerSync. Open /motif to get started. Windows only.",
-  "Changelog": "0.12.0.8 Alpha. If Windows keeps an empty PlayerSync soundtrack folder open, Motif can now prepare the next set in a fresh folder. Locked files and unresolved replacements still block cleanup.",
+  "Changelog": "0.12.0.9 Alpha. Dance Only now stages temporary replacements inside the Penumbra mod folder. Optional animation upload monitoring separates local Soundcheck results from PlayerSync activity. Ask a listener to confirm playback.",
   "Tags": [
     "music",
     "dance"

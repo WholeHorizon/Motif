@@ -189,7 +189,62 @@ public sealed partial class Plugin {
     Sequence checkPack;
     ulong checkActor;
     bool checkMusic,checkExpanded;
+    bool watchDances;
+    System.Threading.CancellationTokenSource danceObservation;
+    (int Id,string Route,UploadWatch Watch)[] animationRows=[];
+    (UploadWatch.Phase State,int Attempts)[] lastAnimations=[];
+    void StopAnimationWatch(){
+        ReportAnimations();
+        danceObservation?.Cancel();
+        danceObservation?.Dispose();
+        danceObservation=null;
+        animationRows=[];
+        lastAnimations=[];
+    }
+    void StartAnimationWatch(string path){
+        StopAnimationWatch();
+        if(!PairMode)return;
+        var files=new System.Collections.Generic.List<(int Id,string Route,string File)>();
+        for(int i=0;i<pendingPair.Items.Length;i++){
+            var host=CheckHost(i);
+            files.Add((host.Id,i==0?"direct":UsingSoundSlots?"soundtrack copy":"dance copy",
+                (i==0?slotA:slotB)[Dest(path,host)]));
+        }
+        foreach(var item in nativeItems)files.Add((EffectiveId(item),"linked",item.Source.File));
+        foreach(var f in files)Diagnostic("Animation",$"Emote {f.Id} / {f.Route}");
+        if(!watchDances){Diagnostic("Animation","Upload monitoring off");return;}
+        danceObservation=new();
+        var watches=UploadWatch.Animations(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"XIVLauncher","dalamud.log"),
+            files.Select(f=>f.File).ToArray(),danceObservation.Token);
+        animationRows=files.Select((f,i)=>(f.Id,f.Route,watches[i])).ToArray();
+        lastAnimations=new (UploadWatch.Phase,int)[files.Count];
+        Diagnostic("Animation",$"Watching {files.Count} animation mappings. Audience unconfirmed.");
+    }
+    void ReportAnimations(){
+        for(int i=0;i<animationRows.Length;i++){
+            var (id,route,w)=animationRows[i];
+            var state=(w.State,w.Attempts);
+            if(lastAnimations[i]==state)continue;
+            lastAnimations[i]=state;
+            Diagnostic("Animation",$"Emote {id} / {route} / {w.Activity} / attempts {w.Attempts}",w.State==UploadWatch.Phase.Unavailable);
+        }
+    }
+    void AnimationStatus(){
+        if(animationRows.Length==0){
+            if(danceCheck.Status.Length>0)ImGui.TextWrapped("Local check only. Ask a listener to confirm the dances.");
+            return;
+        }
+        int seen=animationRows.Count(row=>row.Watch.Attempts>0);
+        int missing=animationRows.Count(row=>row.Watch.State==UploadWatch.Phase.Unavailable);
+        Tint($"Animation uploads observed for {seen} of {animationRows.Length} mappings. Audience unconfirmed.",Mint);
+        if(missing>0)Tint($"Observation unavailable for {missing} mappings.",Amber);
+        if(!ImGui.CollapsingHeader("Animation transfer details"))return;
+        ImGui.TextWrapped("Cached dances may have no new upload. Ask a listener to confirm each replacement.");
+        foreach(var row in animationRows)Text($"Emote {row.Id}   /   {row.Route}   /   {row.Watch.Activity}");
+    }
     void PrepareCheckedSlots(bool music){
+        ImGui.Checkbox("Watch PlayerSync animation uploads",ref watchDances);
+        if(watchDances)ImGui.TextWrapped("Checks new local Dalamud log entries for prepared dances until restoration. Reports emote IDs and activity only.");
         ImGui.Checkbox("Soundcheck all remaining dances after redraw",ref autoCheck);
         Move[] dances=[];
         if(autoCheck){
@@ -233,6 +288,7 @@ public sealed partial class Plugin {
     }
     bool CheckProgress(){
         if(!danceCheck.Active)return false;
+        AnimationStatus();
         var m=checkList[danceCheck.Index];
         long stamp=Environment.TickCount64;
         int left=danceCheck.RemainingSeconds(stamp);
@@ -245,6 +301,7 @@ public sealed partial class Plugin {
     }
     bool OfferCheck(Routine draft,int from,bool music){
         if(CheckProgress())return true;
+        AnimationStatus();
         if(danceCheck.Status.Length>0)ImGui.TextWrapped(danceCheck.Status.Replace("%","%%"));
         if(Btn(checkExpanded?"Hide soundcheck":"Soundcheck dances"))checkExpanded=!checkExpanded;
         Explain("Play each remaining dance once so pairs can load it before the show.");
@@ -266,6 +323,7 @@ public sealed partial class Plugin {
     }
     // Called after observing XIV and verifying temporary settings on this frame.
     void TickDanceCheck(){
+        ReportAnimations();
         if(!danceCheck.Active)return;
         long now=Environment.TickCount64;
         if(!visible||page!=10||!ReferenceEquals(work,checkDraft)||hearing||playing!=null||
@@ -281,7 +339,8 @@ public sealed partial class Plugin {
             if(labPhase!=12||!slotReady){Diagnostic("Soundcheck","Slots unavailable",true);danceCheck.Stop("Slots unavailable.");return;}
         }
         try{
-            var dance=checkList[danceCheck.Index];
+            int previousIndex=danceCheck.Index;
+            var dance=checkList[previousIndex];
             danceCheck.Tick(now,live,LaunchIdle(live),(ushort)dance.Id,id=>{
                 if(checkMusic&&penApi.Context().Id!=soundCollection)throw new IOException("Collection changed.");
                 if(checkRoute!=null){
@@ -295,6 +354,10 @@ public sealed partial class Plugin {
                 Diagnostic("Soundcheck",$"Request {danceCheck.Index+1} emote {id}");
                 return soundClock.CheckDance(now,danceCheck.Index>0||LaunchIdle(live),id,value=>RequestMovement(value,true),danceCheck.Index>0);
             });
+            if(danceCheck.Index>previousIndex){
+                var row=animationRows.FirstOrDefault(r=>r.Id==dance.Id);
+                Diagnostic("Soundcheck",$"Emote {dance.Id} checked locally / {row.Watch?.Activity??"No upload data"} / audience unconfirmed");
+            }
         }catch(Exception e){danceCheck.Stop("Soundcheck stopped. "+e.Message);}
         if(!danceCheck.Active)Diagnostic("Soundcheck",danceCheck.Index>=checkList.Length?"Completed locally":"Stopped early",danceCheck.Index<checkList.Length);
     }

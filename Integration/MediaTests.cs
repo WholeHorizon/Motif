@@ -11,6 +11,25 @@ public sealed class MediaTests : IDisposable
     public void Dispose() => temp.Delete(true);
 
     [Fact]
+    public void AnimationObservationIgnoresHistoryAndLeavesMediaIntact()
+    {
+        var file=Path.Combine(temp.FullName,"slot.pap");
+        var log=Path.Combine(temp.FullName,"fixture.log");
+        File.WriteAllText(file,"test");
+        const string line="[INF] [MareSempiterne] [FileUp] [UploadStreams() uploading A94A8FE5CCB19BA61C4C0873D391E987982FBBD3]: Starting.\n";
+        File.WriteAllText(log,line);
+        using var stop=new System.Threading.CancellationTokenSource();
+        try{
+            var rows=UploadWatch.Animations(log,[file,file+".missing"],stop.Token);
+            File.AppendAllText(log,line);
+            Assert.True(System.Threading.SpinWait.SpinUntil(()=>rows[0].Attempts>0,5000));
+            Assert.Equal(1,rows[0].Attempts);
+            Assert.Equal(UploadWatch.Phase.Unavailable,rows[1].State);
+            Assert.Equal("test",File.ReadAllText(file));
+        }finally{stop.Cancel();}
+    }
+
+    [Fact]
     public void StartupRecoversEmptyReadOnlySoundtrackWithoutTouchingOtherFiles()
     {
         var owner=Guid.NewGuid();

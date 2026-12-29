@@ -23,7 +23,7 @@ using Dalamud.Plugin.Services;
 using Dalamud.Game.Command;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-[assembly:System.Reflection.AssemblyVersion("0.12.0.8")]
+[assembly:System.Reflection.AssemblyVersion("0.12.0.9")]
 namespace Motif;
 // Scan results describe a file and its targets. Multiple race variants may refer to one physical file.
 // Keep per-user edits in MovementLink so a rescan cannot erase a nickname or explicit ID.
@@ -1849,6 +1849,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  string settingsTab="Appearance";
  bool announceUpdate,showChangelog;
  static readonly (string Title,string Detail)[] Releases=[
+ ("0.12.0.9   /   Dance sharing","Dance Only stages temporary animation copies inside Penumbra's mod folder. Enable Watch PlayerSync animation uploads before preparing replacements to compare local Soundcheck results with upload activity. Ask a listener to confirm each dance."),
  ("0.12.0.8   /   PlayerSync soundtrack cleanup","If Windows keeps an empty PlayerSync soundtrack folder open, Motif can now prepare the next set in a fresh folder. Locked files and unresolved replacements still block cleanup."),
  ("0.12.0.7   /   More reliable dance transitions","Standing pose changes during the countdown no longer cancel the opening dance. After Pose or Flower Shower returns to idle, the timeline continues to the next movement. Motif also allows a brief idle gap during retries and reports more detail when playback stops."),
  ("0.12.0.6   /   PlayerSync audio and dance endings","Choose SFX / Enhanced or BGM / Jingle in Run Set. Motif waits for XIV to allow idle after the music stops. Pose sharing and chat cues are remembered per Set. Enable Motif Live under Settings > Mods > Advanced. Group choreography is paused."),
@@ -4003,6 +4004,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  void RestoreLab(string reason){
  if(poseRedirect){poseRedirect=false;ReleasePose(reason);}
 #if SOUNDTRACK_LAB
+ StopAnimationWatch();
  ResetCheck();
 #endif
  bool wasPack=labPhase>=20;
@@ -4269,8 +4271,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  CheckPap(testRoot,beeA.Source.File);
  var paths=ActivePaths();
  if(paths.Length==0)throw new IOException("No compatible paths for all hosts.");
- string cache=Path.Combine(Path.GetDirectoryName(home),"MotifSlots");
- Directory.CreateDirectory(cache);
+ // Keep rebound PAPs inside the verified mod root, outside every installed source pack.
  slotA=paths.ToDictionary(k=>Dest(k,pendingPair?.First??DanceHosts[0]),k=>beeA.Source.File);slotB=new();
  SongbirdStarts(slotA,paths,pendingPair?.First,beeA,beeA.Source.File);
  labPhase=10;
@@ -4280,7 +4281,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  CheckPap(testRoot,file);
  if(new FileInfo(file).Length>67108864)throw new IOException("Slot file exceeds 64 MB.");
  var from=pendingPair?.Sources[n+1].Motion??"dance16";var bytes=BindHost(File.ReadAllBytes(file),host.Motion,from);
- var temp=Path.Combine(cache,Guid.NewGuid().ToString("N")+".pap");
+ var temp=Path.Combine(testRoot,"Motif-Dance-"+Guid.NewGuid().ToString("N")+".pap");
 #if SOUNDTRACK_LAB
  if(UsingSoundSlots)temp=soundPrep.ReplacementPath(testCollection,Guid.NewGuid());
 #endif
@@ -4312,6 +4313,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  if(redirects.ContainsKey(path.Key))throw new IOException("Original animation conflicts with a host: "+path.Key);
  slotB.Add(path.Key,path.Value);
  }}
+#if SOUNDTRACK_LAB
+ StartAnimationWatch(paths[0]);
+#endif
  lab.Apply(testCollection,redirects,changes);
  labDue=now+4000;lastContextCheck=now;slotLimit=now+120000;
  labInfo="Checking all redirects before redraw...";
@@ -4326,7 +4330,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  redrawPlayer();Diagnostic("Restoration","Redraw requested");slotCleanup="Restoration redraw requested. Cancel any remaining emote.";
  }catch{Diagnostic("Restoration","Redraw unavailable",true);slotCleanup="Redraw yourself manually after restoring the original collection.";}
  }
- if(slotFile!=null){try{File.Delete(slotFile);slotFile=null;}catch{slotCleanup+=" Temporary copy still in MotifSlots.";}} foreach(var tmp in extraCopies.ToArray())try{File.Delete(tmp);extraCopies.Remove(tmp);}catch{slotCleanup+=" Temporary copy still in MotifSlots."; }
+ if(slotFile!=null){try{File.Delete(slotFile);slotFile=null;}catch{slotCleanup+=" Temporary dance copy still in the mod folder.";}} foreach(var tmp in extraCopies.ToArray())try{File.Delete(tmp);extraCopies.Remove(tmp);}catch{slotCleanup+=" Temporary dance copy still in the mod folder."; }
  slotReady=slotsVerifiedA=slotsVerifiedB=false;
  }
  void StartSlots(long now){

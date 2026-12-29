@@ -1,5 +1,10 @@
 # Motif pre-Alpha | In-game acceptance
 
+## Emote Bypass compatibility
+
+- Test a locked movement with a registered game command and a compatible command handler. Confirm the command works manually. Turn compatibility on in Playback, prepare replacements, test individually, run Soundcheck and perform. Verify one command per locked request and compare assigned host IDs with local confirmations and a paired observer.
+- Confirm an unlocked spare wins when available. Disable compatibility and reprepare. Check locked spares stay out of the plan. With the handler unavailable, verify the manual test and Soundcheck report an unconfirmed request and never claim success.
+
 ## Replacement animations with a paired observer
 
 - Use two different linked dances sharing an emote. Include Bomb Dance (#109) as a temporary host when available. Establish the observer's baseline with the same mod in Penumbra.

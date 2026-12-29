@@ -220,6 +220,17 @@ static class CountdownChecks {
         Check(!slots.CanStart(first,11,true,true,10,120000,false)&&!slots.CanStart(first,12,false,true,10,120000,false));
         Check(!slots.CanStart(first,12,true,false,10,120000,false)&&!slots.CanStart(other,12,true,true,10,120000,false));
         slots.Clear();Check(!slots.Owns(first)&&slots.Valid(null,0,false));
+        var manual=new PerformanceClock();
+        int manualSends=0;
+        bool Request(ushort host){manualSends++;return host==109;}
+        Check(!manual.TestHost(0,false,109,Request)&&manualSends==0);
+        Check(manual.TestHost(1,true,109,Request)&&!manual.TestHost(2,true,109,Request)&&manualSends==1);
+        Check(manual.ObserveHost(100,174)==null&&manual.ObserveHost(200,109)==(109,true));
+        Check(manual.ObserveHost(300,109)==null&&manual.Checking(300));
+        Check(manual.TestHost(3001,true,109,Request)&&manual.ObserveHost(6001,174)==(109,false));
+        Check(!manual.TestHost(6002,true,174,Request)&&manual.ObserveHost(6003,174)==null);
+        Check(manual.TestHost(6004,true,109,Request));manual.ClearHostTest();
+        Check(manual.ObserveHost(6100,109)==null&&manualSends==4);
         var pre=new PerformanceClock();
         int checks=0;
         bool Dance(ushort host){checks++;return host==118;}

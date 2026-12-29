@@ -1,6 +1,6 @@
 # Motif user guide
 
-**0.12.0.9 · Alpha · By Cilian**
+**0.12.0.10 · Alpha · By Cilian**
 
 For a silent shared performance, enable **Watch PlayerSync uploads for this soundtrack** before preparing. The diagnostic report counts matching local upload starts and ends, shows the last reported duration and records local character rebuilds. A cached file may have no upload event. Ask listeners to check Transfers and confirm playback separately.
 
@@ -28,7 +28,7 @@ On Home, expand **Your first set** for a short walkthrough. **Continue editing**
 
 1. Unload Motif and copy your entire profile, including Music and Backups. Use the Alpha feed linked in the official release announcement once available. Disable the Pre-Alpha feed before adding Alpha in Dalamud’s custom plugin repositories. Install or update Motif, then check your sets before saving edits.
 2. For a manual development build, extract the **plugin ZIP** into a dedicated folder. Keep the files together. Add the extracted `Motif.dll` to Dalamud’s development plugin locations and enable the plugin. Avoid loading a second copy from the tester feed.
-3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.12.0.9. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
+3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.12.0.10. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
 4. Before changing versions, [back up your library](#backup-and-recovery). If you use a manual build, keep the last working folder until you verify the new one.
 
 ### Choose what you need
@@ -503,7 +503,7 @@ Enable Wardrobe in Run Set. Choose separately whether to restore your opening ou
 
 In **Settings > Appearance**, adjust **Studio opacity** from 30% to 100% to see your character through Studio during Soundcheck. Mini Player opacity is separate.
 
-**Try game emote commands for locked movements** is off by default. During a performance or Soundcheck, if XIV declines a movement it reports as locked, this option tries the emote command from the game data once. Motif waits for the active emote ID to match. Commands can be visible to others. Support for other plugins depends on how they handle emotes.
+**Settings > Playback > Emote Bypass compatibility** replaces **Try game emote commands for locked movements** and keeps its saved value. It defaults to off. Enable it if you use a compatible command handler such as BypassEmote. Emote Replacements prefers unlocked spare hosts. For locked movements, Soundcheck, individual tests and performances send the assigned emote's registered game command once and wait for its live ID. Other players may see the emote. Check diagnostics for the source and host IDs, request method and local result. A paired observer must confirm the animation.
 
 Follow the numbered steps for your performance type. When different dances share an emote, use **Emote Replacements** to prepare temporary slots. Review the suggested mapping before applying changes. If preparation fails, wait for restoration, then choose **Reopen Run Set** to rerun checks. Mini Player settings include a compact view that hides the set title and time readout while keeping upcoming cues visible.
 
@@ -615,13 +615,13 @@ PlayerSync may share the dance mod's sound assets. Motif Live still carries your
 
 ### Prepare temporary pack settings
 
-**If you return to Review before playback**, look for **Set did not start** above the editor. It stays there until dismissed or you try again. A verification failure can identify an animation or sound path. Check which mod wins that path in Penumbra. For two variants on the same emote, try **Emote Replacements**. If preparation expired, prepare again and choose **Start prepared set** within two minutes. If restoration is pending, keep Penumbra enabled. Motif can leave a verified empty soundtrack folder in place. If cleanup still fails, save your set, copy diagnostics and restart XIV. Leave the temporary files intact.
+**If you return to Review before playback**, look for **Set did not start** above the editor. It stays there until dismissed or you try again. A verification failure can identify an animation or sound path. Check which mod wins that path in Penumbra. For two variants on the same emote, try **Emote Replacements**. If preparation expired, prepare again and choose **Start prepared set** within five minutes. If restoration is pending, keep Penumbra enabled. Motif can leave a verified empty soundtrack folder in place. If cleanup still fails, save your set, copy diagnostics and restart XIV. Leave the temporary files intact.
 
 Use **Prepare temporary pack settings** if a linked dance is disabled or the wrong variant plays. Use a dedicated character collection. Stop dancing before you prepare. Everyone using that collection can be affected until Motif restores it.
 
 1. Choose **Run set → Show details**. Check the movement links first. Unlinked emotes keep using the active collection.
 2. Choose **Prepare temporary pack settings**. Motif temporarily enables affected packs, selects options and raises the priority of the **entire pack**. This can also affect unrelated files in the pack. Other saved option groups are carried over.
-3. Wait for verification and a character redraw. Check your appearance. Choose **Start prepared set** within two minutes or **Stop and restore** to cancel.
+3. Wait for verification and a character redraw. Check your appearance. Choose **Start prepared set** within five minutes or **Stop and restore** to cancel.
 4. When playback ends or you leave Sets, Motif requests removal of its temporary settings. If Penumbra is offline, bring it back online so cleanup can retry. Check your character after the restoration redraw.
 
 For example, a disabled dance pack with **Dance → Mantra** and **Outfit → Blue** can temporarily play Mantra with Blue preserved. A multi-choice group keeps its current choices and adds the required options. If two dances need different single-choice options or the same animation path, try **Emote Replacements** for supported loops instead. Motif leaves another tool’s temporary settings alone.
@@ -638,7 +638,7 @@ For example, if your chosen Hum loop loses to another mod, choose **Emote Replac
 
 Supported Cheer commands include `/cheeronblue`, `/cheerwaveyellow`, `/cheerjumpred`, `/cheeronbright`, `/cheerwaveviolet`, `/cheerjumpgreen`, `/cheerrhythmred`, `/cheerlightyellow`, `/cheeronorange`, `/cheerwavepink`, `/cheerjumpindigo`, `/cheerrhythmviolet`, `/cheerrhythmbright`, `/cheerlightblue`, `/cheerlightgreen`.
 
-Motif accepts 32 other standard loop sources in addition to its dance hosts. If a mod is missing from the dance filter, enable **All animations** and use **Mark as dance**. A start animation alone cannot supply a loop. Compatible files, shared character paths and an unlocked spare dance are required. Test on a dedicated collection first.
+Motif accepts 32 other standard loop sources in addition to its dance hosts. If a mod is missing from the dance filter, enable **All animations** and use **Mark as dance**. A start animation alone cannot supply a loop. Compatible files, shared character paths and an eligible spare dance are required. Test on a dedicated collection first.
 
 Choose **Emote Replacements** when two different mods replace the same dance. Motif temporarily assigns the dances to separate in-game emotes. For example, a verse and chorus may both replace Bee's Knees. Standard playback uses the same active replacement for both.
 
@@ -650,7 +650,7 @@ Choose **Emote Replacements** when two different mods replace the same dance. Mo
 6. Confirm the live emote prompt and choose **Perform prepared set**. Keep Motif Sets open during playback.
 7. Choose **Stop and restore** when finished. Cancel any remaining dance in XIV. Follow any restoration notice before preparing another set.
 
-There is no fixed four-dance limit. Capacity depends on the supported dance families, unlocked hosts, emotes reserved elsewhere in the set and compatible character animation files.
+There is no fixed four-dance limit. Capacity depends on the supported dance families, eligible hosts, emotes reserved elsewhere in the set and compatible character animation files.
 
 ### Example for a verse and chorus
 
@@ -917,6 +917,8 @@ Open **About Motif** below Settings to check the installed version, read the cre
 With thanks to Yuuki S., Sebastriel S., and anyone who has ever heard a song and been unable to stop themselves from moving.
 
 ## Release notes
+
+**0.12.0.10 Alpha** gives you five minutes after verification or a completed Soundcheck to start a prepared set. It also adds opt-in support for locked emotes during replacement preparation and individual tests. Soundcheck and performances use the same request method. Diagnostics identify the assigned host and distinguish requests from local confirmation.
 
 **0.12.0.9 Alpha** stages Dance Only replacements in Penumbra's mod directory. Under Emote Replacements, enable **Watch PlayerSync animation uploads** before preparing in either mode. **Animation transfer details** shows each host emote and observed upload activity. Cached files may show no upload. Neither a local check nor an upload confirms what another player sees. Ask a paired listener to verify the dance.
 

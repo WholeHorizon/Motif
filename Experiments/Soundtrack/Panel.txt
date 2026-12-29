@@ -207,6 +207,7 @@ public sealed partial class Plugin {
         var files=new System.Collections.Generic.List<(int Id,string Route,string File)>();
         for(int i=0;i<pendingPair.Items.Length;i++){
             var host=CheckHost(i);
+            Diagnostic("Replacement",$"Slot {i+1} source emote {pendingPair.Sources[i].Id} assigned host {host.Id}");
             files.Add((host.Id,i==0?"direct":UsingSoundSlots?"soundtrack copy":"dance copy",
                 (i==0?slotA:slotB)[Dest(path,host)]));
         }
@@ -264,6 +265,8 @@ public sealed partial class Plugin {
         if(autoCheck&&(!music||UsingSoundSlots)&&labPhase==10&&lab.Applied)ArmCheck(dances,music);
     }
     void ResetCheck(){
+        hostTestNotice="";
+        soundClock.ClearHostTest();
         danceCheck.Stop("");
         checkDraft=null;checkRoute=null;checkPack=null;checkActor=0;
         checkList=[];checkMusic=checkExpanded=false;
@@ -282,7 +285,7 @@ public sealed partial class Plugin {
         checkExpanded=false;
         danceCheck.Arm(dances.Length,checkSeconds);
         Diagnostic("Soundcheck",$"Armed {dances.Length} dances at {checkSeconds}s each");
-        long budget=Environment.TickCount64+120000+danceCheck.ExtraTimeMs;
+        long budget=Environment.TickCount64+PreparedWindowMs+danceCheck.ExtraTimeMs;
         if(checkRoute!=null)slotLimit=Math.Max(slotLimit,budget);
         if(checkPack!=null)labDue=Math.Max(labDue,budget);
     }
@@ -322,8 +325,15 @@ public sealed partial class Plugin {
         return true;
     }
     // Called after observing XIV and verifying temporary settings on this frame.
+    string hostTestNotice="";
     void TickDanceCheck(){
         ReportAnimations();
+        if(soundClock.ObserveHost(Environment.TickCount64,live) is { } result){
+            var detail=$"Emote {result.Id} "+(result.Confirmed?"confirmed locally.":"unconfirmed. Check the command and return to idle.");
+            if(result.Confirmed)hostTestNotice=detail;
+            else soundError=detail;
+            Diagnostic("Individual dance",detail,!result.Confirmed);
+        }
         if(!danceCheck.Active)return;
         long now=Environment.TickCount64;
         if(!visible||page!=10||!ReferenceEquals(work,checkDraft)||hearing||playing!=null||
@@ -359,7 +369,11 @@ public sealed partial class Plugin {
                 Diagnostic("Soundcheck",$"Emote {dance.Id} checked locally / {row.Watch?.Activity??"No upload data"} / audience unconfirmed");
             }
         }catch(Exception e){danceCheck.Stop("Soundcheck stopped. "+e.Message);}
-        if(!danceCheck.Active)Diagnostic("Soundcheck",danceCheck.Index>=checkList.Length?"Completed locally":"Stopped early",danceCheck.Index<checkList.Length);
+        if(!danceCheck.Active&&danceCheck.Index==checkList.Length){
+            if(checkRoute!=null)slotLimit=now+PreparedWindowMs;
+            if(checkPack!=null)labDue=now+PreparedWindowMs;
+        }
+        if(!danceCheck.Active)Diagnostic("Soundcheck",danceCheck.Index>=checkList.Length?"Completed locally":$"Emote {checkList[danceCheck.Index].Id} stopped before confirmation or hold completed",danceCheck.Index<checkList.Length);
     }
     Guid soundCollection;
     bool soundConsent,soundExpanded,observeUploads,trySilentCue;
@@ -697,7 +711,7 @@ public sealed partial class Plugin {
         if(labPhase==0){
             if(!PairChecked||details){
             PairRow("Movement files",testCollection==Guid.Empty?labInfo:"","Checked");
-            PairRow("Emotes",pairHosts,"Hosts unlocked and paths found");
+            PairRow("Emotes",pairHosts,"Eligible hosts and paths found");
             PairRow("Music",pairMusic,"Local tracks found");
             PairRow("Timeline",pairTiming,"Starting at "+Stamp(soundFrom));
             if(Btn("Recheck"))VerifyPair();
@@ -720,6 +734,7 @@ public sealed partial class Plugin {
         if(OfferCheck(pendingPair.Routed,soundFrom,true))return false;
         ImGui.Checkbox("My character is visible. Use these emotes in game",ref triggerBee);
         if(triggerBee&&ImGui.CollapsingHeader("Test individual dances")){
+            if(hostTestNotice.Length>0)Tint(hostTestNotice,Mint);
             ImGui.TextWrapped("Manual tests are optional. Confirm the dances with your listener and return to idle before starting.");
             for(int i=0;i<pendingPair.Items.Length;i++){
                 var host=CheckHost(i);
@@ -729,9 +744,10 @@ public sealed partial class Plugin {
                 ImGui.EndDisabled();
                 Same();Text(Fit(BeeLabel(pendingPair.Items[i]),W*.47f));
                 if(!test)continue;
+                hostTestNotice="";
                 try{
                     CheckSoundSlots(now,false);
-                    if(!soundPrep.Ready||!SamePerformer()||!soundClock.CheckDance(now,LaunchIdle(live),host.Id,requestSlot))
+                    if(!soundPrep.Ready||!SamePerformer()||!soundClock.TestHost(now,LaunchIdle(live),host.Id,id=>RequestMovement(id,true)))
                         soundError="Dance declined. Stand idle and try again.";
                     else soundError="";
                 }catch(Exception e){soundError=e.Message;}

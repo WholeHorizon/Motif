@@ -23,7 +23,7 @@ using Dalamud.Plugin.Services;
 using Dalamud.Game.Command;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-[assembly:System.Reflection.AssemblyVersion("0.12.0.9")]
+[assembly:System.Reflection.AssemblyVersion("0.12.0.10")]
 namespace Motif;
 // Scan results describe a file and its targets. Multiple race variants may refer to one physical file.
 // Keep per-user edits in MovementLink so a rescan cannot erase a nickname or explicit ID.
@@ -1849,6 +1849,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  string settingsTab="Appearance";
  bool announceUpdate,showChangelog;
  static readonly (string Title,string Detail)[] Releases=[
+ ("0.12.0.10   /   Emote Bypass compatibility","Soundcheck, individual dance tests and performances now use the same request path. Enable Emote Bypass compatibility in Playback settings to use game commands for locked movements. Emote Replacements prefers unlocked spare hosts. Prepared sets now stay ready for five minutes."),
  ("0.12.0.9   /   Dance sharing","Dance Only stages temporary animation copies inside Penumbra's mod folder. Enable Watch PlayerSync animation uploads before preparing replacements to compare local Soundcheck results with upload activity. Ask a listener to confirm each dance."),
  ("0.12.0.8   /   PlayerSync soundtrack cleanup","If Windows keeps an empty PlayerSync soundtrack folder open, Motif can now prepare the next set in a fresh folder. Locked files and unresolved replacements still block cleanup."),
  ("0.12.0.7   /   More reliable dance transitions","Standing pose changes during the countdown no longer cancel the opening dance. After Pose or Flower Shower returns to idle, the timeline continues to the next movement. Motif also allows a brief idle gap during retries and reports more detail when playback stops."),
@@ -2182,8 +2183,8 @@ public sealed partial class Plugin:IDalamudPlugin {
  }
  void MovementFallback(){
  bool prefsCommand=prefs.MovementCommandFallback;
- if(ImGui.Checkbox("Try game emote commands for locked movements",ref prefsCommand)){prefs.MovementCommandFallback=prefsCommand;SavePrefs();}
- Explain("If XIV declines a locked movement, try its registered emote command once. Applies to performances and Soundcheck. Others may see the emote.");
+ if(ImGui.Checkbox("Emote Bypass compatibility",ref prefsCommand)){prefs.MovementCommandFallback=prefsCommand;SavePrefs();}
+ Explain("Requires a compatible command handler for locked emotes. Soundcheck, individual tests and performances send the registered command once for locked movements. Unlocked hosts are preferred. Others may see the emote.");
  }
  void ModSettings(){Accent("Animation sources");
  Text("Penumbra mods folder");
@@ -3810,14 +3811,23 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  var result=TryEmote(cue,true);
  return (before,result,ProbeIdle(idle));
  }
- bool RequestMovement(ushort id,bool routed){
- if(routed?requestSlot(id):SendDance(id))return true;
- if(!prefs.MovementCommandFallback||Available(id))return false;
+ string MovementCommand(ushort id){
  // Never construct a chat command from a movement name, saved set or mod.
  var row=Standards().FirstOrDefault(e=>e.Id==id);
  if(row==null||Facial(row)||row.Command.Length<2||row.Command[0]!='/'||
- !row.Command.Skip(1).All(char.IsLetterOrDigit))return false;
- SendStageChat(row.Command);
+ !row.Command.Skip(1).All(char.IsLetterOrDigit))return null;
+ return row.Command;
+ }
+ bool RequestMovement(ushort id,bool routed){
+ if(!prefs.MovementCommandFallback||Available(id)){
+ bool accepted=routed?requestSlot(id):SendDance(id);
+ Diagnostic("Movement",$"Emote {id} native request accepted={accepted} routed={routed}");
+ return accepted;
+ }
+ var command=MovementCommand(id);
+ if(command==null){Diagnostic("Movement",$"Emote {id} missing valid game command",true);return false;}
+ SendStageChat(command);
+ Diagnostic("Movement",$"Emote {id} command sent routed={routed}, awaiting local confirmation");
  // The sequence still requires confirmation from the live emote ID.
  return true;
  }
@@ -4056,7 +4066,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  void CheckPairHosts(){
  nativeItems=[];
  nativePaths.Clear();
- if(!ReadyHosts())throw new IOException("Unlock the required host dances first.");
+ if(!ReadyHosts())throw new IOException("Unlock the required hosts or check Emote Bypass compatibility in Playback settings.");
  foreach(var item in pendingPair.Items)CheckPap(testRoot,item.Source.File);
  // A single linked variant stays on its own emote even when other dances need spare hosts.
  var routed=pendingPair.Items.Select(i=>i.Key).ToHashSet();
@@ -4258,6 +4268,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  }
  return changes.ToArray();
  }
+ const int PreparedWindowMs=5*60*1000;
  void PrepareSlots(long now){
  Diagnostic("Preparation","Slots requested");
  if(!labConsent||lab.Applied||testCollection==Guid.Empty||labPhase!=0)return;
@@ -4267,7 +4278,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  if(!PairChecked||!PrepIdle(live)){labConsent=false;return;}
  }
  CheckContext();if(!PrepIdle(live))throw new IOException("Cancel your current emote before preparing.");
- if(!ReadyHosts())throw new IOException("Unlock the required host dances first.");
+ if(!ReadyHosts())throw new IOException("Unlock the required hosts or check Emote Bypass compatibility in Playback settings.");
  CheckPap(testRoot,beeA.Source.File);
  var paths=ActivePaths();
  if(paths.Length==0)throw new IOException("No compatible paths for all hosts.");
@@ -4355,7 +4366,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  redrawPlayer();Diagnostic("Preparation","Redraw requested");redrawSent=true;labPhase=11;labDue=now+3500;
  labInfo="Preparation redraw requested. Wait for your character to return.";return;
  }
- if(labPhase==11){labPhase=12;slotReady=true;labInfo="Check your character is fully visible, then start from idle.";return;}
+ if(labPhase==11){labPhase=12;slotReady=true;
+ if(PairMode)slotLimit=Math.Max(slotLimit,now+PreparedWindowMs);
+ labInfo="Check your character is fully visible, then start from idle.";return;}
  if(labPhase!=13)return;
  int expected=slotStep==2?174:216;
  if(requestUntil!=0){
@@ -8871,9 +8884,11 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  static unsafe bool Available(ushort id){
  var state=FFXIVClientStructs.FFXIV.Client.Game.UI.UIState.Instance();
  return state!=null&&state->IsEmoteUnlocked(id);}
- bool ReadyHosts()=>!PairMode||sheets==null?unlockCheck():Available(pendingPair.First.Id)&&pendingPair.Used.All(h=>Available(h.Id));
+ bool ReadyHosts()=>!PairMode||sheets==null?unlockCheck():HostEligible(pendingPair.First.Id)&&pendingPair.Used.All(h=>HostEligible(h.Id));
+ bool HostUnlocked(ushort id)=>Available(id);
+ bool HostEligible(ushort id)=>HostUnlocked(id)||prefs.MovementCommandFallback&&MovementCommand(id)!=null;
  // Build a separate routing plan. A temporary host emote must not replace the authored ID in sets.json.
- static SlotPlan RoutePair(Routine set,IEnumerable<LibraryItem> options,Func<ushort,bool> unlocked=null,Func<string,bool> exists=null,HashSet<int> selected=null){
+ static SlotPlan RoutePair(Routine set,IEnumerable<LibraryItem> options,Func<ushort,bool> unlocked=null,Func<string,bool> exists=null,HashSet<int> selected=null,Func<ushort,bool> preferred=null){
 
  var groups=set.Moves.OrderBy(m=>m.At).Where(m=>Native(m.Id)!=null).GroupBy(m=>m.Id)
  .Where(g=>selected?.Contains(g.Key)==true||g.Select(m=>m.SourceKey).Distinct().Count()>1||g.Count()>1&&g.Any(m=>string.IsNullOrWhiteSpace(m.SourceKey))).ToArray();
@@ -8902,6 +8917,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  var busy=pool.Where(h=>set.Moves.Any(m=>m.Id==h.Id)).ToArray();
  var free=pool.Except(busy).ToArray();
  var open=free.Where(h=>unlocked?.Invoke(h.Id)??h.Id==174).ToArray();
+ if(preferred!=null)open=open.OrderByDescending(h=>preferred(h.Id)).ToArray();
  var native=origins.Distinct().ToArray();
  var locked=native.Where(h=>unlocked!=null&&!unlocked(h.Id)).ToArray();
  if(locked.Length!=0&&exists!=null&&native.Length>1)throw new InvalidOperationException("Unlock "+string.Join(", ",locked.Select(h=>h.Name))+" before performing.");
@@ -8919,7 +8935,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }
  if(used.Count<need){
  string Reason(string why,IEnumerable<Host> group)=>group.Any()?" "+why+": "+string.Join(", ",group.Select(h=>h.Name))+".":"";
- throw new InvalidOperationException($"Need {need} extra hosts. Found {used.Count} together."+(cheerNeed>0?$" Requires {cheerNeed} unused, unlocked looping Cheer emote(s).":"")+Reason("Available",used)+Reason("In set",busy)+Reason("Locked",free.Except(open))+Reason("Missing loop",open.Except(seen))+Reason("Different loop paths",seen.Except(used)));
+ throw new InvalidOperationException($"Need {need} extra hosts. Found {used.Count} together."+(cheerNeed>0?$" Requires {cheerNeed} unused, eligible looping Cheer emote(s).":"")+Reason("Available",used)+Reason("In set",busy)+Reason("Locked",free.Except(open))+Reason("Missing loop",open.Except(seen))+Reason("Different loop paths",seen.Except(used)));
  }
  var assigned=new HashSet<Host>();
  var dances=new Queue<Host>(used.Where(h=>!h.Cheer));
@@ -8992,7 +9008,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  failedLink=null;
  try{
  if(scan!=null||lab==null||lab.Applied||labPhase!=0)throw new InvalidOperationException("Finish scanning or restore temporary changes in Movement Lab (enable in Settings).");
- var plan=RoutePair(work,LibraryItems().Where(x=>Native(EffectiveId(x)) is Host h&&Bases(x,h).Length>0),Available,hostExists,selected);
+ var plan=RoutePair(work,LibraryItems().Where(x=>Native(EffectiveId(x)) is Host h&&Bases(x,h).Length>0),HostEligible,hostExists,selected,HostUnlocked);
  var check=new Sequence(plan.Routed,at,false,intervention,live,allowRanges);
  if(check.Cues.Length==0)throw new InvalidOperationException("Return to start to include the dances.");
 #if SOUNDTRACK_LAB
@@ -9034,7 +9050,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  PairRow("Music",pairMusic,work.NoSong?"Dance only":$"{work.Audio.Length} local tracks found");
  PairRow("Timeline",pairTiming,$"{work.Moves.Length} movements / {work.Speeds.Length} speed keys in set");
  if(pairTiming==""&&pairReview!="")Tint(pairReview,Amber);PairRow("Movement files",testCollection==Guid.Empty?labInfo:"","All source files found in the mods folder");
- PairRow("Emotes",pairHosts,"All hosts unlocked and compatible paths found");
+ PairRow("Emotes",pairHosts,"Eligible hosts and compatible paths found");
  }else Tint(labPhase==12?"3   Confirm and perform":"2   Preparing slots and verifying paths",Violet);
  Gap();
  if(labPhase==0){
@@ -9339,7 +9355,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(labPhase==23){
  if(!hearing||sequence!=preparedRun)throw new IOException("Performance ended.");
  if(now-lastContextCheck<500)return;
- }else if(now>=labDue&&labPhase==22)throw new IOException("Preparation expired after two minutes. Start the prepared set within that window.");
+ }else if(now>=labDue&&labPhase==22)throw new IOException("Preparation expired. Prepare the set again and start within five minutes.");
  CheckContext();lastContextCheck=now;
  foreach(var path in lab.Active){
  if(RedirectSession.Same(penApi.Resolve(path.Key),path.Value))continue;
@@ -9357,7 +9373,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(!MusicReady(now,20))return;
  if(labPhase==20){
  redrawPlayer();Diagnostic("Preparation","Redraw requested");redrawSent=true;labPhase=21;labDue=now+3500;labInfo="Waiting for your character to return.";
- }else if(labPhase==21){labPhase=22;labDue=now+120000;labInfo="Verified. Return to idle before starting.";}
+ }else if(labPhase==21){labPhase=22;labDue=now+PreparedWindowMs;labInfo="Verified. Return to idle before starting.";}
  }catch(Exception e){RestoreLab(e.Message);}
  }
  static (string Pack,string Path)[] MusicPaths(IEnumerable<LibraryItem> items)=>items.Where(i=>i.Source.Music.Length==1)
@@ -9372,7 +9388,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }
  void PackPanel(){
  Tint("TEMPORARY PACK SETTINGS",Mint);
- if(labPhase!=23)ImGui.TextWrapped("Stay here while Motif checks Penumbra and redraws your character. Once verified, choose Start prepared set within two minutes. If a check fails, Motif restores your settings and explains why on return.");
+ if(labPhase!=23)ImGui.TextWrapped("Stay here while Motif checks Penumbra and redraws your character. Once verified, choose Start prepared set within five minutes. If a check fails, Motif restores your settings and explains why on return.");
  foreach(var name in lab.Ticket.Packs)ImGui.TextUnformatted(name);
  ImGui.TextWrapped(labInfo);
  if(Btn("Stop and restore")){

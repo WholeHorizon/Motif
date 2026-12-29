@@ -133,6 +133,19 @@ sealed class PerformanceClock {
     // processing the first, or starting a countdown during that window.
     long checkUntil;
     public bool Checking(long now)=>now<checkUntil;
+    ushort manualHost;
+    public bool TestHost(long now,bool idle,ushort host,Func<ushort,bool> send){
+        if(!CheckDance(now,idle,host,send))return false;
+        manualHost=host;
+        return true;
+    }
+    public void ClearHostTest()=>manualHost=0;
+    public (ushort Id,bool Confirmed)? ObserveHost(long now,int live){
+        if(manualHost==0||live!=manualHost&&Checking(now))return null;
+        var host=manualHost;
+        ClearHostTest();
+        return (host,live==host);
+    }
     public bool CheckDance(long now,bool canSwitch,ushort host,Func<ushort,bool> send,bool previousConfirmed=false){
         if(State!=Stage.Idle||!canSwitch||host==0||(!previousConfirmed&&Checking(now))||!send(host))return false;
         checkUntil=now+3000;

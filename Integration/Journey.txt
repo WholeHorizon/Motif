@@ -504,7 +504,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  foreach(var target in Tours[5]){p.focusKey=target.Target;Frame(p.Settings);}
  p.focusKey="";Hit(p.Settings,"Appearance");
  p.prefs.StudioOpacity=100;Hit(p.Settings,"slider:##studioOpacity");Check(p.prefs.StudioOpacity<100);
- Hit(p.Settings,"Playback");Hit(p.Settings,"check:Try game");Hit(p.MiniSettings,"check:Compact performance");
+ Hit(p.Settings,"Playback");Hit(p.Settings,"check:Emote Bypass compatibility");Hit(p.MiniSettings,"check:Compact performance");
  p.OpenSet(r);p.prefs.GuidedSets=false;Hit(p.SetPage,"More");Hit(p.SetPage,"check:Hide empty chat");Hit(p.SetPage,"check:Hide empty Wardrobe");
  Check(p.prefs.HideEmptyCues&&p.prefs.HideEmptyWardrobe);Frame(()=>p.SetTimeline());return;}
 
@@ -926,7 +926,17 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.prefs.MovementCommandFallback=true;
  Check(!p.RequestMovement(119,false)&&!p.RequestMovement(216,false)&&ui.Calls==priorCalls);
  Check(p.RequestMovement(174,false)&&ui.Calls==priorCalls+1&&capturedCue=="/testdance");
+ int slotAttempts=0;
+ p.requestSlot=_=>{slotAttempts++;return true;};
+ Check(p.RequestMovement(174,true)&&slotAttempts==0&&ui.Calls==priorCalls+2&&capturedCue=="/testdance","locked host should send one command only");
+ Check(p.RequestMovement(216,true)&&slotAttempts==1&&ui.Calls==priorCalls+2);
+ game.Accept=true;Check(p.RequestMovement(216,false)&&ui.Calls==priorCalls+2);
+ p.standard=[new(109,"Bomb","Dance","/bdance"),new(120,"Face","Face","/smile"),new(121,"Empty","Dance",""),new(122,"Invalid","Dance","bad")];
+ Check(!p.RequestMovement(120,true)&&!p.RequestMovement(121,true)&&!p.RequestMovement(122,true)&&!p.RequestMovement(123,true));
+ Check(p.RequestMovement(109,true)&&capturedCue=="/bdance"&&ui.Calls==priorCalls+3&&slotAttempts==1);
+ Check(p.history.Any(s=>s.Contains("command")&&s.Contains("109"))&&p.history.Any(s=>s.Contains("native")&&s.Contains("216")));
  p.prefs.MovementCommandFallback=false;
+ Check(p.RequestMovement(109,true)&&slotAttempts==2&&ui.Calls==priorCalls+3);
  }finally{cueUI=null;testGame=null;capturedCue=null;}
  foreach(bool trial in new[]{true,false}){
  p.OpenSet(sample);p.cueConsent=true;var seq=new Sequence(sample,0,trial,Intervention.Stop,0);
@@ -1618,7 +1628,9 @@ public static unsafe void Journey(string root,string mode,string dll){
  void Ready(){
  Prep();Check(q.labPhase==20,q.packNotice);Resolve();q.LabTick(100,true);Check(q.labPhase==21);
  q.LabTick(200,false);q.LabTick(3700,true);Check(q.labPhase==22,q.feedback);}
- Ready();q.LabTick(130000,true);Check(!q.lab.Applied&&draws==2&&q.packReturn.Contains("expired"));Frame(q.SetPage);
+ Ready();q.LabTick(130000,true);Check(q.lab.Applied&&q.labDue==303700);
+ q.LabTick(303699,true);Check(q.lab.Applied);
+ q.LabTick(303700,true);Check(!q.lab.Applied&&draws==2&&q.packReturn.Contains("expired"));Frame(q.SetPage);
  Prep();q.LabTick(5,false);Check(!q.lab.Applied);
  Prep();q.visible=false;q.LabTick(1,true);q.visible=true;Check(!q.lab.Applied);
  Prep();q.page=9;q.LabTick(1,true);q.page=10;Check(!q.lab.Applied);
@@ -1744,6 +1756,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  q.PrepareSlots(0);Check(!q.lab.Applied);
  q.labConsent=true;q.PrepareSlots(0);q.LabTick(50,true);q.LabTick(3600,true);
  Check(q.slotReady&&api.Map.Single().Value==q.beeA.Source.File,q.labInfo);
+ Check(q.slotLimit==303600,"five minutes after verification");
  q.CheckDances();Check(q.priorityIds.Count==0&&q.danceIssues.Count==0);
  q.RestoreLab("Done");Check(api.Map.Count==0&&q.work.Moves.Single()==first);Frame(q.ShowRun);
  q.links[first.SourceKey]=new(65535,"",5,false);
@@ -2762,7 +2775,15 @@ public static unsafe void Journey(string root,string mode,string dll){
  if(mode=="pushPairUnlock"){
  typeof(Plugin).GetField("sheets",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).SetValue(q,ServiceDouble.Make(typeof(IDataManager),(m,args)=>throw new IOException("offline")));
  Check(q.ReadyHosts());q.testUnlock=id=>id==q.pendingPair.First.Id;Check(!q.ReadyHosts());
- q.testUnlock=_=>false;Check(!q.ReadyHosts());return;}
+ q.testUnlock=_=>false;Check(!q.ReadyHosts());
+ q.standard=[new(216,"Source","Dance","/source"),new(q.pendingPair.Used[0].Id,"Host","Dance","/host")];
+ q.prefs.MovementCommandFallback=true;
+ Check(q.ReadyHosts(),"Opted-in Soundcheck should accept locked hosts with valid game commands");
+ q.standard=[new(216,"Source","Dance","/source"),new(109,"Bomb","Dance","/bdance")];
+ q.OpenPair(0);Check(q.pendingPair.Used.Single().Id==109&&q.ReadyHosts(),q.feedback);
+ q.testUnlock=id=>id==119;
+ q.OpenPair(0);Check(q.pendingPair.Used.Single().Id==119,"prefer unlocked host");
+ q.testUnlock=_=>false;q.standard=[];Check(!q.ReadyHosts());return;}
  if(mode=="pushPairRollback"){
  q.labConsent=true;q.PrepareSlots(0);Check(q.lab.Applied,q.labInfo);
  var api=(MockRedirect)q.penApi;api.failRemove=true;q.RestoreLab("stop");Check(q.lab.Applied&&q.feedback.Contains("Restore pending"));

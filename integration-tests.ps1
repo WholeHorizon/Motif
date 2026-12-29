@@ -50,7 +50,7 @@ $loop=$loop.Replace('actor->DrawObject','testModel').Replace('FFXIVClientStructs
 if($loop.Contains('DrawObject') -or !$loop.Contains('ModelDouble*') -or !$loop.Contains('ControlDouble*')){throw 'Check animation doubles'}
 $modified=$modified.Substring(0,$first)+$loop+$modified.Substring($last)
 $modified=$modified.Replace('if(observed==0&&!SendDance((ushort)m.Id))','if(observed==0&&!previewSend((ushort)m.Id))')
-$modified=$modified.Replace('ImGui.CollapsingHeader(', 'ObserveHeader(').Replace('),Available,hostExists,selected);','),testUnlock,hostExists,selected);')
+$modified=$modified.Replace('ImGui.CollapsingHeader(', 'ObserveHeader(')
 $modified=$modified.Replace('bool accepted=SendDance(216);','bool accepted=previewSend(216);')
 # Keep the real subscription and capture the callback to replay a delayed device error.
 $modified=$modified.Replace('device.PlaybackStopped+=(_,args)=>{','device.PlaybackStopped+=testStopped=(_,args)=>{')
@@ -59,7 +59,7 @@ $modified=$modified.Replace('File.GetAttributes(', 'Plugin.TestAttributes(').Rep
 # Test concurrent edits after flushing a temporary save or publishing a restore journal.
 $modified=$modified.Replace('if(File.ReadAllText(temp)!=text)', 'Plugin.SimulateSaveEdit(path,temp);if(File.ReadAllText(temp)!=text)').Replace('if(item.Existed&&Fingerprint(dest)!=Fingerprint(', 'Plugin.SimulateRestoreEdit(dest);if(item.Existed&&Fingerprint(dest)!=Fingerprint(')
 # Isolate clipboard writes and unlock checks from Windows and the live character.
-$modified=$modified.Replace('ImGui.SetClipboardText(', 'CopyTestCode(').Replace('Available(pendingPair.First.Id)&&pendingPair.Used.All(h=>Available(h.Id))','testUnlock(pendingPair.First.Id)&&pendingPair.Used.All(h=>testUnlock(h.Id))')
+$modified=$modified.Replace('ImGui.SetClipboardText(', 'CopyTestCode(').Replace('bool HostUnlocked(ushort id)=>Available(id);','bool HostUnlocked(ushort id)=>testUnlock(id);')
 $modified=$modified.Replace('bool draw=ImGui.Begin("Motif   /   Audience','bool draw=ObserveMini("Motif   /   Audience').Replace('bool draw=ImGui.Begin(playlistSound!=null?','bool draw=ObserveMini(playlistSound!=null?')
 $modified=$modified.Replace('ImGui.InputText("##stamp"+title,ref value,16,','ObserveStamp("##stamp"+title,ref value,16,')
 $modified=$modified.Replace('ImGui.InputTextWithHint("##designSearch"','ObserveSearch("##designSearch"').Replace('ImGui.InputTextWithHint("##gearSearch"','ObserveSearch("##gearSearch"').Replace('ImGui.InputTextWithHint(key,hint,ref query,120)','ObserveSearch(key,hint,ref query,120)').Replace('ImGui.InputTextWithHint("##findSets"', 'ObserveSearch("##findSets"')

@@ -66,17 +66,20 @@ sealed class GroupStart {
 
 // XIV owns the soundtrack. Only the movement clock starts at the deadline.
 // Use the original deadline even when a framework tick arrives slightly late.
-enum RunExperience { Choose, DanceOnly, WithMusic, Classic }
+enum RunExperience { DanceOnly, WithMusic, Classic }
 static class RunChoices {
+    public static RunExperience DefaultMode(bool hasMusic)=>hasMusic?RunExperience.WithMusic:RunExperience.DanceOnly;
+    // Only choose the route. Applying temporary mods still needs confirmation.
+    public static bool PlanReplacements(bool sharedEmote,bool priority,bool enabled)=>
+        sharedEmote||priority&&enabled;
     // Persistent Spotlight keys distinguish setup, review and prepared audio.
-    public static int Tour(RunExperience mode,bool review,bool ready,bool countdown)=>mode switch{
-        RunExperience.Choose=>16,
-        RunExperience.DanceOnly=>review?20:17,
-        RunExperience.WithMusic=>!ready?18:!countdown?22:review?21:19,
+    public static int Tour(RunExperience mode,bool ready,bool countdown)=>mode switch{
+        RunExperience.DanceOnly=>17,
+        RunExperience.WithMusic=>!ready?18:!countdown?22:19,
         _=>15
     };
     public static bool Allowed(RunExperience mode,bool hasMusic,bool busy)=>
-        !busy&&(mode==RunExperience.Choose||mode==RunExperience.DanceOnly||
+        !busy&&(mode==RunExperience.DanceOnly||
         mode==RunExperience.Classic||hasMusic&&mode==RunExperience.WithMusic);
     public static bool NeedsFinish(bool rehearsal,int expected,int live)=>!rehearsal&&expected>0&&expected==live;
     public static bool CanReturn(ulong owner,ulong actor,int sent,int expected,int current,bool confirmed,bool looping)=>

@@ -192,8 +192,8 @@ public static unsafe void EditAndQueue(string d,string root,bool guided){
  MediaCheck(p.catalog.Sets.Single()==r,"confirmation deleted set");
  p.OpenSet(r);p.workName="Unsaved";p.confirmExit=true;Render(p.SetPage);p.confirmExit=false;
  p.confirmRemove=true;Render(p.SetPage);p.confirmRemove=false;
- p.SetStage(1);p.timingTools=true;p.markIndex=0;p.markerName=r.Marks[0].Name;Render(()=>p.EditorBody(false));
- p.timingTools=false;p.chosen=0;p.rack=false;Render(()=>p.EditorBody(true));
+ p.SetStage(1);p.markIndex=0;p.markerName=r.Marks[0].Name;Render(()=>p.EditorBody(false));
+ p.markIndex=-1;p.chosen=0;p.rack=false;Render(()=>p.EditorBody(true));
  if(!guided)Render(()=>{ImGui.OpenPopup("moves");p.EditorBody(false);});
  MediaCheck(p.work==r&&p.DirtySet&&p.past.Count==0,"editor mutated draft");
  p.OpenSet(null);p.page=8;

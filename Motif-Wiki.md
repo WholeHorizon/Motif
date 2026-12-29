@@ -1,6 +1,6 @@
 # Motif user guide
 
-**0.12.0.3 · Alpha · By Cilian**
+**0.12.0.4 · Alpha · By Cilian**
 
 For a silent shared performance, enable **Watch PlayerSync uploads for this soundtrack** before preparing. The diagnostic report counts matching local upload starts and ends, shows the last reported duration and records local character rebuilds. A cached file may have no upload event. Ask listeners to check Transfers and confirm playback separately.
 
@@ -28,7 +28,7 @@ On Home, expand **Your first set** for a short walkthrough. **Continue editing**
 
 1. Unload Motif and copy your entire profile, including Music and Backups. Use the Alpha feed linked in the official release announcement once available. Disable the Pre-Alpha feed before adding Alpha in Dalamud’s custom plugin repositories. Install or update Motif, then check your sets before saving edits.
 2. For a manual development build, extract the **plugin ZIP** into a dedicated folder. Keep the files together. Add the extracted `Motif.dll` to Dalamud’s development plugin locations and enable the plugin. Avoid loading a second copy from the tester feed.
-3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.12.0.3. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
+3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.12.0.4. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
 4. Before changing versions, [back up your library](#backup-and-recovery). If you use a manual build, keep the last working folder until you verify the new one.
 
 ### Choose what you need
@@ -77,7 +77,7 @@ Consider a three-song show. If your music should continue no matter which dance 
 3. In **Music → Songs** or **1 Music**, click **+ Add** next to your track. A waveform appears. Choose **Done** in Studio or **Next** in Guided.
 4. Return to the start. In **2 Movements**, select **Standard emotes** and add the first dance. In Studio use **+ Movement**. Select the block, open **Edit timing** and set the start to **0 ms** and duration to **8000 ms**.
 5. Leave that block selected. Add the second movement. It should begin immediately after the first. Give it a duration of **8000 ms**. If the timeline extends beyond the music, check that you edited the duration of both blocks.
-6. Save the set. In Guided, choose **3 Review**. Choose **Return to start → Run set → Rehearse**.
+6. Save the set. In Guided, choose **3 Review**. Choose **Return to start → Run set → Practice → Rehearse**.
 
 | Playhead | What to watch |
 |---|---|
@@ -261,7 +261,7 @@ On **Motif Sets**, click **Delete** on the card. Check its name and the number o
 
 Right-click a song on the editable timeline or its row in the Music tab running order to trim that occurrence. The original audio file stays unchanged. Use **+ Cue** beside **+ Wardrobe** to add a timed command. Hover over a colored cue marker to read the full command, click the marker to edit it or drag it to change its time. Click the text beside a marker to add a separate cue there. Turn off **Snap** for closely spaced cues.
 
-Right-click a movement to copy, paste, duplicate or replace it. **Replace dance** and **Paste dance here** keep the block start, duration and expressions, reset the source range and use fixed duration. The clipboard holds one dance during this session. Undo with Ctrl+Z and redo with Ctrl+Y or Ctrl+Shift+Z when the editor has focus. Under **More**, hide the empty chat cue lane to save space. Show it again to add the first cue.
+Right-click a movement block to remove it. Undo restores it. Shift + right-click opens the menu to copy, paste, duplicate or replace a movement. **Replace dance** and **Paste dance here** keep the block start, duration and expressions, reset the source range and use fixed duration. The clipboard holds one dance during this session. Undo with Ctrl+Z and redo with Ctrl+Y or Ctrl+Shift+Z when the editor has focus. Under **More**, hide the empty chat cue lane to save space. Show it again to add the first cue.
 
 ### Choose a layout
 
@@ -284,7 +284,7 @@ In **Guided → 2 Movements**, choose **Mod packs**, **Standard emotes** or **Pe
 | Find a precise moment | Scroll over the timeline to zoom. Use **Pan** to move the visible window. |
 | Hear the soundtrack | **Play preview** plays audio from the playhead. |
 | Edit a dance | Select its block. **Movements** shows the selected movement controls. |
-| Add a cue point, tempo or speed change | **Timing** groups markers, **Beat grid** and **+ Speed**. |
+| Add a cue point, tempo or speed change | Under the movement tracks, use **+ Marker**, **Beat grid** and **+ Speed**. |
 | Recover an edit | **Undo** reverses the last edit. **Redo** restores it. |
 
 If the editing tools are hidden, stop playback and select Movements. When a speed editor is open, apply or cancel the change first.
@@ -303,7 +303,7 @@ Choose **Apply trim**, then save the set. Changing fades alone leaves all cues i
 
 ## Choreography
 
-Below playback, choose **Movements** or **Timing**. The mint underline marks the active tab. The insertion time appears above the Guided results or beside the Studio movement controls. Select a block to reveal **Split block** and **Repeat phrase**. In Guided, use the large numbered buttons above the timeline to switch steps.
+In **Movements**, use the controls directly under the tracks to add a speed key, expression or marker, or set up the beat grid. The movement browser stays below playback. The insertion time appears above the Guided results or beside the Studio movement controls. Select a block to reveal **Split block** and **Repeat phrase**. In Guided, use the large numbered buttons above the timeline to switch steps.
 
 ### Edit a movement
 
@@ -315,7 +315,7 @@ Open **Animation range** to trim or correct the loop length, **Speed** to edit a
 
 ### Add facial expressions
 
-Place the playhead inside a dance and choose **Timing → + Expression**. The first cue reveals a rose lane under the dances. Click a cue to change its face, drag it horizontally to adjust its time within that dance, or right-click to insert at the pointer. The shaded area is a five-second guide clipped at the next cue or dance end. It does not set the face duration in XIV.
+Place the playhead inside a dance and choose **+ Expression**. The first cue reveals a rose lane under the dances. Click a cue to change its face, drag it horizontally to adjust its time within that dance, or right-click to insert at the pointer. The shaded area is a five-second guide clipped at the next cue or dance end. It does not set the face duration in XIV.
 
 Select a dance in Guided or Studio and open **Expressions**. Choose **At start** for the opening face. For a later change, use **At playhead** or enter the time from the start of that dance in milliseconds. Click a face to save the cue in your draft. Pick another face at the same time to replace it. **Remove** deletes a cue. Save the set when finished.
 
@@ -440,7 +440,7 @@ With Ripple off, later movements stay anchored. An overlap with another movement
 
 ### Freeze a dance without pausing the song
 
-In **Timing**, speed keys accept 0–200%. Choose **Fixed duration** for a hold that keeps the next block in place. To hold a pose from 00:10 to 00:13 inside one dance:
+Speed keys accept 0–200%. Choose **Fixed duration** for a hold that keeps the next block in place. To hold a pose from 00:10 to 00:13 inside one dance:
 
 1. At 00:13, add a **100%** speed key to resume.
 2. At 00:10, choose **+ Speed → Freeze → Add key**. Leave **Gradual** off for an immediate stop.
@@ -465,7 +465,7 @@ A ramp changes speed over time. For example, a four-second linear ramp from 100%
 
 ### Estimate tempo automatically
 
-Click the song on the timeline and open **Timing → Beat grid**. Motif analyzes the waveform locally, using up to the first 90 seconds of the trimmed track. Allow time for waveform loading. The meter defaults to four beats per bar for a new grid.
+Click the song on the timeline and open **Beat grid**. Motif analyzes the waveform locally, using up to the first 90 seconds of the trimmed track. Allow time for waveform loading. The meter defaults to four beats per bar for a new grid.
 
 Choose **Use estimate** to fill in the BPM and suggested downbeat. Check the pulse against the waveform. Use **Half BPM** or **Double BPM** if the pulse is off by a factor of two. To correct the downbeat, place the playhead on a clear accent before opening the panel and choose **Use playhead** after filling in the estimate. Choose **Apply grid** and save the set.
 
@@ -473,17 +473,17 @@ Quiet introductions, syncopation and changing tempos can mislead the detector. E
 
 ### Line up a downbeat
 
-Move the playhead to a clear downbeat. Choose **Timing → Beat grid → Use playhead**. Enter the tempo and beats per bar, then **Apply grid**. Turn on **Snap** to align edits to nearby beats or named markers. At 120 BPM, eight beats last four seconds.
+Move the playhead to a clear downbeat. Choose **Beat grid → Use playhead**. Enter the tempo and beats per bar, then **Apply grid**. Turn on **Snap** to align edits to nearby beats or named markers. At 120 BPM, eight beats last four seconds.
 
 The grid uses one tempo for the whole set. Check alignment again after trimming or rearranging songs. For tempo changes, use named markers or turn Snap off and place blocks manually.
 
 ### Mark a chorus
 
-Click the ruler, open **Timing**, type *Chorus 1* and click **+ Marker**. Select a marker to rename or remove it. A marker is a reference point. It does not trigger a dance.
+Click the ruler, then in the marker field under the tracks type *Chorus 1* and click **+ Marker**. Select a marker to rename or remove it. A marker is a reference point. It does not trigger a dance.
 
 ### Change dance speed
 
-Choose **Timing → + Speed**. Pick 100% for normal speed, 50% for half speed or 150% for one and a half times normal. **Gradual** lets you enter a ramp duration in seconds. **Reset at next movement** returns to normal at the next movement. Otherwise the speed carries forward. Choose **Add key** or **Apply**.
+Choose **+ Speed**. Pick 100% for normal speed, 50% for half speed or 150% for one and a half times normal. **Gradual** lets you enter a ramp duration in seconds. **Reset at next movement** returns to normal at the next movement. Otherwise the speed carries forward. Choose **Add key** or **Apply**.
 
 Speed keys affect animation playback. Music keeps its original tempo. Rehearsal displays the intended values. To edit overlapping keys, select a speed key and use **Jump to key**.
 
@@ -513,9 +513,9 @@ In **Settings > Appearance**, adjust **Studio opacity** from 30% to 100% to see 
 
 Follow the numbered steps for your performance type. When different dances share an emote, use **Emote Replacements** to prepare temporary slots. Review the suggested mapping before applying changes. If preparation fails, wait for restoration, then choose **Reopen Run Set** to rerun checks. Mini Player settings include a compact view that hides the set title and time readout while keeping upcoming cues visible.
 
-Choose **Dance only** for a DJ or silent setup. **Dance + music** offers two ways to test a set.
+Run Set opens **PlayerSync** when the set has music and **Dance only** otherwise. Choose Dance only for a DJ, or **Local or Motif Live** for other audio options. Opening Run Set shares nothing.
 
-- **Practice with local music** plays songs on your PC. Drag the Studio bar to check a transition immediately.
+- **Practice** selects local audio to play songs on your PC. Drag the Studio bar to check a transition immediately.
 - **PlayerSync soundtrack** uses the audio encoder included with Motif. You need PlayerSync to share the music with paired listeners. Only share material you have permission to distribute. Prepare ahead of time and check transfers with your listener. Local readiness cannot confirm audience downloads. Leave /beam and /smirk free for starting and stopping. If XIV declines the stop cue, Motif retries up to twice for the same performer. Allow a moment for outfit restoration. If audio persists after cleanup, use /smirk. Wait for your selected countdown.
 - During shared playback, drag the Studio bar and choose **Stop and set start** to prepare from another position. **Keep playing** cancels that selection.
 
@@ -523,9 +523,9 @@ If two packs compete for a supported dance loop, Motif tries the selected file o
 
 ### Before your first shared performance
 
-1. Use a dedicated Penumbra collection. In **Dance + music**, check the start time and choose **3, 6, 10 or 15 seconds** under **Performance countdown** before preparing. Motif remembers your choice. The default is six seconds. A longer countdown gives you more time to get into position. The three-second option leaves less time for the preparation redraw. Restore the soundtrack and prepare again to change the delay. Only share songs and dances you have permission to distribute. A pair can receive the entire prepared soundtrack.
+1. Use a dedicated Penumbra collection. In **PlayerSync**, check the start time and choose **3, 6, 10 or 15 seconds** under **Performance countdown** before preparing. Motif remembers your choice. The default is six seconds. A longer countdown gives you more time to get into position. The three-second option leaves less time for the preparation redraw. Restore the soundtrack and prepare again to change the delay. Only share songs and dances you have permission to distribute. A pair can receive the entire prepared soundtrack.
 2. Choose **Prepare soundtrack** before the show. Motif sends /beam and redraws you. You or a listener may hear music during preparation. Leave Run Set open and let your pairs finish downloading.
-3. Choose **Soundcheck dances** to try the remaining dances. With Emote Replacements, use **Prepare slots and soundcheck**. Ask a listener to confirm the dances, then select **Continue to performance** when available.
+3. Motif plans Emote Replacements for shared emotes and priority conflicts. Confirm temporary slots if prompted. Soundcheck is optional. Ask a listener to confirm the downloads and review sharing and cues on the same screen.
 4. Return to a standing idle. Choose **Perform** with your selected countdown once. Let Motif trigger the soundtrack. Manually repeating /beam can start a second copy.
 5. Use **Stop performance** to end early. If music continues, use /smirk before restoring the soundtrack. Wait for restoration before unloading Motif.
 
@@ -594,7 +594,7 @@ Use **Emote Replacements** when several variants compete for one animation path.
 
 ### Soundcheck and PlayerSync
 
-In **Dance Only**, choose **Soundcheck dances** to test the mods currently active. If you change temporary pack settings, check again after preparation to test what will actually play. In **Dance + Music**, prepare the PlayerSync soundtrack first. Neither flow requires Emote Replacements.
+In **Dance Only**, choose **Soundcheck dances** to test the mods currently active. If you change temporary pack settings, check again after preparation to test what will actually play. In **PlayerSync**, prepare the PlayerSync soundtrack first. Neither flow requires Emote Replacements.
 
 Choose **Start soundcheck** while standing idle. Motif tries each distinct remaining dance emote in order from your chosen start, including any prepared replacements. Set 1–30 seconds per dance. Motif remembers the duration. Give slower connections more time.
 
@@ -644,7 +644,7 @@ Motif accepts 32 other standard loop sources in addition to its dance hosts. If 
 Choose **Emote Replacements** when two different mods replace the same dance. Motif temporarily assigns the dances to separate in-game emotes. For example, a verse and chorus may both replace Bee's Knees. Standard playback uses the same active replacement for both.
 
 1. Add each replacement from **Music → Dance mods**. For an older block, select it and choose **Link dance** or **Relink**.
-2. Choose **Run set → Emote Replacements**. Check the proposed host emotes, tracks, movement files and timing. A host is an unlocked dance Motif can temporarily use for another replacement.
+2. Choose **Run set → Local or Motif Live → Emote Replacements**. Check the proposed host emotes, tracks, movement files and timing. A host is an unlocked dance Motif can temporarily use for another replacement.
 3. Use **Rehearse without changes** to preview the routed cues. Return to Emote Replacements for a live run.
 4. Confirm the Penumbra collection is dedicated to your character. Temporary redirects affect everyone using that collection. If it is shared, back out before preparing.
 5. Cancel any current emote. Choose **Prepare slots and redraw**. Wait until your character is fully visible and the paths are verified.
@@ -659,7 +659,7 @@ Both *Verse* and *Chorus* replace Bee’s Knees. If you use ordinary playback, y
 
 ## Choose how to share a performance
 
-Each time you open **Run set**, **Compatible Sync** is selected under **Sharing**. Pose sharing requires your permission on each run. Choose **Use Local instead** to perform without sharing through Motif. If you already created a room, choose **Close room and change mode** before switching. Rehearsal stays local. Ordinary in-game emotes and any other sync plugins still work independently.
+**Compatible Sync** is selected by default. Pose sharing requires your permission on each run. To share audio alone, clear **Compatible Sync** before starting the PlayerSync countdown. Choose **Practice** before preparing to keep the soundtrack local. If you already created a room, choose **Close room and change mode** before switching. Rehearsal stays local. Ordinary in-game emotes and any other sync plugins still work independently.
 
 | Performance mode | Who hears the music? | Who gets dance timing? |
 | --- | --- | --- |
@@ -728,7 +728,7 @@ Use the 0.7.3.3 relay for this build. For a private rehearsal start with two PCs
 ### Prepare the room
 
 1. Start the relay using the included README. For local tests, the default address is **http://127.0.0.1:17871**. Different PCs need a shared HTTPS relay. Use only a trusted relay and keep its private host key to yourself.
-2. As performer, open a set and choose **Run set → Performance mode → Motif Live**. Enter the relay address and host key. Confirm you have permission to share every track. Choose **Create broadcast room**.
+2. As performer, open a set and choose **Run set → Local or Motif Live → Performance mode → Motif Live**. Enter the relay address and host key. Confirm you have permission to share every track. Choose **Create broadcast room**.
 3. Choose **Copy room code**. Send that invitation and the shared relay address privately to listeners. Anyone with a valid code can listen. The unused room expires after five minutes.
 4. As listener, open **Motif Live**, enter the relay address and the code under **Audience room code**, then choose **Watch & Listen**. You can browse other pages while listening. The waiting room is quiet until the performer starts.
 5. As performer, choose **Perform in game** or finish the **Emote Replacements** workflow and perform. Rehearsing closes the prepared room and stays local. Look for **ON AIR** in the player. The count updates once audio starts.
@@ -903,7 +903,7 @@ This is a local timing test on one PC. It needs no Simple Heels, network or part
 
 ### Spotlight tours
 
-On your first visit to Home, Spotlight highlights **Tour this page**. Choose **Take the Home tour** to begin or **Got it** to dismiss the welcome. Use **Settings > Help & Updates > Replay welcome** to see the card again. Returning users can start from **Settings > Help & Updates > Replay introduction**. Choose **Tour this page** in the sidebar to highlight controls in the current workspace. The Home tour covers the sidebar, the calendar and **+ Booking**. Save a set to unlock bookings. In **Motif Sets**, start a tour in the library, **Quick Motif Set**, group editor, role picker or import review. In a guided draft, **Music**, **Movements** and **Review** each have a separate tour. Studio has its own editing tour and shares the playback walkthrough when you choose **Review set**. In **Run Set**, choose **Tour this page** to compare performance types. After choosing a mode, use the same sidebar button for help with that stage of setup. Tours pause during soundcheck, countdown and playback.
+On your first visit to Home, Spotlight highlights **Tour this page**. Choose **Take the Home tour** to begin or **Got it** to dismiss the welcome. Use **Settings > Help & Updates > Replay welcome** to see the card again. Returning users can start from **Settings > Help & Updates > Replay introduction**. Choose **Tour this page** in the sidebar to highlight controls in the current workspace. The Home tour covers the sidebar, the calendar and **+ Booking**. Save a set to unlock bookings. In **Motif Sets**, start a tour in the library, **Quick Motif Set**, group editor, role picker or import review. In a guided draft, **Music**, **Movements** and **Review** each have a separate tour. Studio has its own editing tour and shares the playback walkthrough when you choose **Review set**. In **Run Set**, choose **Tour this page** for help with the current mode and preparation stage. Tours pause during soundcheck, countdown and playback.
 
 Use **Back** and **Next** to move between steps. Clicking outside the card pauses a tour. Return to the same page and choose **Resume tour** to pick up where you left off. **Skip tour** clears the saved step. Tours only point to controls. They never press them or start a performance.
 

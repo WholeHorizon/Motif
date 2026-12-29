@@ -822,7 +822,7 @@ test.free=true;test.ToggleShuffle(true);var pool=new[]{"A","B","C","D"};string c
  ImGui.CreateContext();var io=ImGui.GetIO();io.DisplaySize=new V(1600,1000);io.DeltaTime=1f/60;io.Fonts.AddFontDefault();io.Fonts.Build();
  var p=MakeBee(root);p.page=10;p.OpenSet(PairFixture(p));p.rack=false;p.chosen=0;
  foreach(int width in new[]{560,1150})foreach(bool timing in new[]{false,true}){
- p.timingTools=timing;
+ p.markerName=timing?"Bridge":"";
  for(int i=0;i<3;i++){
  ImGui.NewFrame();ImGui.SetNextWindowSize(new V(width,740));ImGui.Begin("Sets");
  p.SetPage();
@@ -1060,10 +1060,10 @@ public static void Formats674(){
  }
  p.guideSource=0;
  foreach(bool timing in new[]{false,true}){
- p.chosen=-1;p.timingTools=timing;
+ p.chosen=-1;p.markerName=timing?"Bridge":"";
  ImGui.NewFrame();ImGui.SetNextWindowSize(new V(width,810));ImGui.Begin("Layouts");p.SetPage();ImGui.End();ImGui.Render();
  Check(p.work==saved&&p.chosen<0,"unselected toolbar at "+width+" timing "+timing);}
- p.chosen=0;p.timingTools=false;}}}
+ p.chosen=0;p.markerName="";}}}
  }finally{ImGui.DestroyContext();}
  p.OpenSet(Routine.New("Test"));p.SetStage(2);Check(p.guideStep==0&&p.rack,"new empty set starts at music choice");
  Check(!JsonSerializer.Deserialize<Preferences>("{\"GuidedSets\":false}").GuidedSets&&JsonSerializer.Deserialize<Preferences>("{}").GuidedSets,"honor Studio preference and default Guided");

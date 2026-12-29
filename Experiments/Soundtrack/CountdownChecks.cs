@@ -3,6 +3,12 @@ using System;
 static class CountdownChecks {
     public static void Run(){
         static void Check(bool ok){if(!ok)throw new Exception("Countdown regression");}
+        Check(RunChoices.DefaultMode(true)==RunExperience.WithMusic);
+        Check(RunChoices.DefaultMode(false)==RunExperience.DanceOnly);
+        Check(!RunChoices.PlanReplacements(false,false,true));
+        Check(RunChoices.PlanReplacements(true,false,false));
+        Check(RunChoices.PlanReplacements(false,true,true));
+        Check(!RunChoices.PlanReplacements(false,true,false));
         var waiting=GroupStart.Read("1 2 -1",10,20,null);
         var start=GroupStart.Read("2 2 6000",100,200,waiting);
         Check(waiting.Deadline==0&&start.Deadline==6150);
@@ -11,14 +17,11 @@ static class CountdownChecks {
             try{GroupStart.Read(bad,100,200,start);Check(false);}catch(InvalidOperationException){}
         }
         try{GroupStart.Read("2 2 500",0,100,null);Check(false);}catch(InvalidOperationException){}
-        Check(RunChoices.Tour(RunExperience.Choose,false,false,false)==16);
-        Check(RunChoices.Tour(RunExperience.Classic,false,false,false)==15);
-        foreach(bool review in new[]{false,true}){
-            Check(RunChoices.Tour(RunExperience.DanceOnly,review,false,false)==(review?20:17));
-            Check(RunChoices.Tour(RunExperience.WithMusic,review,false,false)==18);
-            Check(RunChoices.Tour(RunExperience.WithMusic,review,true,false)==22);
-            Check(RunChoices.Tour(RunExperience.WithMusic,review,true,true)==(review?21:19));
-        }
+        Check(RunChoices.Tour(RunExperience.Classic,false,false)==15);
+        Check(RunChoices.Tour(RunExperience.DanceOnly,false,false)==17);
+        Check(RunChoices.Tour(RunExperience.WithMusic,false,false)==18);
+        Check(RunChoices.Tour(RunExperience.WithMusic,true,false)==22);
+        Check(RunChoices.Tour(RunExperience.WithMusic,true,true)==19);
         var seek=new SoundtrackSeek();
         Check(!seek.CanRestart(8000));
         seek.Select(7900);Check(seek.Target==7900&&seek.CanRestart(8000));

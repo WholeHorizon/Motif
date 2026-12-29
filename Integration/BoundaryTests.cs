@@ -106,6 +106,7 @@ public sealed class BoundaryTests
     [InlineData("frame")]
     [InlineData("scan")]
     [InlineData("game")]
+    [InlineData("idleGate")]
     [InlineData("rollback")]
     [InlineData("archive")]
     [InlineData("ripple")]

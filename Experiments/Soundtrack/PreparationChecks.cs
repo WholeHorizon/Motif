@@ -186,18 +186,36 @@ static class PreparationChecks {
             var baseline=File.ReadAllBytes("Assets/match.scd");
             var ogg=baseline.AsSpan(592+BitConverter.ToInt32(baseline,584),BitConverter.ToInt32(baseline,560)).ToArray();
             var expected=SetBank.Wrap(header,ogg,28000);
-            foreach(var template in new[]{header,baseline}){
-                var routed=SetBank.Route(template,true);
-                Check(routed[289]==1&&template[289]==2,"BGM must not change the shared SFX template");
-                routed[289]=2;
-                Check(routed.SequenceEqual(template)&&SetBank.Route(template,false).SequenceEqual(template),"preserve play and stop data");
+            var routes=new[]{SoundtrackRoute.Jingle,SoundtrackRoute.Enhanced};
+            Check(routes.Select(r=>(r.Bus,r.Priority)).SequenceEqual(new (byte,byte)[]{
+                (9,180),(2,220)
+            }),"Run Set soundtrack choices");
+            Check(SoundtrackRoute.Preferred(false)==SoundtrackRoute.Enhanced,"default to enhanced SFX");
+            foreach(var route in routes){
+                Check(SoundtrackRoute.Preferred(route.Bgm)==route,"remember the prepared channel");
+                Check(route.Bgm==(route.Bus!=2),"channel volume controls");
+                var play=SetBank.Wrap(SetBank.Route(header,route),ogg,28000);
+                var stop=SetBank.Route(baseline,route);
+                foreach(var (actualBank,originalBank) in new[]{(play,expected),(stop,baseline)}){
+                    var reference=(byte[])originalBank.Clone();
+                    reference[289]=route.Bus;
+                    reference[290]=route.Priority;
+                    if(route.Bgm&&originalBank==expected){
+                        reference.AsSpan(292,4).Clear();
+                        reference.AsSpan(304,16).Clear();
+                    }
+                    Check(actualBank.SequenceEqual(reference),"only route metadata changes, retain commands and audio "+route.Details);
+                }
+                Check(header[289]==2&&baseline[289]==2&&header[290]==180&&baseline[290]==180&&
+                    BitConverter.ToUInt32(header,292)==1024,"shared banks must never be modified");
             }
-            var bgmBank=SetBank.Wrap(SetBank.Route(header,true),ogg,28000);
-            Check(bgmBank[289]==1,"rendered BGM bus");
-            bgmBank[289]=2;
-            Check(bgmBank.SequenceEqual(expected),"only bus changes in rendered bank");
-            foreach(var invalid in new[]{Array.Empty<byte>(),SetBank.Route(header,true),new byte[640]}){
-                try{SetBank.Route(invalid,true);throw new Exception("invalid BGM template accepted");}
+            var jingle=routes.Single(r=>r.Bus==9);
+            var malformed=(byte[])header.Clone();
+            malformed[304]=0;
+            var wrongFlags=(byte[])header.Clone();
+            wrongFlags[292]=1;
+            foreach(var invalid in new[]{Array.Empty<byte>(),SetBank.Route(header,jingle),new byte[640],malformed,wrongFlags,header[..304]}){
+                try{SetBank.Route(invalid,jingle);throw new Exception("invalid BGM template accepted");}
                 catch(InvalidDataException){}
             }
             Check(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(expected))==
@@ -218,6 +236,19 @@ static class PreparationChecks {
             try{SetBank.Wrap(header,encoded,101);throw new Exception("incorrect encoded duration accepted");}
             catch(InvalidDataException){}
             File.Delete(mix);
+            foreach(var route in routes){
+                p.Start(owner,(folder,ct)=>{
+                    Fake(folder,ct);
+                    SetBank.RenderPair(shortSet,demo,folder,header,baseline,route,ct);
+                });
+                Wait(()=>p.Ready);
+                var bank=File.ReadAllBytes(active["sound/sfx/mtplay.scd"]);
+                var quit=File.ReadAllBytes(active["sound/sfx/mtquit.scd"]);
+                Check(bank[289]==route.Bus&&quit[289]==route.Bus&&bank[290]==route.Priority&&
+                    quit[290]==route.Priority&&BitConverter.ToInt32(bank,416)==100,"paired routing and timing "+route.Details);
+                p.Stop("done");Clean();
+            }
+            Console.WriteLine("PASS remembered routing, play/stop parity, both prepared soundtracks and cleanup");
             p.Start(owner,(folder,ct)=>{
                 Fake(folder,ct);
                 SetBank.Render(set,demo,folder,header,ct);

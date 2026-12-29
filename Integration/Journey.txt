@@ -197,10 +197,13 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.page=6;p.prefs.HideAnnouncements=true;p.prefs.ShowMovementLab=true;
  var guided=p.prefs.GuidedSets;
  Frame(()=>{float y=ImGui.GetCursorScreenPos().Y;p.AboutHeader();Check(ImGui.GetCursorScreenPos().Y-y>=55*p.s,"About logo clearance");});
+ foreach(bool showRooms in new[]{false,true})
  foreach(int testWidth in new[]{790,1190,1360,1600}){
+ p.prefs.ShowMotifLive=showRooms;
  width=testWidth;Frame(p.GalleryNav);
  var controls=widgets.Where(x=>!x.Name.Contains("tour",StringComparison.OrdinalIgnoreCase)).ToArray();
- Check(controls.Length>=11&&controls.Max(x=>x.Center.Y)-controls.Min(x=>x.Center.Y)<4*p.s,"single nav row");
+ Check(controls.Any(x=>x.Name is "Live" or "Motif Live" or "##Motif Live")==showRooms,"live visibility across top layouts");
+ Check(controls.Length>=(showRooms?11:10)&&controls.Max(x=>x.Center.Y)-controls.Min(x=>x.Center.Y)<4*p.s,"single nav row");
  Check(controls.All(x=>x.Center.X<width),"nav clipped");
  }
  width=1200;
@@ -452,6 +455,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  if(mode=="spotHome"){
  Check(Tours.Values.All(t=>t.Length>=3));
  p.prefs.ShowMovementLab=false;p.catalog=new SetCatalog(1,[]);p.StartTour(6);
+ p.step=Array.FindIndex(Tours[6],t=>t.Target=="nav12");Check(p.CurrentStep.Target=="nav5");
  p.step=Array.FindIndex(Tours[6],t=>t.Target=="nav9");Check(p.CurrentStep.Target=="nav5");
  p.step=Array.FindIndex(Tours[6],t=>t.Target=="booking");Check(p.CurrentStep.Hint.Contains("Save a Motif Set"));
  Frame(p.Panel);Frame(p.Panel);Check(p.focusMax!=V.Zero);Hit(p.Panel,"Skip tour");
@@ -461,7 +465,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  Quick();Hit(p.Sidebar,"Discard and create");Check(p.quickOpen&&p.work==null);
  Hit(p.TourSettings,"check:Hide Your first set");p.LoadProfile();Check(p.prefs.HideFirstSet);return;}
  if(mode=="spotPages"){
- p.prefs.TourId=-1;p.prefs.ShowMovementLab=true;p.work=null;
+ p.prefs.TourId=-1;p.prefs.ShowMovementLab=p.prefs.ShowMotifLive=true;p.work=null;
  foreach(var id in new[]{6,4,11,10,8,3,12,9,5,13}){
  p.page=id;
  Action draw=p.Panel;
@@ -547,24 +551,24 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.library=[];
  var partner=r with{Id=Guid.NewGuid(),Name="Partner",Moves=[r.Moves[0]],Notes="private",Stage=[new(200,StageKind.Say,"partner cue")]};
  p.catalog=new(1,[r,partner]);
- Hit(p.SetPage,"Group choreography");CheckSetTour(28);Hit(p.SetPage,"Export group");Check(p.shareStatus.Contains("two roles"));
- Hit(p.SetPage,"Add role");Hit(p.SetPage,"Remove##role");Hit(p.SetPage,"Add role");Hit(p.SetPage,"Add role",1);
- p.groupParts[1].Label=" dancer 1 ";Hit(p.SetPage,"Export group");Check(p.shareStatus.Contains("different name"));
- p.groupParts[1].Label="Partner";p.groupName=" ";Hit(p.SetPage,"Export group");Check(p.shareStatus.Contains("Name your group"));p.groupName="Duet";
- Check(!SameScore(r,r with{Audio=[r.Audio[0]]}),"Duration mismatch");
- try{CheckGroup([r,partner with{Audio=partner.Audio.Reverse().ToArray()}]);Check(false);}catch(InvalidDataException){}
- Check(!SameScore(r,partner with{Audio=[partner.Audio[0] with{InMs=100},partner.Audio[1]]}),"Trims differ");
- Hit(p.SetPage,"Export group");
- string file=Path.Combine(root,"duet.motif");
- p.picker.Single(true,file);
- Check(File.Exists(file)&&!File.ReadAllText(file).Contains("private"),"Share both roles without notes");
- Hit(p.SetPage,"Back to sets");p.LoadPortable(true,file);CheckSetTour(29);
- Hit(p.SetPage,"Cancel import");Check(p.incomingRoles==null);
- p.LoadPortable(true,file);p.tracks=null;Hit(p.SetPage,"Choose role");Check(p.shareStatus.StartsWith("Cannot open role"));
- p.tracks=[a,b];p.LoadPortable(true,file);Hit(p.SetPage,"Choose role",1);
+ var before=p.catalog;
+ Frame(p.SetPage);
+ Check(!widgets.Any(x=>x.Name=="Group choreography")&&widgets.Any(x=>x.Name=="Import .motif"),"Only single-set sharing is offered");
+ Check(!Tours.ContainsKey(28)&&!Tours.ContainsKey(29)&&!Tours[10].Any(x=>x.Target=="groupSet"));
+ Check(!Tours[15].Concat(Tours[17]).Any(x=>x.Hint.Contains("Group start")||x.Hint.Contains("group starts")));
+ var file=Path.Combine(root,"duet.motif");
+ var bytes=JsonSerializer.SerializeToUtf8Bytes(new Dictionary<string,object>{{"Format",2},{"Set",null},{"Roles",new[]{ShareCopy(r,false),ShareCopy(partner,false)}}},portableJson);
+ File.WriteAllBytes(file,bytes);
+ p.LoadPortable(true,file);
+ Check(p.review==null&&p.work==null&&p.PageTour==10&&p.shareStatus.Contains("single set"),"Group file should explain how to import a single set");
+ Check(File.ReadAllBytes(file).SequenceEqual(bytes)&&ReferenceEquals(p.catalog,before),"Keep existing group files and library intact");
+ var single=Path.Combine(root,"partner.motif");
+ File.WriteAllBytes(single,ShareBytes(partner,false));
+ p.tracks=[a,b];p.LoadPortable(true,single);
+ Check(p.shareStatus==""&&p.review!=null&&p.review.Set.Notes=="","Ordinary sharing still works after a group file");
  CheckSetTour(27);Check(p.review.Set.Moves.Length==1&&p.review.Set.Stage.Single().Body=="partner cue","Partner cues and moves only");
  Hit(p.SetPage,"Open as new set");
- Check(p.work.Name=="Duet / Partner"&&p.work.Id!=partner.Id&&p.work.Stage.Length==0&&p.catalog.Sets.Length==2,"New draft, optional cues off");
+ Check(p.work.Name=="Partner"&&p.work.Id!=partner.Id&&p.work.Stage.Length==0&&p.catalog.Sets.Length==2,"New draft, optional cues off");
  return;
  }
  if(mode=="portableCard"){
@@ -935,7 +939,21 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.OpenSet(r);Frame(p.StageOptions);
  p.OpenSet(r with{Stage=[new(1000,StageKind.Say,"Hi")]});
  foreach(var kind in Enum.GetValues<StageKind>())Check(CueColor(kind)!=0);
- Hit(p.StageOptions,"Review cues");Frame(p.StageOptions);Check(!p.cueConsent);p.cueConsent=true;Frame(p.StageOptions);return;}
+ Action choices=()=>{p.PoseSharingOption();p.StageOptions();};
+ Frame(choices);Check(!p.compatConsent&&!p.cueConsent);
+ Hit(choices,"check:Allow full pose");Check(p.compatConsent&&!p.cueConsent);
+ Hit(choices,"check:Send chat");Check(p.compatConsent&&p.cueConsent);
+ var originalSet=p.work;
+ p.LoadProfile();p.OpenSet(originalSet with{Id=Guid.NewGuid()});Frame(choices);
+ Check(!p.compatConsent&&!p.cueConsent,"new local ID inherited permission");
+ p.OpenSet(originalSet);Frame(choices);Check(p.compatConsent&&p.cueConsent,"preferences after reload");
+ Hit(choices,"check:Send chat");Check(p.compatConsent&&!p.cueConsent);
+ Hit(choices,"check:Allow full pose");p.LoadProfile();Frame(choices);
+ Check(!p.compatConsent&&!p.cueConsent,"disabled choices after reload");
+ p.prefsLocked=true;Hit(choices,"check:Send chat");
+ Check(p.cueConsent&&p.message.Contains("temporary"),"locked profile warning");
+ p.prefsLocked=false;p.LoadProfile();
+ Hit(p.StageOptions,"Review cues");Frame(p.StageOptions);Check(!p.cueConsent);return;}
  if(mode=="cueEdit"){
  p.OpenSet(r);p.page=10;p.prefs.GuidedSets=false;p.head=1200;
  Action editor=()=>p.EditorBody(false);
@@ -1971,6 +1989,10 @@ public static unsafe void Journey(string root,string mode,string dll){
  Hit(studio,"Review set");Frame(studio);Check(p.studioReview&&widgets.Any(x=>x.Name=="##onManual"));
  Hit(studio,"Back to editing");Frame(studio);Check(!p.studioReview&&!widgets.Any(x=>x.Name=="##onManual"));
  Hit(studio,"Run set");Check(p.RunMode==1&&!p.compatConsent,"expected Compatible Sync without consent");
+ p.head=2000;p.windowStart=900;var draft=p.work;
+ Hit(studio,"Return to start");
+ Check(p.head==0&&p.windowStart==0&&p.runSetup&&p.work==draft&&p.RunMode==1&&!p.compatConsent,"return to zero within Run Set");
+ Hit(studio,"Return to start");Check(p.head==0&&p.runSetup,"already at start");
  Hit(studio,"Use Local instead");Check(p.RunMode==0&&!p.compatConsent);
  Hit(studio,"Close Run Set");Frame(studio);Hit(studio,"Run set");Check(p.RunMode==1&&!p.compatConsent);
  Hit(studio,"Rehearse");Check(p.sequence?.Rehearsal==true);p.EndSetAudio();return;}
@@ -2058,9 +2080,21 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.free=false;p.MovementTick();Check(!p.transition.Active);return;}
  if(mode=="preferences"){
  var lab=p.prefs.ShowMovementLab;var mini=p.prefs.AutoMini;
+ Check(!p.prefs.ShowMotifLive&&!JsonSerializer.Deserialize<Preferences>("{}").ShowMotifLive,"Live hidden for new and existing profiles");
+ Frame(p.Sidebar);Check(!widgets.Any(x=>x.Name.Contains("Motif Live")));
+ p.Go(12);Check(p.page!=12&&p.ModeCount==2);
+ p.ChooseRunMode(2);p.ChooseRunMode(3);Check(!p.broadcast);
+ p.page=12;Check(p.PageTour==-1);Frame(p.Content);Check(p.page==6);
+ Hit(p.LabPreference,"check:Show Motif Live");
+ Check(p.prefs.ShowMotifLive&&JsonSerializer.Deserialize<Preferences>(File.ReadAllText(p.prefsPath)).ShowMotifLive);
+ Hit(p.Sidebar,"Motif Live");Check(p.page==12&&p.PageTour==12&&p.ModeCount==4);p.Go(5);
+ p.ChooseRunMode(2);Check(p.broadcast);
+ Hit(p.LabPreference,"check:Show Motif Live");Check(!p.broadcast&&!p.prefs.ShowMotifLive);
+ Check(!JsonSerializer.Deserialize<Preferences>(File.ReadAllText(p.prefsPath)).ShowMotifLive);
  Hit(p.LabPreference,"check:Show Movement");Hit(p.AutoMiniOption,"check:Open Mini");
  Check(p.prefs.ShowMovementLab!=lab&&p.prefs.AutoMini!=mini);
  p.prefsPath=Path.Combine(root,"missing","settings.json");
+ Hit(p.LabPreference,"check:Show Motif Live");Check(!p.prefs.ShowMotifLive&&p.message.Contains("Could not save"));
  Hit(p.LabPreference,"check:Show Movement");Hit(p.AutoMiniOption,"check:Open Mini");
  Check(p.prefs.ShowMovementLab!=lab&&p.prefs.AutoMini!=mini&&p.message.Contains("Could not save"));return;}
  if(mode=="launch"){
@@ -2295,13 +2329,15 @@ public static unsafe void Journey(string root,string mode,string dll){
  return;}
  if(mode is "transportTrial" or "transportSilent" or "transportCancel" or "transportInvalid"){
  bool rehearsal=mode=="transportTrial",silent=mode=="transportSilent";
- p.OpenSet(silent?r with{Audio=[],DanceOnly=true}:r);p.page=10;p.prefs.ShowMovementLab=true;p.tryGroup=rehearsal;
+ p.OpenSet(silent?r with{Audio=[],DanceOnly=true}:r);p.page=10;p.prefs.ShowMovementLab=true;
  Action run=()=>{if(!ImGui.IsPopupOpen("testRun"))ImGui.OpenPopup("testRun");
  ImGui.SetNextWindowSize(new V(900,1100));if(ImGui.BeginPopup("testRun")){p.ShowRun();ImGui.EndPopup();}};
  if(mode=="transportCancel"){Hit(run,"Cancel");Check(!p.hearing&&p.sequence==null);return;}
  if(mode=="transportInvalid"){p.work=r with{Moves=[new(0,"unassigned",0,1000)]};Hit(run,"Back to editor");Check(!p.hearing&&p.sequence==null);return;}
+ Frame(run);
+ Check(!widgets.Any(x=>x.Name.Contains("Group sync test")||x.Name.Contains("Group start")));
  Hit(run,rehearsal?"Rehearse":"Perform in game");var seq=p.sequence;
- Check(p.hearing&&seq!=null&&seq.Rehearsal==rehearsal&&(seq.Trial!=null)==rehearsal,p.feedback);
+ Check(p.hearing&&seq!=null&&seq.Rehearsal==rehearsal&&seq.Trial==null,p.feedback);
  p.MinimizeSet();Check(p.miniSet);Hit(p.MiniSetBody,"Pause");Check(p.paused);
  seq.Suspended=true;seq.SpeedBlocked=true;Hit(p.MiniSetBody,"Music only");Check(!p.paused&&seq.Suspended);
  Hit(p.MiniSetBody,"Pause");Hit(p.MiniSetBody,"Resume cues");Check(!p.paused&&!seq.Suspended);
@@ -2537,7 +2573,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  void Set(string field,object value)=>typeof(AirRoom).GetField(field,System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Public|System.Reflection.BindingFlags.Instance).SetValue(stub,value);
  Set("cancel",stop);Set("Host",host);Set("Buffer",new BufferedWaveProvider(new WaveFormat(44100,16,1)));
  Set("Start",new TaskCompletionSource<int>());stub.Index=1;stub.Status="Test";stub.Ready=true;return stub;}
- p.OpenSet(r);p.page=12;
+ p.OpenSet(r);p.prefs.ShowMotifLive=true;p.page=12;
  if(mode=="airUIOffline"){
  p.air=null;p.cast=Room(true);p.CastTick();Check(p.cast!=null);
  p.cast.Failed=true;p.CastTick();Check(p.broadcast&&p.cast==null&&p.castNote.Contains("unavailable"));return;}
@@ -2663,7 +2699,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.PlayFile(b);p.output.Stop();p.score.Completed=true;p.Advance(0);Check(p.playing==null);
  p.free=true;p.Listen(mix);p.output.Stop();p.score.Completed=true;p.Advance(0);Check(p.playing==null);return;}
  if(mode=="pushRun"){
- p.ChooseRunMode(1);p.compatConsent=true;
+ p.prefs.ShowMotifLive=true;p.ChooseRunMode(1);p.compatConsent=true;
  foreach(int index in new[]{-1,ModeLabels.Length,1}){p.ChooseRunMode(index);Check(p.RunMode==1&&p.compatConsent);}
  p.cast=(AirRoom)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AirRoom));p.ChooseRunMode(2);Check(p.RunMode==1&&p.compatConsent);p.cast=null;return;}
  if(mode=="pushBeat"){
@@ -3049,7 +3085,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  if(mode=="emptyBrowser"){
  p.packs=[];p.tracks=[];width=360;Frame(p.Home);p.prefs.ShowMovementLab=false;p.Go(9);Check(p.page!=9);return;}
  if(mode=="profileNulls"){
- File.WriteAllText(p.prefsPath,"{\"Hidden\":[null,\"saved\"],\"Removed\":[null],\"Exclusions\":[null,{\"Pack\":null}],\"Favorites\":[null],\"Volume\":1e100}");
+ File.WriteAllText(p.prefsPath,"{\"PoseSharingSets\":null,\"ChatCueSets\":null,\"Hidden\":[null,\"saved\"],\"Removed\":[null],\"Exclusions\":[null,{\"Pack\":null}],\"Favorites\":[null],\"Volume\":1e100}");
  p.LoadProfile();Check(!p.prefsLocked&&p.prefs.Hidden.Single()=="saved"&&p.prefs.Exclusions.Count==0&&p.prefs.Removed.Count==0&&p.master==.65f);return;}
  if(mode=="cleanupQueue"){
  p.LabTick(0,true);Check(p.fault==null&&p.StopReason()!=null);

@@ -86,6 +86,42 @@ static class RunChoices {
         owner!=0&&owner==actor&&sent>0&&sent==expected&&current==sent&&confirmed&&looping;
     public static bool Silent(RunExperience mode)=>mode==RunExperience.DanceOnly;
 }
+// A shared soundtrack needs its own facial stop cue first. Retain only
+// identity and timing across ticks, never a pointer to the character.
+sealed class DanceEnding {
+    public readonly ulong Actor;
+    public readonly int Dance;
+    public readonly bool Natural;
+    public DanceEnding(ulong actor,int dance,bool natural){
+        Actor=actor;Dance=dance;Natural=natural;
+    }
+    // Each retry has a fresh timestamp. The restoration deadline alone
+    // cannot tell us when the last declined cue was attempted.
+    long lastStop,nextIdleCheck;
+    public int StopAttempts{get;private set;}
+    public int IdleDeferrals{get;private set;}
+    public void RecordStop(long now){lastStop=now;StopAttempts++;}
+    public string StopTiming(long now)=>StopAttempts==0?"stopCue=none":$"stopAttempt={StopAttempts} stopAgoMs={now-lastStop}";
+    public enum Decision { Wait, Finish, Discard }
+    public Decision Check(ulong actor,int current,bool looping,bool active,long now,PerformanceClock clock){
+        if(active||Actor==0||Actor!=actor||current!=Dance||!looping||
+            clock.State!=PerformanceClock.Stage.Restoring||now>=clock.Deadline)return Decision.Discard;
+        return clock.StopPending||clock.Deadline-now>1150||now<nextIdleCheck?Decision.Wait:Decision.Finish;
+    }
+    // Only a blocked eligibility check may be repeated. Keep restoration
+    // on schedule and reserve the last 100 ms for a final check and cleanup.
+    public bool DeferIdle(long now,PerformanceClock clock){
+        long lastCheck=clock.Deadline-100;
+        if(StopAttempts==0||clock.State!=PerformanceClock.Stage.Restoring||clock.StopPending||now>=lastCheck)return false;
+        nextIdleCheck=Math.Min(now+75,lastCheck);
+        IdleDeferrals++;
+        return true;
+    }
+    // XIV standing pose index 0 is the base stance, with no emote row.
+    public static ushort IdleEmote(byte pose)=>pose switch{
+        1=>91,2=>92,3=>107,4=>108,5=>218,6=>219,_=>0
+    };
+}
 sealed class SoundtrackSeek {
     public int? Target {get;private set;}
     public void Select(int at)=>Target=at;
@@ -144,6 +180,7 @@ sealed class PerformanceClock {
     }
     public enum StopResult { Waiting, Accepted, Exhausted, Cancelled }
     int retries;
+    public bool StopPending=>retries!=0;
     long retryAt;
     public StopResult RetryStop(long now,bool eligible,Func<bool> send){
         if(retries==0)return StopResult.Waiting;

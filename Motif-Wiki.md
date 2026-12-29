@@ -1,6 +1,6 @@
 # Motif user guide
 
-**0.12.0.5 · Alpha · By Cilian**
+**0.12.0.6 · Alpha · By Cilian**
 
 For a silent shared performance, enable **Watch PlayerSync uploads for this soundtrack** before preparing. The diagnostic report counts matching local upload starts and ends, shows the last reported duration and records local character rebuilds. A cached file may have no upload event. Ask listeners to check Transfers and confirm playback separately.
 
@@ -28,7 +28,7 @@ On Home, expand **Your first set** for a short walkthrough. **Continue editing**
 
 1. Unload Motif and copy your entire profile, including Music and Backups. Use the Alpha feed linked in the official release announcement once available. Disable the Pre-Alpha feed before adding Alpha in Dalamud’s custom plugin repositories. Install or update Motif, then check your sets before saving edits.
 2. For a manual development build, extract the **plugin ZIP** into a dedicated folder. Keep the files together. Add the extracted `Motif.dll` to Dalamud’s development plugin locations and enable the plugin. Avoid loading a second copy from the tester feed.
-3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.12.0.5. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
+3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.12.0.6. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
 4. Before changing versions, [back up your library](#backup-and-recovery). If you use a manual build, keep the last working folder until you verify the new one.
 
 ### Choose what you need
@@ -39,10 +39,10 @@ On Home, expand **Your first set** for a short walkthrough. **Continue editing**
 | Perform standard emotes | Access to those emotes on the character you’re using |
 | Use modded dances | Penumbra, the correct collection and the intended mod options |
 | Let paired viewers see speed changes | Simple Heels with LivePose on the performer and a compatible sharing setup |
-| Listen to a Motif Live room | Motif, a reachable relay address and a room code |
+| Listen to a Motif Live room | Enable **Settings > Mods > Advanced > Show Motif Live**. Ask the host for a reachable relay address and a room code. |
 | Travel from a booking | Lifestream and a complete housing address |
 
-Home shows your schedule and a changing welcome message. Choose **Motif Sets** to build a routine, **Motif Live** to listen to a show, or **Performances** to pair a single movement with a song. The sidebar keeps Music Library, Playlists and Movement Library together.
+Home shows your schedule and a changing welcome message. Choose **Motif Sets** to build a routine or **Performances** to pair a single movement with a song. The sidebar keeps Music Library, Playlists and Movement Library together. Experimental **Motif Live** rooms are hidden by default.
 
 ### Set up music and movement sources
 
@@ -126,7 +126,7 @@ Search by notes in Music Library or the Music tab. Hover a marked song title or 
 
 1. Open a playlist and choose **PlayerSync soundtrack**. Local **Play** remains private. The shared file plays once in saved order, including repeated entries, for up to one hour. Shuffle, repeat and skip controls apply to local playback only.
 2. Check the tracks and refresh any missing durations in Music Library. Use a dedicated Penumbra collection. Paired listeners may receive the entire soundtrack, so only share music you have permission to distribute.
-3. Confirm sharing and choose **Prepare soundtrack**. Check PlayerSync transfers with a listener. Local readiness cannot confirm their download. Both sides need XIV Sound Effects enabled.
+3. Confirm sharing and choose **Prepare soundtrack**. Check PlayerSync transfers with a listener. Local readiness cannot confirm their download. Both players need the selected XIV volume enabled. Use Sound Effects for SFX / Enhanced or Background Music for BGM / Jingle.
 4. Once ready, choose **Mini Player** to free up screen space. **Play** sends /beam and starts an estimated timer for the current and next songs. **Stop** sends /smirk. Typing the commands yourself bypasses the timer.
 5. Choose **Open playlist** or close the mini window to return without releasing the soundtrack. Stop playback before restoring or leaving Playlists. Removing the temporary files alone cannot stop audio already playing.
 
@@ -206,15 +206,9 @@ Hiding affects browsing in Motif, including the movement pickers in Sets. It lea
 
 ## Motif Sets
 
-### Group choreography preview
-
-1. Save a set per role. For a duet, make a copy of the lead set and edit the partner movements. Keep song filenames, order, trims, fades and total length identical. You can also reuse one set for unison.
-2. Open **Motif Sets > Group choreography**, name the group and choose **Add role** beside each saved set. Give every role a distinct name. The role list is temporary. Export before going back.
-3. **Export group .motif** writes one file with every part. Anyone who gets it can read all roles, including chat and Wardrobe cues. Notes are optional for the whole group. Music and mods stay local. The file limit is 1 MiB.
-4. Each dancer needs the group preview or later. Choose **Import .motif > Choose role**, check local matches, opt into cues as needed, then open and save a new set. Rehearse with the same audio recording. Matching filenames cannot confirm identical audio.
-5. Agree on stage positions. For a shared start, use the updated relay and open **Run Set > Dance only** or local audio at 00:00. With active mods, open **Group start** beside Perform in game. The leader chooses the dancer count and countdown, creates the room and shares only the group code. Everyone joins and readies up before the leader starts the countdown. Verify roles together. Each dancer stops independently. Temporary emote replacements, PlayerSync soundtrack starts and ongoing drift correction are outside this preview.
-
 ### Share a routine
+
+If you receive an older group file, ask the sender to export your individual Set as a .motif file. Keep the original group file for later.
 
 In **Motif Sets**, choose **Export** beside **Run set**. Choose whether to include notes, then click **Export .motif**. Edit the suggested filename and choose a location. Existing files are protected, so use a new filename for each revision. In the editor, **More > Export .motif** includes your latest edits. Review the routine first. Song filenames, movement names, markers, performance text and Wardrobe references are visible in the file. Set notes are optional. Music, mods and studio notes stay local.
 
@@ -513,10 +507,10 @@ In **Settings > Appearance**, adjust **Studio opacity** from 30% to 100% to see 
 
 Follow the numbered steps for your performance type. When different dances share an emote, use **Emote Replacements** to prepare temporary slots. Review the suggested mapping before applying changes. If preparation fails, wait for restoration, then choose **Reopen Run Set** to rerun checks. Mini Player settings include a compact view that hides the set title and time readout while keeping upcoming cues visible.
 
-Run Set opens **PlayerSync** when the set has music and **Dance only** otherwise. Choose Dance only for a DJ, or **Local or Motif Live** for other audio options. Opening Run Set shares nothing.
+Run Set opens **PlayerSync** when the set has music and **Dance only** otherwise. Choose Dance only for a DJ, or **Local options** to use your own audio. With experimental rooms enabled the button reads **Local or Motif Live**. Opening Run Set shares nothing.
 
 - **Practice** selects local audio to play songs on your PC. Drag the Studio bar to check a transition immediately.
-- **PlayerSync soundtrack** uses the audio encoder included with Motif. You need PlayerSync to share the music with paired listeners. Only share material you have permission to distribute. Prepare ahead of time and check transfers with your listener. Local readiness cannot confirm audience downloads. Leave /beam and /smirk free for starting and stopping. If XIV declines the stop cue, Motif retries up to twice for the same performer. Allow a moment for outfit restoration. If audio persists after cleanup, use /smirk. Wait for your selected countdown.
+- **PlayerSync soundtrack** uses the audio encoder included with Motif. You need PlayerSync to share the music with paired listeners. Only share material you have permission to distribute. Prepare ahead of time and check transfers with your listener. Local readiness cannot confirm audience downloads. Leave /beam and /smirk free for starting and stopping. If XIV declines the stop cue, Motif retries up to twice for the same performer. On Stop or a natural ending, Motif gives XIV time to finish the soundtrack command before requesting idle. Allow a moment for the dance to stop and your outfit to return. If audio persists after cleanup, use /smirk. Wait for your selected countdown.
 - During shared playback, drag the Studio bar and choose **Stop and set start** to prepare from another position. **Keep playing** cancels that selection.
 
 If two packs compete for a supported dance loop, Motif tries the selected file on its original emote before redrawing. Stop restores temporary settings. If verification fails, look for **Set did not start** on Review.
@@ -525,17 +519,16 @@ If two packs compete for a supported dance loop, Motif tries the selected file o
 
 1. Use a dedicated Penumbra collection. In **PlayerSync**, check the start time and choose **3, 6, 10 or 15 seconds** under **Performance countdown** before preparing. Motif remembers your choice. The default is six seconds. A longer countdown gives you more time to get into position. The three-second option leaves less time for the preparation redraw. Restore the soundtrack and prepare again to change the delay. Only share songs and dances you have permission to distribute. A pair can receive the entire prepared soundtrack.
 2. Choose **Prepare soundtrack** before the show. Motif sends /beam and redraws you. You or a listener may hear music during preparation. Leave Run Set open and let your pairs finish downloading.
-3. Motif plans Emote Replacements for shared emotes and priority conflicts. Confirm temporary slots if prompted. Soundcheck is optional. Ask a listener to confirm the downloads and review sharing and cues on the same screen.
+3. Motif plans Emote Replacements for shared emotes and priority conflicts. Confirm temporary slots if prompted. Soundcheck is optional. Ask a listener to confirm the downloads and review sharing and cues on the same screen. Check the saved pose and cue choices, especially if your audience or cue list has changed.
 4. Return to a standing idle. Choose **Perform** with your selected countdown once. Let Motif trigger the soundtrack. Manually repeating /beam can start a second copy.
 5. Use **Stop performance** to end early. If music continues, use /smirk before restoring the soundtrack. Wait for restoration before unloading Motif.
 
 ### PlayerSync soundtrack volume
 
-**Labs / PlayerSync audio** is an optional test in Run Set and playlist preparation. Check **Test BGM for the next soundtrack** before preparing. The host selects the route once. The listener needs no switch. With low volume, compare the same song twice. Try changing Background Music and Sound Effects separately on each client and restore your levels afterward. Check whether other effects interrupt the music and whether Stop ends it for both players. The experiment does not mute zone music. Prepare again without the checkbox to return to SFX.
+In **Run Set → PlayerSync**, choose **Soundtrack audio** before preparing. The same controls appear when preparing a shared playlist. Motif remembers the last channel that reached **Soundtrack ready** on this PC. Restore the soundtrack and prepare again to change it. Listeners only need PlayerSync and the matching volume enabled in **XIV → System Configuration → Sound Settings**.
 
-By default the PlayerSync soundtrack plays through **XIV Sound Effects**. On both the performer and listener PCs, open **System Configuration > Sound Settings** and make sure **Sound Effects** is unmuted and turned up. Each person can lower or mute **BGM** separately to keep background music out of the performance. The existing automatic BGM fade still works when BGM is on.
-
-In Motif, use **XIV Sound Effects** in **Soundtrack Readiness** or the performance controls. Moving this slider changes the local game volume for **all sound effects** and the setting stays in place after Stop. It leaves the mute switch alone. Listeners without Motif can use XIV directly.
+- **SFX / Enhanced** is the default. It plays through **Sound Effects** at priority 220. You can lower or mute Background Music separately. The XIV Sound Effects slider in Motif changes all effects on your PC and stays set after Stop.
+- **BGM / Jingle** plays through **Background Music** and can work indoors with an orchestrion playing the Silence roll. Other music may play alongside it. Check Background Music on both clients.
 
 This applies to the compiled PlayerSync soundtrack. Regular local playback and Motif Live use their own audio controls. If a dance also plays its own song, use **Silence recognized bundled music** and check packs without a recognized switch in Penumbra.
 
@@ -566,7 +559,7 @@ During a set preview, rehearsal or performance, click **Mini Player** in the cen
 The mini player shows elapsed and remaining time. Rehearsal and live playback also show the current cue, a countdown to the next dance and the next scheduled expression. The expression countdown pauses with playback and hides while cues are suspended. Use **Pause**, **Resume**, **Mute** or **Volume** without opening Studio. Pausing the soundtrack and cues does not freeze the in-game dance. If cues are suspended, **Music only** resumes audio and **Resume cues** rejoins the choreography.
 
 - **Open studio** or `/motif` restores the full editor without restarting the set. Use the full editor to seek.
-- **Stop** ends music and future cues. **Stop + restore** in Studio or **Stop slots** in the mini window also restores emote replacements. Cancel the last dance in XIV.
+- **Stop** ends music and future cues. **Stop + restore** in Studio or **Stop slots** in the mini window also restores emote replacements. Motif asks XIV to return to your standing pose. If a listener still sees a dance loop, take a step in XIV.
 - Closing the mini window with **X** stops playback and closes Motif. At the end of a set the mini window stays small.
 
 ### If you change or cancel a dance
@@ -580,7 +573,7 @@ The mini player shows elapsed and remaining time. Rehearsal and live playback al
 
 If XIV declines a dance, Motif tries up to two more times, 300 ms apart, while the cue is current. After three declines, use **Resume cues** in Studio or the Mini Player. Shared music keeps playing. Motif skips retries if the dance starts or you change emotes. Chat messages are never retried by this feature.
 
-Drag the bottom seek bar and release to jump. Motif selects the movement for that moment, including a held dance in a gap. For an enabled dance range, Motif also estimates the position inside the selected section using elapsed time and speed keys. Exact frame alignment is not guaranteed. **Stop** ends audio and future cues. Cancel the final emote in XIV.
+Drag the bottom seek bar and release to jump. Motif selects the movement for that moment, including a held dance in a gap. For an enabled dance range, Motif also estimates the position inside the selected section using elapsed time and speed keys. Exact frame alignment is not guaranteed. **Stop** ends audio and future cues. At Stop or a natural ending, Motif tries to return its own dance to your standing pose. It does not turn on autorun. Have a listener check the result and take a step in XIV if they still see the dance.
 
 ## Emote Replacements
 
@@ -646,7 +639,7 @@ Motif accepts 32 other standard loop sources in addition to its dance hosts. If 
 Choose **Emote Replacements** when two different mods replace the same dance. Motif temporarily assigns the dances to separate in-game emotes. For example, a verse and chorus may both replace Bee's Knees. Standard playback uses the same active replacement for both.
 
 1. Add each replacement from **Music → Dance mods**. For an older block, select it and choose **Link dance** or **Relink**.
-2. Choose **Run set → Local or Motif Live → Emote Replacements**. Check the proposed host emotes, tracks, movement files and timing. A host is an unlocked dance Motif can temporarily use for another replacement.
+2. Choose **Run set → Local options → Emote Replacements**. Check the proposed host emotes, tracks, movement files and timing. A host is an unlocked dance Motif can temporarily use for another replacement.
 3. Use **Rehearse without changes** to preview the routed cues. Return to Emote Replacements for a live run.
 4. Confirm the Penumbra collection is dedicated to your character. Temporary redirects affect everyone using that collection. If it is shared, back out before preparing.
 5. Cancel any current emote. Choose **Prepare slots and redraw**. Wait until your character is fully visible and the paths are verified.
@@ -661,7 +654,9 @@ Both *Verse* and *Chorus* replace Bee’s Knees. If you use ordinary playback, y
 
 ## Choose how to share a performance
 
-**Compatible Sync** is selected by default. Pose sharing requires your permission on each run. To share audio alone, clear **Compatible Sync** before starting the PlayerSync countdown. Choose **Practice** before preparing to keep the soundtrack local. If you already created a room, choose **Close room and change mode** before switching. Rehearsal stays local. Ordinary in-game emotes and any other sync plugins still work independently.
+Run Set remembers **Allow full pose sharing with all connected pairs** and **Send chat and emote cues for this performance** independently for each Set on this PC. Both start off for a new, copied or imported Set. Clear either checkbox to turn it off for future runs. Before performing, review your connected pairs and the lines in **Review cues**. Rehearsal previews cues locally.
+
+To share audio alone, clear **Compatible Sync** before starting the PlayerSync countdown. Choose **Practice** before preparing to keep the soundtrack local. The experimental Motif Live and Hybrid modes below require **Settings > Mods > Advanced > Show Motif Live**. If you already created a room, choose **Close room and change mode** before switching. Ordinary in-game emotes and other sync plugins work independently.
 
 | Performance mode | Who hears the music? | Who gets dance timing? |
 | --- | --- | --- |
@@ -685,6 +680,8 @@ Hybrid viewers should use 0.7.4.1 or later before enabling speed following. Moti
 **Example for two audience members** — One viewer already receives your shared LivePose data. Another only wants the music. In Hybrid mode the first may see speed changes without a room code. The second joins the room and can leave speed following off. Ending the audio broadcast does not stop pose sharing. Use **Stop sharing pose** separately or stop the whole set.
 
 ## Join a show
+
+Both the host and each listener must turn on **Settings > Mods > Advanced > Show Motif Live** to use these experimental rooms. Regular PlayerSync performances work with this switch off.
 
 1. Ask the performer for the relay address and the **room code**. You do not need the host key or a copy of the songs.
 2. In **Motif Live**, paste the address and audience code. Select **Watch & Listen**. A connected room can be quiet until the host starts.
@@ -848,6 +845,7 @@ The report contains up to 250 recent Motif events and version information. Motif
 |---|---|
 | Only the last few cues play | Run set uses the current playhead. Choose **Return to start**. |
 | Music plays but the character stands still | Preview and rehearsal are local. Check the selected playback mode. |
+| Another player still sees the dance after Stop or a natural ending | Stand still for a few seconds and ask what they see. Compare the same final movement in **PlayerSync** and **Dance only**. In **Diagnostics**, **Waiting for standing pose** means XIV blocked idle after the soundtrack stop cue. Motif checks again during cleanup. **Standing emote accepted** records local acceptance. **Local fallback** only resets your view. Take a step to end the loop if needed. |
 | Two blocks play the same replacement | Verify the linked files differ and use Emote Replacements. |
 | Emote Replacements is absent | Check for different linked replacements of the same supported emote. Repeating one linked dance does not require slots. |
 | Not enough hosts | Review locked dances, hosts already used in the set and missing loop files. Try fewer conflicting replacements. |
@@ -872,6 +870,10 @@ Include your version, editor layout, performance mode, expected behavior, actual
 
 ## Advanced tests
 
+### Show Motif Live
+
+Experimental rooms are hidden by default, including after an upgrade. Turn on **Settings > Mods > Advanced > Show Motif Live** to reveal the page and the Motif Live and Hybrid modes in Run Set. Turning it off closes your active room or disconnects you from the show. The choice persists across restarts. The Mini Player shortcut `/motif live` works either way.
+
 ### Show Movement Lab
 
 Movement Lab is hidden by default, including after an upgrade. For experimental tests, sync diagnostics or recovery, open **Settings > Mods > Advanced** and check **Show Movement Lab**. The sidebar updates immediately. Clear the checkbox to hide it again. Motif saves this choice across restarts.
@@ -889,23 +891,11 @@ This optional experiment requires Simple Heels with LivePose enabled on the perf
 
 No automatic set updates are sent through this experiment. The existing Motif Live relay stays on 0.7.3.3.
 
-### Group sync test
-
-Enable **Settings > Mods > Advanced → Show Movement Lab** to reveal this developer option.
-
-1. Open a saved set with several movements. Choose **Run set**, check **Group sync test (local rehearsal only)** and select **Rehearse**.
-2. Stay in the full player. The leader follows your audio. A and B simulate the same set with 60 ms and 320 ms delivery delays. Each row shows a projected position, difference from your playhead, speed and cue.
-3. Pause, resume or drag the playback slider and release. B should react later than A. Both should settle near the leader. The difference in milliseconds measures timeline position, not connection latency.
-4. Choose **Drop updates for 3 seconds**. After 1.5 seconds without fresh timing data each follower shows **Stale**. Updates resume automatically. Check that both recover at the current cue.
-5. Stop rehearsal to end the simulation. Uncheck the option for ordinary rehearsal.
-
-This is a local timing test on one PC. It needs no Simple Heels, network or partner. No characters are controlled, files shared or rooms created online. It cannot measure internet latency or confirm visible synchronization between players.
-
 ## About Motif
 
 ### Spotlight tours
 
-On your first visit to Home, Spotlight highlights **Tour this page**. Choose **Take the Home tour** to begin or **Got it** to dismiss the welcome. Use **Settings > Help & Updates > Replay welcome** to see the card again. Returning users can start from **Settings > Help & Updates > Replay introduction**. Choose **Tour this page** in the sidebar to highlight controls in the current workspace. The Home tour covers the sidebar, the calendar and **+ Booking**. Save a set to unlock bookings. In **Motif Sets**, start a tour in the library, **Quick Motif Set**, group editor, role picker or import review. In a guided draft, **Music**, **Movements** and **Review** each have a separate tour. Studio has its own editing tour and shares the playback walkthrough when you choose **Review set**. In **Run Set**, choose **Tour this page** for help with the current mode and preparation stage. Tours pause during soundcheck, countdown and playback.
+On your first visit to Home, Spotlight highlights **Tour this page**. Choose **Take the Home tour** to begin or **Got it** to dismiss the welcome. Use **Settings > Help & Updates > Replay welcome** to see the card again. Returning users can start from **Settings > Help & Updates > Replay introduction**. Choose **Tour this page** in the sidebar to highlight controls in the current workspace. The Home tour covers the sidebar, the calendar and **+ Booking**. Save a set to unlock bookings. In **Motif Sets**, start a tour in the library, **Quick Motif Set** or import review. In a guided draft, **Music**, **Movements** and **Review** each have a separate tour. Studio has its own editing tour and shares the playback walkthrough when you choose **Review set**. In **Run Set**, choose **Tour this page** for help with the current mode and preparation stage. Tours pause during soundcheck, countdown and playback.
 
 Use **Back** and **Next** to move between steps. Clicking outside the card pauses a tour. Return to the same page and choose **Resume tour** to pick up where you left off. **Skip tour** clears the saved step. Tours only point to controls. They never press them or start a performance.
 
@@ -922,9 +912,11 @@ With thanks to Yuuki S., Sebastriel S., and anyone who has ever heard a song and
 
 ## Release notes
 
+**0.12.0.6 Alpha** improves dance endings for paired viewers. Run Set remembers your PlayerSync channel and saves pose and cue choices per Set. Motif Live is opt-in. Group choreography is paused. To share a routine, export a single Set.
+
 **0.8.7 Alpha** adds Performance Cues. Click an empty spot in the Cues lane or choose **+ Cue**. Choose Say, Yell, Shout or Custom emote and type the text without a command. For Game emote, enter a command such as /wave. Game emotes can interrupt dances. Use Expressions for faces. Click a cue to edit, duplicate or delete it. Drag to move it. Leave two seconds between cues.
 
-Review the lines in Run Set. Enable **Send chat and emote cues for this performance** for each live run. Rehearsal previews cues locally. The Mini Player shows the next cue. Seeking skips crossed cues and going back never resends them. Stop and start a fresh run to repeat a cue. Use public channels responsibly.
+Review the lines in Run Set. Check the saved **Send chat and emote cues for this performance** choice before performing. Rehearsal previews cues locally. The Mini Player shows the next cue. Seeking skips crossed cues and going back never resends them. Stop and start a fresh run to repeat a cue. Use public channels responsibly.
 
 **0.8.6 Alpha** adds Dance only and Dance + music. Prepare a PlayerSync soundtrack, choose the time spent checking each dance, and use Freeze to hold a pose. Practice with local music to scrub through a transition.
 

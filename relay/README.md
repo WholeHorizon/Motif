@@ -22,6 +22,8 @@ Stop any older relay before launching this version. Extract the archive. On Wind
 
     node .\relay.cjs
 
+On each client, enable **Settings > Mods > Advanced > Show Motif Live**. Experimental rooms and the Motif Live and Hybrid performance modes are hidden by default in Alpha 0.12.0.6.
+
 Keep the console open. Copy its temporary host key into Motif Live on this PC. The default address is http://127.0.0.1:17871. Create a room and broadcast a demo to hear the returned stream. Press Ctrl+C in the console when finished. The host key changes on restart unless MOTIF_HOST_KEY is set to 32 lowercase hexadecimal characters.
 
 ## Separate PCs
@@ -35,4 +37,4 @@ Run the relay once on a host you control. It binds only to 127.0.0.1. Put an HTT
 
 Forward Authorization, disable buffering, caching and compression, and allow streaming responses for at least six minutes. Avoid logging credentials or request bodies. Restrict access to testers. The relay operator can access audio. This prototype has bearer invites, no accounts and no end-to-end encryption. Keep keys private. A publisher needs a round trip under 250 ms to sustain playback.
 
-Only the broadcaster needs the host key. Listeners receive the room code. For a set, use Run set > Performance mode > Motif Live or Hybrid > Create broadcast room. Share the room code, then perform. For a demo, use Motif Live. Sets require 0.7.2 or later. For optional timing use 0.7.3 on both PCs and preserve the X-Motif-Sync request header. Format 3 appends three little-endian integers to each set packet (emote ID, planned speed in tenths of a percent, set clock in milliseconds). Older listeners receive format 2 without timing extras. Preserve the X-Motif-Format response header. Each room allows nine listeners plus the host monitor. Expect approximately 0.71 Mbps per stream plus overhead. Rooms end after one demo or one performance (maximum eight hours including pauses), five minutes waiting, or five seconds of stalled upload. No audio files are written by the relay.
+Only the broadcaster needs the host key. Listeners receive the room code. For a set, use Run set > Local or Motif Live > Performance mode > Motif Live or Hybrid > Create broadcast room. Share the room code, then perform. For a demo, use Motif Live. Sets require 0.7.2 or later. For optional timing use 0.7.3 on both PCs and preserve the X-Motif-Sync request header. Format 3 appends three little-endian integers to each set packet (emote ID, planned speed in tenths of a percent, set clock in milliseconds). Older listeners receive format 2 without timing extras. Preserve the X-Motif-Format response header. Each room allows nine listeners plus the host monitor. Expect approximately 0.71 Mbps per stream plus overhead. Rooms end after one demo or one performance (maximum eight hours including pauses), five minutes waiting, or five seconds of stalled upload. No audio files are written by the relay.

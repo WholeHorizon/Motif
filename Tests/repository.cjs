@@ -6,6 +6,14 @@ const path = require('node:path');
 const {execFileSync, spawnSync} = require('node:child_process');
 const root = path.resolve(__dirname,'..');
 const read = name => fs.readFileSync(path.join(root,name),'utf8');
+test('Alpha Run Set and the guide offer only the two supported PlayerSync channels',()=>{
+  const panel=read('Experiments/Soundtrack/Panel.txt');
+  for(const text of [panel,read('Motif-Wiki.md'),read('Motif-Wiki.html')]){
+    for(const label of ['SFX / Enhanced','BGM / Jingle']) assert.ok(text.includes(label));
+    assert.doesNotMatch(text,/Labs \/ PlayerSync audio|Group sync test|Group choreography preview/i);
+  }
+  assert.ok(read('Motif-Wiki.md').includes('Settings > Mods > Advanced > Show Motif Live'));
+});
 test('manifest agrees with the assembly and public credit',()=>{
   const manifest=JSON.parse(read('Motif.json'));
   assert.equal(manifest.Author,'Cilian');
@@ -73,8 +81,8 @@ test('distribution plans isolate the Alpha and tester feeds without building', t
   };
   const old={InternalName:'Motif',AssemblyVersion:'0.7.4.7',
     IconUrl:'https://raw.githubusercontent.com/WholeHorizon/Motif-PreAlpha/main/icon.png'};
-  const base='https://github.com/WholeHorizon/Motif/releases/download/v0.12.0.5';
-  const candidate={...old,AssemblyVersion:'0.12.0.5',Changelog:'0.12.0.5 Alpha',IconUrl:'https://raw.githubusercontent.com/WholeHorizon/Motif/2c8a90790b4b3d03c47838ac95009f2e091f1ff1/icon.png'};
+  const base='https://github.com/WholeHorizon/Motif/releases/download/v0.12.0.6';
+  const candidate={...old,AssemblyVersion:'0.12.0.6',Changelog:'0.12.0.6 Alpha',IconUrl:'https://raw.githubusercontent.com/WholeHorizon/Motif/2c8a90790b4b3d03c47838ac95009f2e091f1ff1/icon.png'};
   const alpha=['-Channel','Alpha'];
   const preview=plan(old);
   assert.equal(preview.status,0,preview.stderr);
@@ -90,7 +98,7 @@ test('distribution plans isolate the Alpha and tester feeds without building', t
   const [feed]=JSON.parse(result.stdout);
   assert.equal(feed.RepoUrl,'https://github.com/WholeHorizon/Motif');
   for(const op of ['Install','Update','Testing'])
-    assert.equal(feed['DownloadLink'+op],base+'/Motif-0.12.0.5.zip');
+    assert.equal(feed['DownloadLink'+op],base+'/Motif-0.12.0.6.zip');
   assert.equal(fs.existsSync(path.join(dir,'dist')),false);
 });
 

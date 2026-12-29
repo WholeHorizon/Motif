@@ -30,8 +30,17 @@ struct GameDouble{
  public ushort Last;
  public bool Gold;
  public bool IsEmoteUnlocked(ushort id)=>id==119?Gold:id==216?A:id==174&&B;
- public bool CanExecuteEmote(ushort id)=>IsEmoteUnlocked(id);
- public bool ExecuteEmote(ushort id){Last=id;return Accept;}
+ public bool IdleAllowed,BlockAfterStop,ProbeThrows;
+ public int Executions;
+ public bool CanExecuteEmote(ushort id){
+ if(id==108&&ProbeThrows)throw new InvalidOperationException();
+ return id==108?IdleAllowed:id==999||IsEmoteUnlocked(id);
+ }
+ public bool ExecuteEmote(ushort id){
+ Last=id;Executions++;
+ if(id==999&&Accept&&BlockAfterStop)IdleAllowed=false;
+ return Accept;
+ }
 }
 unsafe ModelDouble* testModel;
 Func<ushort,bool> previewSend;
@@ -438,6 +447,30 @@ public static unsafe void Boundary(string root,string mode){
  task.GetAwaiter().GetResult();q.indexing?.GetAwaiter().GetResult();
  q.SelectArchive(Path.Combine(root,"missing.zip"));Check(q.backupNote.Contains("Cannot open"));
  q.reloadNeeded=true;q.visible=false;q.Show();Check(q.visible);return;}
+ if(mode=="idleGate"){
+ // Synthetic face 999 temporarily blocks standing pose 108. No extra emote
+ // may be sent by the probes, even when the eligibility check throws.
+ Check(TryEmote(108,true)==EmoteResult.ManagerUnavailable);
+ GameDouble game=new(){IdleAllowed=true,Accept=true,BlockAfterStop=true};testGame=&game;
+ try{
+ var blocked=SendSoundStop(999,108);
+ Check(blocked==(EmoteResult.Eligible,EmoteResult.Accepted,EmoteResult.CanExecuteDenied));
+ Check(TryEmote(108,true)==EmoteResult.CanExecuteDenied&&game.Last==999&&game.Executions==1);
+ game.IdleAllowed=true;game.Accept=false;
+ Check(TryEmote(108,true)==EmoteResult.ExecuteDeclined&&game.Last==108&&game.Executions==2);
+ Check(SendSoundStop(999,108)==(EmoteResult.Eligible,EmoteResult.ExecuteDeclined,EmoteResult.Eligible));
+ Check(game.Executions==3&&game.Last==999);
+ game.Accept=true;game.BlockAfterStop=false;
+ Check(SendSoundStop(999,108)==(EmoteResult.Eligible,EmoteResult.Accepted,EmoteResult.Eligible));
+ Check(game.Executions==4&&game.Last==999);
+ Check(TryEmote(108,true)==EmoteResult.Accepted&&game.Last==108&&game.Executions==5);
+ game.ProbeThrows=true;
+ Check(SendSoundStop(999,108)==(EmoteResult.ProbeFailed,EmoteResult.Accepted,EmoteResult.ProbeFailed));
+ Check(game.Executions==6&&game.Last==999);
+ Check(SendSoundStop(999,0)==(EmoteResult.NoTarget,EmoteResult.Accepted,EmoteResult.NoTarget));
+ Check(TryEmote(0,true)==EmoteResult.NoTarget&&game.Executions==7);
+ }finally{testGame=null;}
+ return;}
  if(mode=="game"){
  Check(!BothUnlocked()&&!Available(216)&&!SendDance(216));
  GameDouble game=default;testGame=&game;

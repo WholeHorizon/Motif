@@ -23,7 +23,7 @@ using Dalamud.Plugin.Services;
 using Dalamud.Game.Command;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-[assembly:System.Reflection.AssemblyVersion("0.12.0.5")]
+[assembly:System.Reflection.AssemblyVersion("0.12.0.6")]
 namespace Motif;
 // Scan results describe a file and its targets. Multiple race variants may refer to one physical file.
 // Keep per-user edits in MovementLink so a rescan cannot erase a nickname or explicit ID.
@@ -90,6 +90,10 @@ public class Preferences {
  public bool MovementCommandFallback {get;set;}
  public bool CompactPerformance {get;set;}
  public int PerformanceCountdown {get;set;}=6;
+ public bool PlayerSyncBgm {get;set;}
+ public HashSet<Guid> PoseSharingSets {get;set;}=[];
+ public HashSet<Guid> ChatCueSets {get;set;}=[];
+ public bool ShowMotifLive {get;set;}
  public int SoundcheckSeconds {get;set;}=4; public bool ShowMovementLab {get;set;} public bool GuidedSets {get;set;}=true; public bool AutoMini {get;set;} public bool LockMini {get;set;} public int MiniOpacity {get;set;}=100;
  public float Volume {get;set;}=.65f;
  public HashSet<string> Favorites {get;set;}=new();
@@ -226,7 +230,9 @@ public sealed partial class Plugin:IDalamudPlugin {
  void Scan(){if(scan!=null)return;if(string.IsNullOrWhiteSpace(root)){message="Choose your Penumbra mods folder in Settings, then select Save and scan.";return;}if(!Path.IsPathFullyQualified(root)||!Directory.Exists(root)){message="Check your mods folder in Settings. Choose an existing folder.";return;}message="";measured=new(StringComparer.OrdinalIgnoreCase);var folder=Path.GetFullPath(root);scanningRoot=folder;var skip=prefs.Hidden.ToArray();scan=Task.Run(()=>Catalog.Read(folder,skip));Reset();}
  void Reset(){wizardGame=false;pack=group=option=search="";offset=0;dance=null;}
 
- void Go(int n){if(playlistSound!=null)ClosePlaylistSound();if(n==6&&page!=6)NextGreeting();if(n==9&&!prefs.ShowMovementLab)return;if(n!=4)editingSong=null;if(n!=10){runSetup=compatChoice=compatConsent=false;EndCast();}warnDraft=null;if(n!=12&&!Listening)LeaveLive();listDelete=Guid.Empty;listIssue="";if(n!=6)pendingOpen=Guid.Empty;if(n!=9||PairMode)RestoreLab("Left Movement Lab.");ReleaseItem();if(n!=11)returnToSet=false;if(n!=10){EndSetAudio();ghost=null;}if(n!=9)CancelTest();if(page==7&&n!=7)EndListen();if(n==7&&page!=2)StartStudio();page=n;deleteCard=Guid.Empty;adding=false;picks.Clear();dragRow=-1;message="";pending=null;removing=purging=null;if(n==1||n==4||n==6||n==8||n==10)Tracks();}
+ void Go(int n){
+ if(n==12&&!prefs.ShowMotifLive)return;
+ if(playlistSound!=null)ClosePlaylistSound();if(n==6&&page!=6)NextGreeting();if(n==9&&!prefs.ShowMovementLab)return;if(n!=4)editingSong=null;if(n!=10){runSetup=compatChoice=compatConsent=false;EndCast();}warnDraft=null;if(n!=12&&!Listening)LeaveLive();listDelete=Guid.Empty;listIssue="";if(n!=6)pendingOpen=Guid.Empty;if(n!=9||PairMode)RestoreLab("Left Movement Lab.");ReleaseItem();if(n!=11)returnToSet=false;if(n!=10){EndSetAudio();ghost=null;}if(n!=9)CancelTest();if(page==7&&n!=7)EndListen();if(n==7&&page!=2)StartStudio();page=n;deleteCard=Guid.Empty;adding=false;picks.Clear();dragRow=-1;message="";pending=null;removing=purging=null;if(n==1||n==4||n==6||n==8||n==10)Tracks();}
  static void Text(string value)=>ImGui.TextUnformatted(value);
  static void Accent(string s)=>ImGui.TextColored(new System.Numerics.Vector4(.78f,.67f,1,1),s.Replace("%","%%"));
  static bool Btn(string s)=>ImGui.Button(s);
@@ -435,7 +441,6 @@ public sealed partial class Plugin:IDalamudPlugin {
  // Loss of the local player ends any work that depends on its identity.
  unsafe void Tick(IFramework _){
 #if SOUNDTRACK_LAB
- GroupTick();
  SoundtrackTick();
 #endif
 
@@ -591,6 +596,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  if(File.Exists(prefsPath+".tmp")){prefsLocked=true;profileNotice+=RecoveryNotice(prefsPath);}
  if(!File.Exists(prefsPath)){prefs.SeenRelease=PluginVersion;prefs.TourId=-2;}
  prefs.SongEdits??=new();prefs.Root??="";prefs.Hidden??=[];prefs.Favorites??=[];prefs.Exclusions??=[];prefs.Removed??=[];
+ prefs.PoseSharingSets??=[];prefs.ChatCueSets??=[];
  prefs.Hidden.RemoveAll(x=>x==null);prefs.Removed.RemoveAll(x=>x==null);prefs.Exclusions.RemoveWhere(x=>x?.Pack==null);prefs.Favorites.Remove(null);
  prefs.Volume=float.IsFinite(prefs.Volume)?Math.Clamp(prefs.Volume,0,1):.65f;
  prefs.MiniOpacity=Math.Clamp(prefs.MiniOpacity,30,100);
@@ -1094,9 +1100,10 @@ public sealed partial class Plugin:IDalamudPlugin {
  "Share speed with compatible paired viewers. No room or audience copy of Motif required. Music stays local.",
  "Invite listeners to a private room for music and optional dance timing.",
  "Share speed with compatible pairs and host a Motif Live room for music and optional timing."];
+ int ModeCount=>prefs.ShowMotifLive?ModeLabels.Length:2;
  int RunMode=>(compatChoice?1:0)+(broadcast?2:0);
  void ChooseRunMode(int mode){
- if(mode<0||mode>=ModeLabels.Length||mode==RunMode||cast!=null)return;
+ if(mode<0||mode>=ModeCount||mode==RunMode||cast!=null)return;
  if((mode&2)==0)EndCast();
  broadcast=(mode&2)!=0;compatChoice=(mode&1)!=0;compatConsent=permission=false;
  }
@@ -1107,7 +1114,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  bool modeOpen=ImGui.BeginCombo("##performanceMode",ModeLabels[RunMode]);
  if(!modeOpen)Explain(ModeTips[RunMode]);
  if(modeOpen){
- try{for(int i=0;i<ModeLabels.Length;i++){
+ try{for(int i=0;i<ModeCount;i++){
  if(ImGui.Selectable(ModeLabels[i],i==RunMode))ChooseRunMode(i);
  Explain(ModeTips[i]);
  if(i==RunMode)ImGui.SetItemDefaultFocus();
@@ -1528,7 +1535,15 @@ public sealed partial class Plugin:IDalamudPlugin {
  prefs.ShowMovementLab=show;
  try{SavePrefs();}catch(Exception ex){prefs.ShowMovementLab=!show;message="Could not save Movement Lab preference. "+ex.Message;}
  }
+ FocusItem("labPref");
  ImGui.TextWrapped("Adds experimental tests and sync diagnostics to the sidebar. Emote Replacements and dance trimming work without it.");
+ bool showLive=prefs.ShowMotifLive;
+ if(ImGui.Checkbox("Show Motif Live",ref showLive)){
+ prefs.ShowMotifLive=showLive;
+ try{SavePrefs();}catch(Exception ex){prefs.ShowMotifLive=!showLive;message="Could not save Motif Live preference. "+ex.Message;}
+ if(!prefs.ShowMotifLive){EndCast();LeaveLive();}
+ }
+ ImGui.TextWrapped("Experimental relay rooms for streaming audio. Turning this off leaves the room and hides Live and Hybrid in Run Set. PlayerSync works independently.");
  }
  // Saved library only. Never include relay secrets, caches, or live redirect tickets.
  internal static class Vault {
@@ -1834,12 +1849,13 @@ public sealed partial class Plugin:IDalamudPlugin {
  string settingsTab="Appearance";
  bool announceUpdate,showChangelog;
  static readonly (string Title,string Detail)[] Releases=[
- ("0.12.0.5   /   Movement editing and BGM Labs","Right-click a movement and choose Remove block. Trim preview checks the linked animation from idle. Movement controls are grouped by task. Try the optional PlayerSync BGM test under Labs during soundtrack preparation."),
+ ("0.12.0.6   /   PlayerSync audio and dance endings","Choose SFX / Enhanced or BGM / Jingle in Run Set. Motif waits for XIV to allow idle after the music stops. Pose sharing and chat cues are remembered per Set. Enable Motif Live under Settings > Mods > Advanced. Group choreography is paused."),
+ ("0.12.0.5   /   Movement editing and BGM Labs","Right-click a movement and choose Remove block. Trim preview checks the linked animation from idle. Movement controls are grouped by task. This version introduced the PlayerSync BGM test."),
  ("0.12.0.4   /   Run Set and timeline tools","Run Set opens PlayerSync for sets with songs and Dance Only otherwise. Motif plans emote replacements and highlights missing links with a rescan option. Timing tools are under the tracks. Right-click a movement for its menu. Undo restores removed blocks."),
  ("0.12.0.3   /   Safer stops and soundtrack recovery","Stop and natural endings no longer trigger autorun. If others still see you dancing, take a step in XIV when safe. PlayerSync now shows preparation and cleanup errors together and offers Retry cleanup now."),
  ("0.12.0.2   /   Dance endings and soundtrack setup","Motif now ends its final dance with a brief automove on/off command at completion or Stop. If you keep moving, use /automove off. Run Set names soundtrack blockers and lets you stop paused music in place."),
- ("0.12.0.1   /   Spotlight tours and Home wave","Choose Tour this page in Music, Movements, Review or Studio. Quick Set, shared imports and group roles now have their own walkthroughs. The Home banner wave follows your colour theme."),
- ("0.12.0   /   Group choreography preview","Package named roles from saved sets with matching music and timing. Import your part as a separate draft. Ready up on an updated relay for a shared countdown. Stop Set now tries to end your dance in the editor too."),
+ ("0.12.0.1   /   Spotlight tours and Home wave","Choose Tour this page in Music, Movements, Review or Studio. Quick Set and shared imports have their own walkthroughs. The Home banner wave follows your colour theme."),
+ ("0.12.0   /   Group choreography preview","This preview introduced shared roles and a group countdown, now paused for further testing. Stop Set also gained dance cleanup in the editor."),
  ("0.11.0.3   /   Shared dance links","New exports distinguish mod variants on the same emote. Review standard emote warnings and local Wardrobe matches. Emote Replacements explains failed preparation."),
  ("0.11.0.2   /   PlayerSync diagnostics and Yuuki","Enable Watch PlayerSync uploads before preparation to include local upload attempts and timing in diagnostics. Choose Yuuki for black and crimson or Cherry Blossom for pink. Find filtered idle and pose replacements under More filters > All animations."),
  ("0.11.0.1   /   Quick Set, countdown and Wardrobe","Quick Set checks animation lengths before generating. Choose Full Dances, Match Songs or Variety. Choose a 3, 6, 10 or 15 second PlayerSync countdown in Run Set. Choose separately whether to restore your outfit on early stop and at the scheduled end. Restoration now requests a reset of extra advanced footwear dyes."),
@@ -1888,7 +1904,6 @@ public sealed partial class Plugin:IDalamudPlugin {
  new("nav5","Missing a movement?","Check your Penumbra mods folder in Settings, save it and scan again.")],
  [10]=[
  new("newSet","Your set library","New set opens a blank timeline. Quick Motif Set builds an editable draft. Open either page and choose Tour this page for its own walkthrough."),
- new("groupSet","Build a group routine","Choose Group choreography to package saved sets for several dancers. Each dancer imports one role. Use Run Set for a shared start."),
  new("studioPad","Keep a studio notebook","Studio notes stay available across routines. Use Set notes inside an editor for reminders you want to see in the Mini Player."),
  new("quick","Start with a draft","Quick Motif Set can build a routine for your music or a live DJ. Save the draft before performing."),new("importSet","Bring in a shared set","Choose Import .motif and review Songs, Movements, Wardrobe and Cues. Match missing items locally. Open as new set creates a separate draft."),new("exportSet","Share your choreography","Choose Export beside Run set on a saved routine. Notes are optional. Check chat and Wardrobe cues before saving the file. Music and mods stay local."),new("setSearch","Find a routine","Search by set name. Open a saved routine to take a separate tour of the timeline."),
  new("nav6","Book a show","After saving a set, pick a date on Home and choose + Booking to schedule it.")],
@@ -1931,20 +1946,11 @@ public sealed partial class Plugin:IDalamudPlugin {
  new("match2","Choose local outfits","Include Wardrobe only if you want the costume cues. Match each required design to a local Glamourer design."),
  new("match3","Read the chat cues","Review the text and channels before including performance cues. Check permissions again before performing."),
  new("importTitle","Save a separate copy","Resolve remaining matches to reveal Open as new set. Check timing and save the new draft. Your existing sets stay intact.")],
- [28]=[
- new("groupName","Group • Name the show","Give the group a name. Each dancer will see it alongside their role."),
- new("groupSaved","Assign each dancer a role","Add a saved set per dancer. Repeat a set for unison or use different moves with identical music, trims and duration. Give each role a distinct name."),
- new("groupNotes","Check what everyone receives","The exported file contains every role. Leave notes off if any dancer has private reminders."),
- new("groupExport","Share the group file","Export group .motif and send it to your dancers. Everyone imports their own role. Arrange a separate shared countdown in Run Set.")],
- [29]=[
- new("roleTitle","Choose your part","Compare role names and durations with the leader. Choose role opens only that part for matching."),
- new("roleDetails","Match your local files","Review Songs and Movements after choosing a role. Check outfit and chat permissions before saving your copy."),
- new("roleTitle","Get ready together","Match local assets, save the draft and rehearse. Importing the group file does not start or synchronize anyone.")],
- [15]=[new("runRehearse","Try the timing","Rehearse follows your cues locally without performing dances. Check the start time before you begin."),new("runShare","Choose who sees the show","Select a sharing mode and review permissions. Check the dance readiness list before performing."),new("runShare","Use a shared countdown","Choose Group start under active mods. Return to 00:00 and use matching durations. The leader creates a group and shares the invite. Each dancer joins and stays ready for one start."),new("closeRun","Adjust your start","Close Run Set to move the playhead or edit cues. Reopen Run Set to review the new timing.")],
- [17]=[new("runStart","Check the start time","The playhead determines where your set begins. Return to the editor to change it."),new("check","Resolve shared emotes","If two different dances use the same emote, check that each is linked to its own mod. Prepare Emote Replacements before soundcheck."),new("check","Warm up the dances","Soundcheck plays dances in game so pairs can load them. Allow more time per dance for slower connections. Shared emotes may need replacement slots first."),new("sharing","Review before performing","Check pose sharing, bundled sounds and cue permissions. For group starts, return to 00:00 and use active mods with matching set lengths.")],
- [18]=[new("runStart","Choose the starting point","PlayerSync is selected for sets with songs. Switch to Dance only for a DJ, or Practice for local music. Choose a countdown before preparing. To change it later, restore the soundtrack and prepare again."),new("effects","Check Sound Effects","Shared music uses XIV Sound Effects. The slider changes all effects on your PC and stays set after playback."),new("prepareMusic","Prepare before the show","Use a dedicated collection. Only share audio you have permission to distribute. Preparation may play sound and redraw you. Check listener transfers before starting.")],
- [19]=[new("transfers","Check your listeners","Ready locally means the files are on your PC. Ask a listener to check PlayerSync transfers before you start."),new("runStart","Check dances and perform","Motif plans replacements for conflicts. Confirm temporary slots if prompted. Soundcheck is optional. Review sharing and cues, then choose Perform when ready."),new("effects","Check your volume","Make sure XIV Sound Effects is audible. Your volume setting does not change the volume for listeners.")],
- [22]=[new("transfers","Soundtrack only","Confirm listener downloads first. Use /beam to play and /smirk to stop before restoring. To include dances, restore and enable the countdown before preparing again."),new("effects","Hear the soundtrack","Music plays through XIV Sound Effects. Your listeners control their own volume."),
+ [15]=[new("runRehearse","Try the timing","Rehearse follows your cues locally without performing dances. Check the start time before you begin."),new("runShare","Choose who sees the show","Select a sharing mode and review permissions. Check the dance readiness list before performing."),new("closeRun","Adjust your start","Close Run Set to move the playhead or edit cues. Reopen Run Set to review the new timing.")],
+ [17]=[new("runStart","Check the start time","Start at the playhead or choose Return to start for the whole set."),new("check","Resolve shared emotes","If two different dances use the same emote, check that each is linked to its own mod. Prepare Emote Replacements before soundcheck."),new("check","Warm up the dances","Soundcheck plays dances in game so pairs can load them. Allow more time per dance for slower connections. Shared emotes may need replacement slots first."),new("sharing","Review before performing","Check pose sharing, bundled sounds and cue permissions.")],
+ [18]=[new("runStart","Choose the starting point","Choose Return to start for the whole set. Prepare again if the start changes. Switch to Dance only for a DJ, or Practice for local music. Choose a countdown before preparing. To change it later, restore the soundtrack and prepare again."),new("effects","Choose soundtrack audio","SFX uses enhanced priority. BGM uses the Jingle channel. Motif remembers the last channel you prepared. Check that both you and your listeners can hear that channel."),new("prepareMusic","Prepare before the show","Use a dedicated collection. Only share audio you have permission to distribute. Preparation may play sound and redraw you. Check listener transfers before starting.")],
+ [19]=[new("transfers","Check your listeners","Ready locally means the files are on your PC. Ask a listener to check PlayerSync transfers before you start."),new("runStart","Check dances and perform","Motif plans replacements for conflicts. Confirm temporary slots if prompted. Soundcheck is optional. Review sharing and cues, then choose Perform when ready."),new("effects","Check your volume","Check the selected channel in XIV Sound Settings. Your listeners control their own volume.")],
+ [22]=[new("transfers","Soundtrack only","Confirm listener downloads first. Use /beam to play and /smirk to stop before restoring. To include dances, restore and enable the countdown before preparing again."),new("effects","Hear the soundtrack","Check the selected BGM or SFX channel on both clients."),
  new("closeRun","Finish cleanly","Use /smirk before closing Run Set. Restoring temporary files alone cannot stop music already playing.")],
  [8]=[new("playlist","Make a playlist","Name the playlist and create it, then add songs from your Music Library."),new("listSearch","Find your queue","Search playlists here. Open a playlist for local Play or prepare a PlayerSync soundtrack for paired listeners. Switch dances freely."),new("listFav","Find favorites","Show only starred playlists when choosing your next queue."),
  new("nav4","Add songs","Choose Add to playlist on a track in the Music Library. You can reuse one song across several playlists.")],
@@ -1973,11 +1979,9 @@ public sealed partial class Plugin:IDalamudPlugin {
  }}
  int PageTour{
  get{
- if(page!=10)return page;
+ if(page!=10)return page==12&&!prefs.ShowMotifLive?-1:page;
  if(runSetup)return RunTour;
  if(work==null){
- if(incomingRoles!=null)return 29;
- if(groupParts!=null)return 28;
  if(review!=null)return 27;
  return quickOpen?26:10;
  }
@@ -2036,6 +2040,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  get{
  var current=Tours[tour][step];
  if(tour==10&&catalog.Sets.Length==0&&current.Target is "exportSet" or "setSearch")return current with{Target="newSet",Hint="Save your first set to unlock this option. "+current.Hint};
+ if(current.Target=="nav12"&&!prefs.ShowMotifLive)return new("nav5","Choose your navigation","Open Settings and select Appearance to switch between top navigation and the sidebar.");
  if(current.Target=="nav9"&&!prefs.ShowMovementLab)return new("nav5","Enable Movement Lab","Open Settings and turn on Show Movement Lab to test speed, Freeze and sync with a partner.");
  if(current.Target=="booking"&&catalog.Sets.Length==0)return new("booking","Schedule your first show","Save a Motif Set first. Then select a day on Home and choose + Booking to add your set, time and venue.");
  return current;
@@ -2158,7 +2163,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  switch(settingsTab){
  case "Appearance":Appearance();StudioOpacity();break;
  case "Playback":LayoutSettings();MovementFallback();AutoMiniOption();MiniSettings();break;
- case "Mods":ModSettings();LabPreference();FocusItem("labPref");break;
+ case "Mods":ModSettings();LabPreference();break;
  case "Help & Updates":Accent("Guided tours");TourSettings();Gap();ImGui.Separator();Changelog();break;
  default:BackupSettings();Gap();Diagnostics();break;
  }
@@ -2806,9 +2811,11 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  Gap(10);Tint("OGGVORBISENCODER    /    MIT LICENSE",Mint);
  ImGui.TextWrapped(EncoderLicense);
  }
- static readonly (int Page,string Full,string Short)[] Sections=[
+ static readonly (int Page,string Full,string Short)[] AllSections=[
  (6,"Home","Home"),(10,"Motif Sets","Sets"),(12,"Motif Live","Live"),(4,"Music Library","Music"),
  (8,"Playlists","Playlists"),(11,"Movement Library","Moves"),(3,"Performances","Shows")];
+ static readonly (int Page,string Full,string Short)[] DefaultSections=AllSections.Where(item=>item.Page!=12).ToArray();
+ (int Page,string Full,string Short)[] Sections=>prefs.ShowMotifLive?AllSections:DefaultSections;
  // Paths use a 20-unit square so icons stay sharp with Dalamud UI scaling.
  static readonly Dictionary<int,int[][]> Symbols=new(){
  [6]=[[2,10,10,3,18,10],[4,9,4,17,8,17,8,12,12,12,12,17,16,17,16,9]],
@@ -3781,9 +3788,24 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  string destinationName="";
  float switchDelay=5;
  void CancelTest(){if(transition.Active)transition.Finish("Test cancelled.");}
- static unsafe bool SendDance(ushort id){
+ enum EmoteResult { NoTarget, ManagerUnavailable, CanExecuteDenied, Eligible, ExecuteDeclined, Accepted, ProbeFailed }
+ static unsafe EmoteResult TryEmote(ushort id,bool execute){
+ if(id==0)return EmoteResult.NoTarget;
  var manager=FFXIVClientStructs.FFXIV.Client.Game.Control.EmoteManager.Instance();
- return manager!=null&&manager->CanExecuteEmote(id)&&manager->ExecuteEmote(id);
+ if(manager==null)return EmoteResult.ManagerUnavailable;
+ if(!manager->CanExecuteEmote(id))return EmoteResult.CanExecuteDenied;
+ if(!execute)return EmoteResult.Eligible;
+ return manager->ExecuteEmote(id)?EmoteResult.Accepted:EmoteResult.ExecuteDeclined;
+ }
+ static bool SendDance(ushort id)=>TryEmote(id,true)==EmoteResult.Accepted;
+ // Keep both samples read-only. A failed sample must never suppress or repeat the stop cue.
+ static EmoteResult ProbeIdle(ushort id){
+ try{return TryEmote(id,false);}catch(Exception){return EmoteResult.ProbeFailed;}
+ }
+ static (EmoteResult Before,EmoteResult Cue,EmoteResult After) SendSoundStop(ushort cue,ushort idle){
+ var before=ProbeIdle(idle);
+ var result=TryEmote(cue,true);
+ return (before,result,ProbeIdle(idle));
  }
  bool RequestMovement(ushort id,bool routed){
  if(routed?requestSlot(id):SendDance(id))return true;
@@ -6249,6 +6271,20 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  expressionOffset=offset;
  }
  bool cueConsent;
+ // A shared file never grants permission. Import assigns a new local Set ID.
+ // Read choices only when their controls are shown, never from a running plan.
+ void RunConsent(string label,HashSet<Guid> saved,ref bool enabled){
+ enabled=saved.Contains(work.Id);
+ if(ImGui.Checkbox(label,ref enabled)){
+ if(enabled)saved.Add(work.Id);else saved.Remove(work.Id);
+ try{
+ if(prefsLocked)throw new IOException();
+ SavePrefs();
+ }catch(Exception){message="Choice is temporary. Check this Set's sharing and cues after reloading Motif.";}
+ }
+ Explain("Motif remembers this choice for this Set on this PC. Uncheck to turn it off for future runs.");
+ }
+ void PoseSharingOption()=>RunConsent("Allow full pose sharing with all connected pairs",prefs.PoseSharingSets,ref compatConsent);
  StageCue cueDrag,cueOriginal;
  int cueGrab,cueAt;
  string cueText="";
@@ -6257,9 +6293,9 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  static uint CueColor(StageKind k)=>k switch{StageKind.Say=>Mint,StageKind.Yell=>Amber,StageKind.Shout=>Rose,StageKind.Custom=>Violet,_=>Cyan};
  void StageOptions(){
  OutfitOptions();
- if(work.Stage.Length==0)return;
- ImGui.Checkbox("Send chat and emote cues for this performance",ref cueConsent);
- Tint(cueConsent?"Rehearsal only previews cues. Game emotes may interrupt a dance.":"Chat and emote cues are off. This run will skip "+work.Stage.Length+" scheduled cue(s).",Amber);
+ if(work.Stage.Length==0){cueConsent=false;return;}
+ RunConsent("Send chat and emote cues for this performance",prefs.ChatCueSets,ref cueConsent);
+ Tint(cueConsent?"Cues enabled for this Set. Rehearsal only previews cues. Game emotes may interrupt a dance.":"Chat and emote cues are off. This run will skip "+work.Stage.Length+" scheduled cue(s).",Amber);
  if(Btn("Review cues ("+work.Stage.Length+")"))ImGui.OpenPopup("reviewCues");
  if(ImGui.BeginPopup("reviewCues")){
  try{foreach(var c in work.Stage)Tint(Stamp(c.At)+"  "+c.Line,CueColor(c.Kind));}
@@ -7920,71 +7956,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  ImGui.InputTextMultiline("##notepad",ref body,32768,new V(-1,-1));
  }
  // Portable sets use opaque mod references. Resolve playable sources from local libraries only.
- sealed record Portable(int Format,Routine Set,[property:System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] Routine[] Roles=null);
- // The first saved set supplies the common score. Never retime a dancer silently.
- static bool SameScore(Routine lead,Routine part){
- static Clip Score(Clip c)=>c with{Song=new(Guid.Empty,Path.GetFileName(c.Song.RelativeFile))};
- return lead.Length==part.Length&&lead.Audio.Select(Score).SequenceEqual(part.Audio.Select(Score));
- }
- static void CheckGroup(Routine[] roles){
- if(roles is not {Length:>=2})throw new InvalidDataException("Add at least two roles.");
- var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
- foreach(var role in roles){
- CheckPortable(role);
- if(!names.Add(role.Name.Trim()))throw new InvalidDataException("Give every role a different name.");
- if(!SameScore(roles[0],role))throw new InvalidDataException("Use the same song order, trims, fades and total length for every role.");
- }
- }
- sealed class GroupPart(Routine source,string label){
- public readonly Routine Source=source;
- public string Label=label;
- }
- List<GroupPart> groupParts;
- Routine[] incomingRoles;
- string groupRevision="",groupName="";
- void GroupPanel(){
- Title("Group choreography");
- ImGui.TextWrapped("Add a saved set for each dancer. Use the same set twice for unison, or different choreography with matching music and duration. Everyone receives all parts and chooses one to import.");
- if(Btn("Back to sets")){groupParts=null;includeNotes=false;return;}
- ImGui.InputText("Group name",ref groupName,80);FocusItem("groupName");
- for(int i=0;i<groupParts.Count;i++){
- var part=groupParts[i];
- ImGui.SetNextItemWidth(180*s);ImGui.InputText("##role"+i,ref part.Label,80);
- Same();if(Btn("Remove##role"+i)){groupParts.RemoveAt(i);return;}
- Same();Text(Fit(part.Source.Name,W-6*s));
- }
- ImGui.Checkbox("Include notes for all roles",ref includeNotes);FocusItem("groupNotes");
- bool exportGroup=Btn("Export group .motif");FocusItem("groupExport");if(exportGroup){
- try{
- var roles=groupParts.Select(x=>ShareCopy(x.Source with{Name=x.Label},includeNotes)).ToArray();
- CheckGroup(roles);
- if(string.IsNullOrWhiteSpace(groupName))throw new InvalidDataException("Name your group set.");
- var named=roles.Select(x=>x with{Name=groupName.Trim()+" / "+x.Name}).ToArray();
- shareStatus="";
- SavePortable(groupName,EncodePortable(new Portable(2,null,named)));
- }catch(Exception e){shareStatus="Export failed. "+e.Message;}
- }
- ImGui.TextWrapped(shareStatus.Replace("%","%%"));
- Gap();Tint("Saved sets",Mint);FocusItem("groupSaved");
- foreach(var set in catalog.Sets){
- if(Btn("Add role##"+set.Id))groupParts.Add(new(set,"Dancer "+(groupParts.Count+1)));
- Same();Text(Fit(Stamp(set.Length)+"   "+set.Name,W-6*s));
- }
- }
- void RolePanel(){
- Title("Choose your role");FocusItem("roleTitle");
- ImGui.TextWrapped("Only your selected part will open for matching. Rehearse the start together. This file does not synchronize playback.");FocusItem("roleDetails");
- if(Btn("Cancel import")){incomingRoles=null;return;}
- int i=0;
- foreach(var role in incomingRoles){
- if(Btn("Choose role##"+i++)){
- incomingRoles=null;
- try{ReviewPortable(role,groupRevision);}catch(Exception e){shareStatus="Cannot open role. "+e.Message;}
- return;
- }
- Same();Text(Fit($"{role.Name}   /   {role.Moves.Length} movements   /   {Stamp(role.Length)}",W-6*s));
- }
- }
+ sealed record Portable(int Format,Routine Set);
  static readonly JsonSerializerOptions portableJson=new(){IgnoreReadOnlyProperties=true};
  const int ShareLimit=1048576;
  static Routine CheckPortable(Routine set){
@@ -8051,16 +8023,16 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  static string MoveRef(Move m)=>$"Movement / {m.Id} / {m.SourceKey} / {m.Name}";
  void LoadPortable(bool ok,string file){
  if(!ok)return;
- review=null;incomingRoles=null;shareStatus="";
+ review=null;shareStatus="";
  try{
  using var input=File.OpenRead(file);
  if(input.Length>ShareLimit)throw new InvalidDataException("File exceeds 1 MiB.");
  byte[] bytes=new byte[input.Length];input.ReadExactly(bytes);
  var package=JsonSerializer.Deserialize<Portable>(bytes,portableJson);
- groupRevision=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes))[..12];
- if(package.Format==2){CheckGroup(package.Roles);incomingRoles=package.Roles;return;}
+ if(package.Format==2)throw new InvalidDataException("Group files are paused in this version. Ask the sender to export a single set.");
  if(package.Format!=1)throw new InvalidDataException("Unsupported .motif version.");
- ReviewPortable(CheckPortable(package.Set),groupRevision);
+ var revision=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes))[..12];
+ ReviewPortable(CheckPortable(package.Set),revision);
  }catch(Exception e){shareStatus="Cannot open set. "+e.Message;}
  }
  void ReviewPortable(Routine set,string revision){
@@ -8196,8 +8168,6 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(runSetup){RunSetupPanel();return;}if(labPhase>=20){PackPanel();return;}if(PairMode&&!pairLive){PairPanel();return;}if(pairLive){Tint("EMOTE REPLACEMENTS   /   LIVE",Mint);Same();if(Btn("Stop and restore")){StopMini();return;}SlotStatus($"A   {pendingPair.First.Name} {pendingPair.First.Id}",beeA,slotsVerifiedA);ShowHosts();SetTimelineReadOnly();return;}
  if(setError!=""){ImGui.TextWrapped(setError);if(Btn("Retry loading sets"))ReadSets();return;}
  if(work==null){
- if(incomingRoles!=null){RolePanel();return;}
- if(groupParts!=null){GroupPanel();return;}
  if(review!=null){ImportPanel();return;}
  Title("Motif Sets");
  if(quickOpen){QuickPanel();return;}
@@ -8207,7 +8177,6 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  JoinRow(196);
  if(StudioAction("Quick Motif Set",196,true)){BeginQuick();return;}FocusItem("quick");
  Explain("Choose a duration and get an editable routine with or without music.");
- JoinRow(210);if(Btn("Group choreography")){groupParts=[];groupName="Group choreography";includeNotes=false;shareStatus="";return;}FocusItem("groupSet");
  JoinRow(160);if(Btn("Studio notes"))studioPad=true;FocusItem("studioPad");
  JoinRow(155);if(Btn("Import .motif"))picker.OpenFileDialog("Review shared set","Motif{.motif}",LoadPortable);FocusItem("importSet");
  ImGui.TextWrapped(shareStatus.Replace("%","%%"));
@@ -8451,14 +8420,13 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }
  // Keep setup inside Studio. The game must receive outside clicks so the dancer can return to idle.
  bool runSetup;
- void OpenRunSetup(){BeginReportRun();wardrobeConsent=false;wardrobeNotice="";cueConsent=false;EndCast();compatChoice=true;compatConsent=false;danceDetails=false;broadcastLevel=1;tryGroup=false;playerSyncResult=null;musicMode=1;packReturn="";CheckDances();runSetup=true;
+ void OpenRunSetup(){BeginReportRun();wardrobeConsent=false;wardrobeNotice="";cueConsent=false;EndCast();compatChoice=true;compatConsent=false;danceDetails=false;broadcastLevel=1;playerSyncResult=null;musicMode=1;packReturn="";CheckDances();runSetup=true;
 #if SOUNDTRACK_LAB
  PickRun(RunChoices.DefaultMode(work.Audio.Length>0));
 #endif
   }
  void CancelRunSetup(){
 #if SOUNDTRACK_LAB
- LeaveGroup();
  CloseSoundtrack();
 #endif
 
@@ -8627,7 +8595,6 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  int i=Array.BinarySearch(Score.Starts,at);return i<0?~i-1:i;
  }
  }
- bool tryGroup;
  void SyncPanel(SyncTrial test){
  long now=Environment.TickCount64;
  ImGui.Separator();Tint("GROUP REHEARSAL    /    Local simulation",Mint);
@@ -9402,9 +9369,18 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }
  if(labPhase==23)SetTimelineReadOnly();
  }
+ bool RunStartButton(int start){
+ JoinRow(156);
+ ImGui.BeginDisabled(start==0);
+ bool reset=StudioAction("Return to start",156);
+ ImGui.EndDisabled();
+ if(!reset)return false;
+ speedEdit=seekingSet=false;
+ head=windowStart=0;
+ return true;
+ }
  void ShowRun(){
 #if SOUNDTRACK_LAB
- if(groupSession!=null){GroupLobby();return;}
  if(RunChoicePanel())return;
 #endif
 
@@ -9420,6 +9396,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
 #endif
  Title("Run Motif Set",1.35f);Same();Tint(Fit(workName??"",W-8*s),Violet);
  Gap();Tint($"Start {Stamp(at)}   /   End {Stamp(work.Length)}",Mint);FocusItem("runStart");
+ if(RunStartButton(at))return;
  if(work.Moves.Any(m=>m.Range!=null))Tint("Saved dance trims apply automatically.",Mint);
  Sequence plan;
  try{plan=new Sequence(work,at,false,intervention,live,allowRanges);}
@@ -9442,9 +9419,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }
  if(!DanceRun||ImGui.CollapsingHeader("Rehearse without performing")){
 #endif
- if(prefs.ShowMovementLab)ImGui.Checkbox("Group sync test (local rehearsal only)",ref tryGroup);else tryGroup=false;
- if(tryGroup)ImGui.TextWrapped("Two simulated dancers follow your timeline. No network, Heels or game actions.");
- if(StudioAction("Rehearse",136)){try{var preview=new Sequence(work,at,true,intervention,live);if(tryGroup)preview.Trial=new SyncTrial(work,preview.UseRanges);StartSet(preview,at);}catch(InvalidOperationException ex){feedback=ex.Message;}runSetup=false;return;}
+ if(StudioAction("Rehearse",136)){try{var preview=new Sequence(work,at,true,intervention,live);StartSet(preview,at);}catch(InvalidOperationException ex){feedback=ex.Message;}runSetup=false;return;}
  FocusItem("runRehearse");Same();ImGui.TextWrapped("Local cue preview. No emotes or speed changes.");
 #if SOUNDTRACK_LAB
  }
@@ -9461,7 +9436,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  return;
  }
  if(compatChoice&&(!pi.InstalledPlugins.Any(x=>x.IsLoaded&&x.InternalName=="SimpleHeels")||!pi.GetIpcSubscriber<ushort,string>("LivePose.GetPose").HasFunction)){
- Tint("Enable Simple Heels and LivePose or choose Local or Motif Live.",Amber);return;
+ Tint("Enable Simple Heels and LivePose or choose Local.",Amber);return;
  }
  if(broadcast&&cast?.Ready!=true)return;
  Gap();ImGui.Separator();Gap();Tint("PERFORM    /    Other players may see your emotes",Amber);
@@ -9490,7 +9465,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  ){JoinRow(170);if(Btn("Use dance music"))musicMode=2;}
  Tint(musicMode==1?"Prepare with music off":musicMode==0?"Keep current music options":"Prepare with music on   /   Check sound sync with your partner",Mint);
  if(danceDetails)foreach(var pack in musicPacks)ImGui.TextWrapped(pack.Replace("%","%%"));
- ImGui.TextWrapped("Only recognized music switches change. PlayerSync may share mod sounds with eligible pairs. For streamed library music, choose Motif Live or Hybrid.");
+ ImGui.TextWrapped("Only recognized music switches change. PlayerSync may share mod sounds with eligible pairs.");
  }
  if((conflicts==0||missing)&&(danceIssues.Count>0||musicPacks.Count>0&&musicMode!=0)){
  ImGui.TextWrapped("Use a dedicated collection. Motif temporarily enables linked packs, selects options, raises priority and redraws you. Stop restores your settings.");
@@ -9519,10 +9494,6 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  ImGui.TextWrapped("For direct playback, choose Keep settings. To silence recognized music, prepare temporary pack settings.");
  else{
  if(danceIssues.Count>0&&!ImGui.CollapsingHeader("Perform with current mods"))return;
-#if SOUNDTRACK_LAB
- GroupOptions(plan,at);
- if(groupSession!=null)return;
-#endif
  if(StudioAction("Perform in game",190,true)){StartSet(plan,at);runSetup=false;return;}
  Same();ImGui.TextWrapped("Uses the active mod for each emote throughout the set.");
  }
@@ -9809,7 +9780,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  case 1:Library(true);break;
  case 4:Library(false);break;
  case 7:case 2:Fine(page==2);break;
- case 13:AboutPage();break;case 12:LivePage();break;case 5:Settings();break;
+ case 13:AboutPage();break;case 12:if(prefs.ShowMotifLive)LivePage();else Go(6);break;case 5:Settings();break;
  }
  }
  // Runs once per UI frame. Keep scan and import completion here. Do not wait on unfinished jobs.
@@ -9873,7 +9844,6 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(unloading)return;
  unloading=true;
 #if SOUNDTRACK_LAB
- LeaveGroup();
  Cleanup(StopObservingRedraw);
  Cleanup(()=>CloseSoundtrack(true));
 #endif

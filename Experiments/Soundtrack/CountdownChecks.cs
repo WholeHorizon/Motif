@@ -112,6 +112,67 @@ static class CountdownChecks {
         Check(!RunChoices.CanReturn(1,1,174,216,174,true,true));
         Check(!RunChoices.CanReturn(1,1,174,174,174,false,true));
         Check(!RunChoices.CanReturn(1,1,174,174,174,true,false));
+        // Reproduce both exits with a still-looping character. Never take
+        // over a different dance or compete with the PlayerSync stop request.
+        Check(DanceEnding.IdleEmote(0)==0&&DanceEnding.IdleEmote(7)==0);
+        ushort[] standing={91,92,107,108,218,219};
+        for(byte pose=1;pose<=standing.Length;pose++)Check(DanceEnding.IdleEmote(pose)==standing[pose-1]);
+        foreach(bool natural in new[]{false,true}){
+            var ending=new DanceEnding(7,216,natural);
+            Check(ending.StopTiming(7000)=="stopCue=none");
+            var clock=new PerformanceClock();
+            Check(clock.Begin(0,()=>true)&&clock.StartDue(6000));
+            Check(ending.Natural==natural&&ending.Check(7,216,true,false,7000,clock)==DanceEnding.Decision.Discard);
+            Check(clock.Stop(7000,()=>throw new Exception(),()=>{ending.RecordStop(7000);return true;}));
+            Check(ending.StopTiming(7350)=="stopAttempt=1 stopAgoMs=350");
+            Check(ending.Check(7,216,true,false,7349,clock)==DanceEnding.Decision.Wait);
+            Check(ending.Check(7,216,true,false,7350,clock)==DanceEnding.Decision.Finish);
+            Check(ending.Check(8,216,true,false,7350,clock)==DanceEnding.Decision.Discard);
+            Check(ending.Check(7,119,true,false,7350,clock)==DanceEnding.Decision.Discard);
+            Check(ending.Check(7,216,false,false,7350,clock)==DanceEnding.Decision.Discard);
+            Check(ending.Check(7,216,true,true,7350,clock)==DanceEnding.Decision.Discard);
+            Check(ending.Check(7,216,true,false,8500,clock)==DanceEnding.Decision.Discard);
+            Check(clock.Finish(8500));
+            ending=new DanceEnding(7,216,natural);
+            Check(clock.Begin(9000,()=>true)&&clock.StartDue(15000));
+            Check(!clock.Stop(15500,()=>throw new Exception(),()=>{ending.RecordStop(15500);return false;}));
+            Check(ending.Check(7,216,true,false,15900,clock)==DanceEnding.Decision.Wait);
+            Check(clock.RetryStop(15900,true,()=>{ending.RecordStop(15900);return true;})==PerformanceClock.StopResult.Accepted);
+            Check(ending.StopTiming(16250)=="stopAttempt=2 stopAgoMs=350");
+            Check(ending.Check(7,216,true,false,15901,clock)==DanceEnding.Decision.Wait);
+            Check(ending.Check(7,216,true,false,16250,clock)==DanceEnding.Decision.Finish);
+        }
+        Console.WriteLine("PASS manual and natural dance ending ownership, standing poses and stop cue timing");
+        // A shared stop can block the standing emote at +359 ms. A denied
+        // check must leave the original loop intact until XIV allows idle.
+        foreach(bool natural in new[]{true,false})
+        foreach(bool recovers in new[]{true,false}){
+            int dance=natural?119:216;
+            var clock=new PerformanceClock();
+            var ending=new DanceEnding(7,dance,natural);
+            int stopCues=0,requests=0,local=0,idleChecks=0;
+            Check(clock.Begin(0,()=>true)&&clock.StartDue(6000));
+            Check(!ending.DeferIdle(7000,clock)); // Dance only has no stop cue.
+            Check(clock.Stop(7000,()=>throw new Exception(),()=>{stopCues++;ending.RecordStop(7000);return true;}));
+            DanceEnding.Decision Tick(long now)=>ending.Check(7,dance,true,false,now,clock);
+            for(long now=7359;now<8500;now+=16){
+                if(Tick(now)!=DanceEnding.Decision.Finish)continue;
+                idleChecks++;
+                if(recovers&&now>=7800){requests++;break;}
+                if(!ending.DeferIdle(now,clock)){Check(now>=8400);local++;break;}
+                // Clamp the next sample at 100 ms before restoration.
+                Check(Tick(now+1)==(now+1<8400?DanceEnding.Decision.Wait:DanceEnding.Decision.Finish));
+                Check(ending.Check(8,dance,true,false,now+1,clock)==DanceEnding.Decision.Discard);
+                Check(ending.Check(7,174,true,false,now+1,clock)==DanceEnding.Decision.Discard);
+                Check(ending.Check(7,dance,false,false,now+1,clock)==DanceEnding.Decision.Discard);
+                Check(ending.Check(7,dance,true,true,now+1,clock)==DanceEnding.Decision.Discard);
+            }
+            Check(stopCues==1&&idleChecks is >1 and <=16);
+            Check(recovers?requests==1&&local==0:requests==0&&local==1);
+            Check(Tick(8500)==DanceEnding.Decision.Discard);
+            Check(clock.Finish(8500)&&!ending.DeferIdle(8501,clock));
+        }
+        Console.WriteLine("PASS shared idle deferral, actor and loop changes, bounded checks and unchanged redraw deadline");
         uint? setting=45;int writes=0;
         var effects=new EffectsVolume(()=>setting,value=>{setting=value;writes++;});
         Check(effects.Read()==45&&effects.Change(45)&&writes==0);

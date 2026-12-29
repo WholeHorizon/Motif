@@ -143,6 +143,7 @@ public static unsafe void RunChoices(string d,string root,bool live){
  ImGui.NewFrame();ImGui.SetNextWindowPos(new V(10,10));ImGui.SetNextWindowSize(new V(990,940));ImGui.Begin("Run");draw();ImGui.End();ImGui.Render();
  MediaCheck(ImGui.GetDrawData().TotalVtxCount>0,"run screen");
  }
+ p.prefs.ShowMotifLive=true;
  foreach(int mode in new[]{1,3,2,0}){
  p.permission=p.compatConsent=true;p.ChooseRunMode(mode);
  MediaCheck(p.RunMode==mode&&!p.permission&&!p.compatConsent,"consent reused");

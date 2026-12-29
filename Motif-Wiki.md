@@ -1,6 +1,6 @@
 # Motif user guide
 
-**0.12.0.7 · Alpha · By Cilian**
+**0.12.0.8 · Alpha · By Cilian**
 
 For a silent shared performance, enable **Watch PlayerSync uploads for this soundtrack** before preparing. The diagnostic report counts matching local upload starts and ends, shows the last reported duration and records local character rebuilds. A cached file may have no upload event. Ask listeners to check Transfers and confirm playback separately.
 
@@ -28,7 +28,7 @@ On Home, expand **Your first set** for a short walkthrough. **Continue editing**
 
 1. Unload Motif and copy your entire profile, including Music and Backups. Use the Alpha feed linked in the official release announcement once available. Disable the Pre-Alpha feed before adding Alpha in Dalamud’s custom plugin repositories. Install or update Motif, then check your sets before saving edits.
 2. For a manual development build, extract the **plugin ZIP** into a dedicated folder. Keep the files together. Add the extracted `Motif.dll` to Dalamud’s development plugin locations and enable the plugin. Avoid loading a second copy from the tester feed.
-3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.12.0.7. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
+3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.12.0.8. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
 4. Before changing versions, [back up your library](#backup-and-recovery). If you use a manual build, keep the last working folder until you verify the new one.
 
 ### Choose what you need
@@ -615,7 +615,7 @@ PlayerSync may share the dance mod's sound assets. Motif Live still carries your
 
 ### Prepare temporary pack settings
 
-**If you return to Review before playback**, look for **Set did not start** above the editor. It stays there until dismissed or you try again. A verification failure can identify an animation or sound path. Check which mod wins that path in Penumbra. For two variants on the same emote, try **Emote Replacements**. If preparation expired, prepare again and choose **Start prepared set** within two minutes. If restoration is pending, keep Penumbra enabled and wait for cleanup before retrying.
+**If you return to Review before playback**, look for **Set did not start** above the editor. It stays there until dismissed or you try again. A verification failure can identify an animation or sound path. Check which mod wins that path in Penumbra. For two variants on the same emote, try **Emote Replacements**. If preparation expired, prepare again and choose **Start prepared set** within two minutes. If restoration is pending, keep Penumbra enabled. Motif can leave a verified empty soundtrack folder in place. If cleanup still fails, save your set, copy diagnostics and restart XIV. Leave the temporary files intact.
 
 Use **Prepare temporary pack settings** if a linked dance is disabled or the wrong variant plays. Use a dedicated character collection. Stop dancing before you prepare. Everyone using that collection can be affected until Motif restores it.
 
@@ -917,6 +917,8 @@ Open **About Motif** below Settings to check the installed version, read the cre
 With thanks to Yuuki S., Sebastriel S., and anyone who has ever heard a song and been unable to stop themselves from moving.
 
 ## Release notes
+
+**0.12.0.8 Alpha** improves soundtrack recovery. If Windows keeps an empty PlayerSync soundtrack folder open, Motif can now prepare the next set in a fresh folder. Locked files and unresolved replacements still block cleanup.
 
 **0.12.0.7 Alpha** keeps the opening dance ready through standing pose changes during the countdown. Pose and Flower Shower can finish before the next movement. Motif allows a brief idle gap during a retry and reports more detail when playback stops.
 

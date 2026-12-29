@@ -100,6 +100,31 @@ static class PreparationChecks {
             }finally{File.SetAttributes(readOnly,FileAttributes.Normal);}
             p.RetryCleanup();Clean();
             Check(!p.CleanupBlocked&&p.Status.Contains("Cleanup complete"),"manual recovery");
+            // Windows can deny removal of a directory after every file has gone.
+            // Recreate both normal teardown and startup recovery on disposable data.
+            foreach(bool restart in new[]{false,true}){
+                p.Start(owner,Fake);Wait(()=>p.Ready);
+                string old=Path.GetDirectoryName(active.Values.First())!;
+                string keep=Path.Combine(old,"unknown.txt");
+                File.WriteAllText(keep,"keep");
+                File.SetAttributes(keep,FileAttributes.Hidden);
+                p.Stop("done");
+                Check(p.CleanupBlocked&&File.Exists(Path.Combine(root,"active"))&&File.ReadAllText(keep)=="keep","hidden files must block retirement");
+                File.Delete(keep);
+                File.SetAttributes(old,FileAttributes.ReadOnly);
+                try{
+                    reports.Clear();
+                    if(restart){p=Session();p.Report=(text,warning)=>reports.Add(text);p.Recover();}
+                    else p.RetryCleanup();
+                    Check(!p.Busy&&!p.CleanupBlocked&&!File.Exists(Path.Combine(root,"active")),"empty directory blocked preparation: "+p.Status);
+                    Check(!Directory.EnumerateFileSystemEntries(old).Any()&&File.GetAttributes(old).HasFlag(FileAttributes.ReadOnly),"leave folder permissions intact");
+                    Check(reports.Any(t=>t.Contains("empty")&&t.Contains("0x80131620"))&&!reports.Any(t=>t.Contains(mods)),"report empty directory without paths");
+                    p.Start(owner,Fake);Wait(()=>p.Ready);
+                    Check(Path.GetDirectoryName(active.Values.First())!=old,"use a fresh soundtrack folder");
+                    p.Stop("done");Check(!p.Busy,"second set closes normally");
+                }finally{if(Directory.Exists(old)){File.SetAttributes(old,FileAttributes.Normal);Directory.Delete(old);}}
+                Clean();
+            }
             p.Report=null!;
             string log=Path.Combine(root,"test.log");
             const string hash="A94A8FE5CCB19BA61C4C0873D391E987982FBBD3";

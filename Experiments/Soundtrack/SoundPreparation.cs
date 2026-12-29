@@ -179,6 +179,18 @@ sealed class SoundPreparation(string root,Func<Guid> context,Func<Guid,string,Di
             Stop(failure);
         }
     }
+    // Only the last, non-recursive directory removal is optional. Never
+    // change permissions, follow a link or abandon files we cannot inspect.
+    void RemovePublishedFolder(){
+        var dir=Published;
+        try{Directory.Delete(dir);}
+        catch(DirectoryNotFoundException){return;}
+        catch(Exception e) when(e is IOException or UnauthorizedAccessException){
+            if(File.GetAttributes(dir).HasFlag(FileAttributes.ReparsePoint)||
+               Directory.EnumerateFileSystemEntries(dir).Any())throw;
+            Report?.Invoke($"Left an empty temporary soundtrack folder in place (0x{e.HResult:X8}). The next soundtrack uses a new folder.",true);
+        }
+    }
     public void Stop(string message,bool wait=false){
         verifiedAt=sentAt=redrawnAt=null;pendingCue=null;CueStatus="";Ready=false;
         if(!restoring)stopReason=message;
@@ -219,7 +231,7 @@ sealed class SoundPreparation(string root,Func<Guid> context,Func<Guid,string,Di
                             }
                             File.Delete(ledger);
                         }
-                        Directory.Delete(Published);
+                        RemovePublishedFolder();
                     }
                     File.Delete(marker);
                 }

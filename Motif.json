@@ -2,12 +2,12 @@
   "Author": "Cilian",
   "Name": "Motif",
   "InternalName": "Motif",
-  "AssemblyVersion": "0.12.0.7",
+  "AssemblyVersion": "0.12.0.8",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
   "Punchline": "Every movement deserves a soundtrack.",
   "Description": "Choreograph dances, build timed sets and share soundtracks through PlayerSync. Open /motif to get started. Windows only.",
-  "Changelog": "0.12.0.7 Alpha. A change of standing pose during the countdown no longer stops the first dance. Pose and Flower Shower can finish before the next movement. Motif tolerates a brief idle gap during dance retries and logs more detail when a set stops.",
+  "Changelog": "0.12.0.8 Alpha. If Windows keeps an empty PlayerSync soundtrack folder open, Motif can now prepare the next set in a fresh folder. Locked files and unresolved replacements still block cleanup.",
   "Tags": [
     "music",
     "dance"

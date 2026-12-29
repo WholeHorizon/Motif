@@ -23,7 +23,7 @@ using Dalamud.Plugin.Services;
 using Dalamud.Game.Command;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-[assembly:System.Reflection.AssemblyVersion("0.12.0.7")]
+[assembly:System.Reflection.AssemblyVersion("0.12.0.8")]
 namespace Motif;
 // Scan results describe a file and its targets. Multiple race variants may refer to one physical file.
 // Keep per-user edits in MovementLink so a rescan cannot erase a nickname or explicit ID.
@@ -1849,6 +1849,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  string settingsTab="Appearance";
  bool announceUpdate,showChangelog;
  static readonly (string Title,string Detail)[] Releases=[
+ ("0.12.0.8   /   PlayerSync soundtrack cleanup","If Windows keeps an empty PlayerSync soundtrack folder open, Motif can now prepare the next set in a fresh folder. Locked files and unresolved replacements still block cleanup."),
  ("0.12.0.7   /   More reliable dance transitions","Standing pose changes during the countdown no longer cancel the opening dance. After Pose or Flower Shower returns to idle, the timeline continues to the next movement. Motif also allows a brief idle gap during retries and reports more detail when playback stops."),
  ("0.12.0.6   /   PlayerSync audio and dance endings","Choose SFX / Enhanced or BGM / Jingle in Run Set. Motif waits for XIV to allow idle after the music stops. Pose sharing and chat cues are remembered per Set. Enable Motif Live under Settings > Mods > Advanced. Group choreography is paused."),
  ("0.12.0.5   /   Movement editing and BGM Labs","Right-click a movement and choose Remove block. Trim preview checks the linked animation from idle. Movement controls are grouped by task. This version introduced the PlayerSync BGM test."),

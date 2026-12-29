@@ -20,6 +20,8 @@ All checks start unverified. Record pass, fail or blocked for each row, along wi
 - [ ] In Dance only and PlayerSync, let Pose and Flower Shower finish before a later movement. Verify the timeline continues and the next movement starts on time. Repeat with Stop during the idle gap and verify no further cues play.
 - [ ] With detailed cue logging enabled, repeat a transition from Pose into a looping dance. If XIV declines it, compare the retry events with the visible result. Check that switching to a different emote still interrupts the set.
 
+- [ ] After a blocked soundtrack cleanup, reopen Run Set. Check recovery, prepare and stop twice, and verify that existing sets, music and unrelated files are unchanged.
+
 ## Performer and listener
 
 - [ ] First host without sharing dance timing. Join with Watch & Listen. Confirm audio works and follow controls are absent. Switch pages, minimize and change listener volume. The listener stays connected and the performer volume stays independent.

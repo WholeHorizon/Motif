@@ -3,24 +3,24 @@
     "Author": "Cilian",
     "Name": "Motif",
     "InternalName": "Motif",
-    "AssemblyVersion": "0.12.0.2",
+    "AssemblyVersion": "0.12.0.3",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
     "Punchline": "Every movement deserves a soundtrack.",
     "Description": "Choreograph dances, build timed sets and share music with an audience in Motif Live. Open /motif to get started. Windows only.",
-    "Changelog": "0.12.0.2 Alpha. Motif now ends its final dance with a brief automove on/off command at completion or Stop. If you keep moving, use /automove off. Run Set names soundtrack blockers and lets you stop paused music in place.",
+    "Changelog": "0.12.0.3 Alpha. Stop and natural endings no longer trigger autorun. If others still see you dancing, take a step in XIV when safe. PlayerSync now shows preparation and cleanup errors together and offers Retry cleanup now.",
     "Tags": [
       "music",
       "dance"
     ],
     "IconUrl": "https://raw.githubusercontent.com/WholeHorizon/Motif/2c8a90790b4b3d03c47838ac95009f2e091f1ff1/icon.png",
     "RepoUrl": "https://github.com/WholeHorizon/Motif",
-    "DownloadLinkInstall": "https://github.com/WholeHorizon/Motif/releases/download/v0.12.0.2/Motif-0.12.0.2.zip",
-    "DownloadLinkUpdate": "https://github.com/WholeHorizon/Motif/releases/download/v0.12.0.2/Motif-0.12.0.2.zip",
-    "DownloadLinkTesting": "https://github.com/WholeHorizon/Motif/releases/download/v0.12.0.2/Motif-0.12.0.2.zip",
+    "DownloadLinkInstall": "https://github.com/WholeHorizon/Motif/releases/download/v0.12.0.3/Motif-0.12.0.3.zip",
+    "DownloadLinkUpdate": "https://github.com/WholeHorizon/Motif/releases/download/v0.12.0.3/Motif-0.12.0.3.zip",
+    "DownloadLinkTesting": "https://github.com/WholeHorizon/Motif/releases/download/v0.12.0.3/Motif-0.12.0.3.zip",
     "IsHide": false,
     "IsTestingExclusive": false,
-    "LastUpdate": "1798497207",
+    "LastUpdate": "1798502453",
     "DownloadCount": 0
   }
 ]

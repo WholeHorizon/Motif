@@ -35,7 +35,7 @@ static class CountdownChecks {
         var mixed=DanceCheck.Unique(new[]{216,174,103,174,999,0,65536,118},x=>x,id=>id==999);
         Check(string.Join(",",mixed)=="216,174,103,118");
         Check(DanceCheck.Unique(Array.Empty<int>(),x=>x,_=>false).Length==0);
-        var test=new DanceCheck();
+        var test=new DanceCheck((id,elapsed)=>id is 45 or 211&&elapsed>=1500);
         var hosts=new ushort[]{216,174,119,118};
         var sent=new System.Collections.Generic.List<ushort>();
         bool SendHost(ushort id){sent.Add(id);return true;}
@@ -66,6 +66,32 @@ static class CountdownChecks {
         test.Arm(2);test.Tick(0,0,true,216,SendHost);test.Tick(1,103,false,216,SendHost);
         Check(!test.Active&&sent.Count==8);
         Console.WriteLine("PASS automatic soundcheck, four hosts, interruption, timeout, decline and cancel");
+        foreach(ushort once in new ushort[]{45,211}){
+            sent.Clear();
+            test.Arm(2,8);
+            test.Tick(0,108,true,once,SendHost);
+            test.Tick(16,once,false,once,SendHost);
+            test.Tick(4298,0,true,once,SendHost);
+            test.Tick(4410,108,true,once,SendHost);
+            test.Tick(8015,0,true,once,SendHost);
+            Check(test.Active&&test.Index==0&&test.RemainingSeconds(8015)==1&&sent.Count==1);
+            test.Tick(8016,0,true,once,SendHost);
+            Check(test.Index==1&&sent.Count==1);
+            test.Tick(8017,108,true,216,SendHost);
+            test.Tick(8020,107,true,216,SendHost);
+            test.Tick(8030,216,false,216,SendHost);
+            Check(test.Active&&sent.Count==2&&sent[1]==216);
+            test.Tick(16030,216,false,216,SendHost);
+            Check(!test.Active&&test.Status.Contains("locally"));
+        }
+        foreach(var (id,delay,live) in new[]{(45,1499,0),(211,4298,77),(216,4300,108),(216,4300,0)}){
+            test.Arm(1,8);
+            test.Tick(0,0,true,(ushort)id,SendHost);
+            test.Tick(50,id,false,(ushort)id,SendHost);
+            test.Tick(50+delay,live,live is 0 or 108,(ushort)id,SendHost);
+            Check(!test.Active&&test.Status.Contains("interrupted"));
+        }
+        Console.WriteLine("PASS one-shot soundcheck holds, standing handoffs and manual cancellation");
         foreach(int seconds in new[]{1,2,4,8,15,23,30}){
             var clock=new PerformanceClock();int played=0;
             test.Arm(2,seconds);

@@ -1,6 +1,6 @@
 # Motif user guide
 
-**0.12.0.6 · Alpha · By Cilian**
+**0.12.0.7 · Alpha · By Cilian**
 
 For a silent shared performance, enable **Watch PlayerSync uploads for this soundtrack** before preparing. The diagnostic report counts matching local upload starts and ends, shows the last reported duration and records local character rebuilds. A cached file may have no upload event. Ask listeners to check Transfers and confirm playback separately.
 
@@ -28,7 +28,7 @@ On Home, expand **Your first set** for a short walkthrough. **Continue editing**
 
 1. Unload Motif and copy your entire profile, including Music and Backups. Use the Alpha feed linked in the official release announcement once available. Disable the Pre-Alpha feed before adding Alpha in Dalamud’s custom plugin repositories. Install or update Motif, then check your sets before saving edits.
 2. For a manual development build, extract the **plugin ZIP** into a dedicated folder. Keep the files together. Add the extracted `Motif.dll` to Dalamud’s development plugin locations and enable the plugin. Avoid loading a second copy from the tester feed.
-3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.12.0.6. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
+3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.12.0.7. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
 4. Before changing versions, [back up your library](#backup-and-recovery). If you use a manual build, keep the last working folder until you verify the new one.
 
 ### Choose what you need
@@ -564,6 +564,10 @@ The mini player shows elapsed and remaining time. Rehearsal and live playback al
 
 ### If you change or cancel a dance
 
+If **Pose** or **Flower Shower** has been active for at least 1.5 seconds when XIV returns to standing idle, Motif keeps the timeline running until the next cue. Canceling one of those emotes yourself can look the same to Motif. Use **Stop** to end the performance.
+
+For local playback or **Dance only**, choose how to handle other interruptions in **Review**. Shared PlayerSync performances use **Stop set**.
+
 | Setting | How to recover |
 |---|---|
 | Stop set | Music and cues stop. Choose a starting point and run again. |
@@ -571,7 +575,7 @@ The mini player shows elapsed and remaining time. Rehearsal and live playback al
 | Keep music, suspend cues | The song continues. Choose **Resume cues** when ready. |
 | Rejoin at next cue if idle | Motif tries once at the next cue. If another emote is active or the window passes, resume manually. |
 
-If XIV declines a dance, Motif tries up to two more times, 300 ms apart, while the cue is current. After three declines, use **Resume cues** in Studio or the Mini Player. Shared music keeps playing. Motif skips retries if the dance starts or you change emotes. Chat messages are never retried by this feature.
+If XIV declines a dance, Motif tries up to two more times, 300 ms apart, while the cue is current. A brief return to idle between attempts can give the next dance time to start. After three declines, use **Resume cues** in Studio or the Mini Player. Shared music keeps playing. Motif skips retries if the dance starts or you change emotes. Chat messages are never retried by this feature.
 
 Drag the bottom seek bar and release to jump. Motif selects the movement for that moment, including a held dance in a gap. For an enabled dance range, Motif also estimates the position inside the selected section using elapsed time and speed keys. Exact frame alignment is not guaranteed. **Stop** ends audio and future cues. At Stop or a natural ending, Motif tries to return its own dance to your standing pose. It does not turn on autorun. Have a listener check the result and take a step in XIV if they still see the dance.
 
@@ -595,7 +599,7 @@ Choose **Start soundcheck** while standing idle. Motif tries each distinct remai
 
 Other players can see the dances and may hear bundled mod sounds. Soundcheck skips chat cues and the set soundtrack. It gives PlayerSync a chance to transfer files. Ask a listener to confirm they see the intended dances before performing. If the final dance keeps looping, move in XIV to return to idle.
 
-Run Set stays open inside Studio while you click back into XIV. All 20 Change Pose variants and base chair, ground and bed idles allow preparation. Return to standing before launching from seated, resting, weapon or accessory poses. Standing idles #91, #92, #107, #108, #218 and #219 can remain active through launch. Stop active dances first. Use **Close Run Set** or **Cancel** to leave without starting.
+Run Set stays open inside Studio while you click back into XIV. All 20 Change Pose variants and base chair, ground and bed idles allow preparation. Return to standing before launching from seated, resting, weapon or accessory poses. Standing idles #91, #92, #107, #108, #218 and #219 can remain active through launch. A change between standing poses during the PlayerSync countdown is allowed. Stop active dances first. Use **Close Run Set** or **Cancel** to leave without starting.
 
 Rescan the Movement Library after updating. Open **Run set** and review the packs under bundled music. Choose **Silence music** (default), **Keep settings**, or, for a set without a soundtrack, **Use dance music**. These choices take effect when you **Prepare temporary pack settings**. Use a dedicated character collection. A music checkbox can also control related effects and animation timing for the whole pack.
 
@@ -860,7 +864,9 @@ The report contains up to 250 recent Motif events and version information. Motif
 
 **Playback reports an MMDeviceEnumeratorComObject cast error.** Version 0.6.8.7 automatically tries opening the default Windows playback device directly. Keep your existing music and try **Music Library → Play** again. If playback still fails, note the time and exact error. Check the Dalamud log for **Motif audio** to see whether the fallback ran.
 
-**A live set stops unexpectedly.** Search the Dalamud log for **Motif cue**. Entries show the playhead time in milliseconds, expected and observed emote IDs, and the interruption policy. During Emote Replacements, an idle reading starting within 1.5 seconds of the first confirmed dance gets up to 900 ms to recover. Later idle readings use 300 ms. A different nonzero emote still triggers the chosen policy immediately. Motif does not resend a cancelled dance.
+**A live set stops unexpectedly.** Open **Settings > Support > Diagnostics** and enable **Detailed cue logging for this session**. Repeat just the transition, click **Refresh preview** and check the last movement events before playback closed. Record the set time and whether you ran with PlayerSync, local audio or Dance only.
+
+For a looping dance, a brief idle reading usually has 300 ms to recover. With Emote Replacements, an idle reading that begins within 1.5 seconds of the first confirmed dance gets up to 900 ms. Motif does not restart a cancelled loop. For a movement that ends a few seconds in, use a longer Soundcheck to see how long it stays active.
 
 ### Send a useful bug report
 
@@ -911,6 +917,8 @@ Open **About Motif** below Settings to check the installed version, read the cre
 With thanks to Yuuki S., Sebastriel S., and anyone who has ever heard a song and been unable to stop themselves from moving.
 
 ## Release notes
+
+**0.12.0.7 Alpha** keeps the opening dance ready through standing pose changes during the countdown. Pose and Flower Shower can finish before the next movement. Motif allows a brief idle gap during a retry and reports more detail when playback stops.
 
 **0.12.0.6 Alpha** improves dance endings for paired viewers. Run Set remembers your PlayerSync channel and saves pose and cue choices per Set. Motif Live is opt-in. Group choreography is paused. To share a routine, export a single Set.
 

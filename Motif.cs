@@ -23,7 +23,7 @@ using Dalamud.Plugin.Services;
 using Dalamud.Game.Command;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-[assembly:System.Reflection.AssemblyVersion("0.12.0.6")]
+[assembly:System.Reflection.AssemblyVersion("0.12.0.7")]
 namespace Motif;
 // Scan results describe a file and its targets. Multiple race variants may refer to one physical file.
 // Keep per-user edits in MovementLink so a rescan cannot erase a nickname or explicit ID.
@@ -1849,6 +1849,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  string settingsTab="Appearance";
  bool announceUpdate,showChangelog;
  static readonly (string Title,string Detail)[] Releases=[
+ ("0.12.0.7   /   More reliable dance transitions","Standing pose changes during the countdown no longer cancel the opening dance. After Pose or Flower Shower returns to idle, the timeline continues to the next movement. Motif also allows a brief idle gap during retries and reports more detail when playback stops."),
  ("0.12.0.6   /   PlayerSync audio and dance endings","Choose SFX / Enhanced or BGM / Jingle in Run Set. Motif waits for XIV to allow idle after the music stops. Pose sharing and chat cues are remembered per Set. Enable Motif Live under Settings > Mods > Advanced. Group choreography is paused."),
  ("0.12.0.5   /   Movement editing and BGM Labs","Right-click a movement and choose Remove block. Trim preview checks the linked animation from idle. Movement controls are grouped by task. This version introduced the PlayerSync BGM test."),
  ("0.12.0.4   /   Run Set and timeline tools","Run Set opens PlayerSync for sets with songs and Dance Only otherwise. Motif plans emote replacements and highlights missing links with a rescan option. Timing tools are under the tracks. Right-click a movement for its menu. Undo restores removed blocks."),
@@ -4043,6 +4044,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  static readonly HashSet<int> PreparationPoses=[0,50,52,88,91,92,93,95,96,97,98,99,100,107,108,117,218,219,243,244,253,254,255,325];
  static bool PrepIdle(int id)=>PreparationPoses.Contains(id);
  static bool LaunchIdle(int id)=>id is 0 or 91 or 92 or 107 or 108 or 218 or 219;
+ // Pose and Flower Shower can end on their own. Avoid inferring this from
+ // a mod's length or loop metadata, and still honor an early cancellation.
+ static bool CanFinishStanding(int id,long elapsedMs)=>(id is 45 or 211)&&elapsedMs>=1500;
  const string StandFirst="Return to a normal standing pose before performing. Your preparation is still active.";
  LibraryItem[] nativeItems=[];
  readonly Dictionary<string,string> nativePaths=new(StringComparer.OrdinalIgnoreCase);
@@ -8630,12 +8634,12 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  public bool Suspended,Stopped,OpenMini;
  public string Status="Ready";
  int observed,prior;
- long pendingUntil,zeroSince=-1,firstConfirmed=-1;
+ long pendingUntil,zeroSince=-1,firstConfirmed=-1,confirmedAt;
  int idleLimit=300;
  public Action<string> Trace;public bool SlotStartup,Detailed;
  void Report(string kind,int at,int live,long now){
  if(Trace==null||Rehearsal)return;
- Trace($"{kind} | cue={Current+1} expected={Expected} live={live} idleMs={(zeroSince<0?0:now-zeroSince)}"+(Detailed?$" atMs={at} previous={observed} limitMs={idleLimit} policy={Policy}":""));
+ Trace($"{kind} | cue={Current+1} expected={Expected} live={live} idleMs={(zeroSince<0?0:now-zeroSince)} previous={observed} atMs={at} policy={Policy}"+(Detailed?$" limitMs={idleLimit} retries={retries}":""));
  }
  public readonly bool UseRanges;public Sequence(Routine set,int from,bool rehearsal,Intervention policy,int initial,bool ranges=true){UseRanges=ranges;
   Timeline=set;Stage=new(from);
@@ -8704,40 +8708,54 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  Resume(at,live);
  }
  if(!Rehearsal){
- if(retryAt!=0){
- if(live==Expected){
- retryAt=0;observed=live;zeroSince=-1;Status=Cues[Current].Name;
+ if(Waiting&&live==Expected){
+ pendingUntil=retryAt=0;observed=live;confirmedAt=now;zeroSince=-1;Status=Cues[Current].Name;
  if(Current==0&&firstConfirmed<0)firstConfirmed=now;
  Report("confirmed",at,live,now);
- }else if(live!=prior){
+ }else if(retryAt!=0){
+ // The previous emote can finish between attempts. Only retry while
+ // this cue is current, and never send over a different active emote.
+ if(live!=prior&&!LaunchIdle(live)){
+ Report("interruption while retrying",at,live,now);
  Interrupt("Movement changed while retrying emote "+Expected);return;
  }else if(at>=Cues[Current].At+Cues[Current].Length||Next<Cues.Length&&at>=Cues[Next].At){
- retryAt=0;Expected=0;Status="Missed dance ended";
+ Report("retry expired",at,live,now);
+ retryAt=0;Expected=0;observed=live;Status="Missed dance ended";
  }else{
  if(now<retryAt)return;
  retryAt=0;retries++;Report("retry",at,live,now);
  RequestDance(at,live,now,send);return;
  }
- }
- if(pendingUntil!=0){
- if(live==Expected){if(Current==0&&firstConfirmed<0)firstConfirmed=now;Report("confirmed",at,live,now);observed=live;pendingUntil=0;zeroSince=-1;}
- else if(live!=0&&live!=prior){Report("unexpected while waiting",at,live,now);Interrupt($"Manual emote detected ({Expected} to {live})");return;}
+ }else if(pendingUntil!=0){
+ if(live!=prior&&!LaunchIdle(live)){Report("unexpected while waiting",at,live,now);Interrupt($"Manual emote detected ({Expected} to {live})");return;}
  else if(now>=pendingUntil){Report("timeout",at,live,now);Interrupt("Emote "+Expected+" was not confirmed",true);return;}
  else return;
  }
  if(live!=observed){
- if(live==0&&Expected!=0){
+ // Preparation can capture a different standing pose from the one
+ // reported at launch. Keep the same rule while waiting between cues.
+ if(Expected==0){
+ if(live==0||LaunchIdle(observed)&&LaunchIdle(live))observed=live;
+ }else if(LaunchIdle(live)){
+ bool finishing=CanFinishStanding(Expected,(zeroSince<0?now:zeroSince)-confirmedAt);
+ if(live==0||finishing){
  if(zeroSince<0){
  zeroSince=now;
  // Only the first confirmed cue gets startup tolerance. Never retry a cancelled emote.
  idleLimit=SlotStartup&&Current==0&&firstConfirmed>=0&&now-firstConfirmed<1500?900:300;
  Report("idle",at,live,now);
  }
-  // Only bridge a brief idle frame when a different cue is already due.
- if(now-zeroSince<120&&Next<Cues.Length&&Cues[Next].At<=at&&at<Cues[Next].At+Cues[Next].Length&&Cues[Next].Id!=Expected){
+ // A short idle flicker can recover. A completed one-shot releases the
+ // movement without replaying it or moving the next cue forward.
+ if(finishing){
+ if(now-zeroSince<idleLimit&&(Next>=Cues.Length||at<Cues[Next].At))return;
+ Report("one-shot complete",at,live,now);
+ observed=live;Expected=0;zeroSince=-1;Status="Movement complete";
+ }else if(now-zeroSince<120&&Next<Cues.Length&&Cues[Next].At<=at&&at<Cues[Next].At+Cues[Next].Length&&Cues[Next].Id!=Expected){
  observed=0;zeroSince=-1;
  }else if(now-zeroSince<idleLimit)return;
- }else if(live==0){observed=0;}
+ }
+ }
  if(live!=observed){Report("interruption",at,live,now);Interrupt(live==0?$"Emote {observed} went idle for {now-zeroSince} ms":$"Movement changed from {observed} to {live}");return;}
  }else{if(zeroSince>=0)Report("recovered",at,live,now);zeroSince=-1;}
  }
@@ -8745,16 +8763,16 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  while(Next<Cues.Length&&Cues[Next].At+Cues[Next].Length<=at)Next++;
  if(Next>=Cues.Length||Cues[Next].At>at)return;
  Current=Next++;var m=Cues[Current];
- Expected=m.Id;Status=m.Name;Report("cue",at,live,now);
+ Expected=m.Id;Status=m.Name;confirmedAt=now;retries=0;Report("cue",at,live,now);
  if(Rehearsal||live==Expected)return;
- prior=live;retries=0;
+ prior=live;
  RequestDance(at,live,now,send);
  }
  void RequestDance(int at,int live,long now,Func<ushort,bool> send){
  var m=Cues[Current];
  try{
  if(!send((ushort)m.Id)){
- Report("declined",at,live,now);
+ Report(retries>=2?"declined after 3 attempts":"declined",at,live,now);
  if(retries>=2){Interrupt("Game declined emote "+m.Id+" after 3 attempts",true);return;}
  retryAt=now+300;
  Status=$"Emote {m.Id} declined. Retrying {retries+1}/2";

@@ -180,7 +180,7 @@ public sealed partial class Plugin {
         Tint($"{hosts} {(hosts==1?"dance":"dances")}   /   {total/60}:{total%60:00} plus loading time",Mint);
         ImGui.TextWrapped("Dances are visible in game. Pack sounds may play. Cancel the last dance in XIV.");
     }
-    readonly DanceCheck danceCheck=new();
+    readonly DanceCheck danceCheck=new(CanFinishStanding);
     Host CheckHost(int i)=>i==0?pendingPair.First:pendingPair.Used[i-1];
 
     Move[] checkList=[];

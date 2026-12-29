@@ -81,8 +81,8 @@ test('distribution plans isolate the Alpha and tester feeds without building', t
   };
   const old={InternalName:'Motif',AssemblyVersion:'0.7.4.7',
     IconUrl:'https://raw.githubusercontent.com/WholeHorizon/Motif-PreAlpha/main/icon.png'};
-  const base='https://github.com/WholeHorizon/Motif/releases/download/v0.12.0.6';
-  const candidate={...old,AssemblyVersion:'0.12.0.6',Changelog:'0.12.0.6 Alpha',IconUrl:'https://raw.githubusercontent.com/WholeHorizon/Motif/2c8a90790b4b3d03c47838ac95009f2e091f1ff1/icon.png'};
+  const base='https://github.com/WholeHorizon/Motif/releases/download/v0.12.0.7';
+  const candidate={...old,AssemblyVersion:'0.12.0.7',Changelog:'0.12.0.7 Alpha',IconUrl:'https://raw.githubusercontent.com/WholeHorizon/Motif/2c8a90790b4b3d03c47838ac95009f2e091f1ff1/icon.png'};
   const alpha=['-Channel','Alpha'];
   const preview=plan(old);
   assert.equal(preview.status,0,preview.stderr);
@@ -98,7 +98,7 @@ test('distribution plans isolate the Alpha and tester feeds without building', t
   const [feed]=JSON.parse(result.stdout);
   assert.equal(feed.RepoUrl,'https://github.com/WholeHorizon/Motif');
   for(const op of ['Install','Update','Testing'])
-    assert.equal(feed['DownloadLink'+op],base+'/Motif-0.12.0.6.zip');
+    assert.equal(feed['DownloadLink'+op],base+'/Motif-0.12.0.7.zip');
   assert.equal(fs.existsSync(path.join(dir,'dist')),false);
 });
 
@@ -108,6 +108,8 @@ test('Alpha metadata and user-facing version agree with the release preview',()=
   assert.equal(publicVersion('0.8.3.0'),'0.8.3');
   assert.equal(publicVersion('0.8.3.1'),'0.8.3.1');
   const version=publicVersion(manifest.AssemblyVersion);
+  assert.ok(manifest.Changelog.startsWith(manifest.AssemblyVersion+' Alpha'));
+  assert.ok(read('NOTICE.txt').includes('Motif-Source-v'+manifest.AssemblyVersion+'.zip'));
   assert.ok(read('Motif.cs').includes('By Cilian    /    Alpha    '));
   assert.ok(read('README.md').includes('Motif '+version+' Alpha'));
   for(const file of ['Motif-Wiki.md','Motif-Wiki.html']) assert.ok(read(file).includes(version+' · Alpha'));

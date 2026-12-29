@@ -16,6 +16,9 @@ All checks start unverified. Record pass, fail or blocked for each row, along wi
 - [ ] Check Review at narrow and wide window sizes. Seeking should work without dragging blocks, keys or markers out of position.
 - [ ] Enable automatic Mini Player. Rehearse stays in Studio. Perform opens the Mini Player only after the first confirmed dance. Restore Studio without restarting the set.
 - [ ] Interrupt the dance with another emote. Verify the selected Stop, Pause, Free or Rejoin behavior in separate runs. Stop and restore between runs. Confirm temporary replacements disappear and speed returns to normal.
+- [ ] Start a PlayerSync countdown from the middle of a set and let XIV settle into a different standing pose. Check that the first movement starts once. Repeat from the beginning.
+- [ ] In Dance only and PlayerSync, let Pose and Flower Shower finish before a later movement. Verify the timeline continues and the next movement starts on time. Repeat with Stop during the idle gap and verify no further cues play.
+- [ ] With detailed cue logging enabled, repeat a transition from Pose into a looping dance. If XIV declines it, compare the retry events with the visible result. Check that switching to a different emote still interrupts the set.
 
 ## Performer and listener
 

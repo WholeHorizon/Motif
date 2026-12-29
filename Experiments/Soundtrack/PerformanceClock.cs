@@ -234,7 +234,7 @@ sealed class SoundSlots<T> where T:class {
 
 // A local emote confirmation is evidence of playback only. Give paired
 // clients time to request each PAP, without claiming they received it.
-sealed class DanceCheck {
+sealed class DanceCheck(Func<int,long,bool> canFinishStanding) {
     // Input is already in playback order after the start offset and replacement mapping.
     public static T[] Unique<T>(T[] moves,Func<T,int> key,Func<int,bool> reserved){
         var seen=new System.Collections.Generic.HashSet<int>();
@@ -253,6 +253,7 @@ sealed class DanceCheck {
     public float Progress(long now)=>!Active?0f:
         (Index+(phase==Phase.Playing?1f-Math.Clamp(due-now,0L,hold)/(float)hold:0f))/count;
     int count,prior;
+    bool allowStanding;
     long due;
     enum Phase { Off, Ready, Waiting, Playing }
     Phase phase;
@@ -263,29 +264,33 @@ sealed class DanceCheck {
         if(seconds<MinSeconds||seconds>MaxSeconds)throw new ArgumentOutOfRangeException(nameof(seconds));
         hold=seconds*1000;
         if(hosts<1)throw new ArgumentOutOfRangeException(nameof(hosts));
-        count=hosts;Index=0;phase=Phase.Ready;Status="Ready to check the next dance.";
+        count=hosts;Index=0;allowStanding=false;phase=Phase.Ready;Status="Ready to check the next dance.";
     }
     public void Stop(string reason){phase=Phase.Off;Status=reason;}
     public void Tick(long now,int live,bool idle,ushort target,Func<ushort,bool> send){
         if(!Active)return;
         if(phase==Phase.Ready){
-            if(Index==0 ? !idle : live!=prior){Stop("Stand idle and restart soundcheck.");return;}
+            if(Index==0 ? !idle : live!=prior&&!(allowStanding&&idle)){Stop("Stand idle and restart soundcheck.");return;}
         }else if(phase==Phase.Waiting){
             if(live==target){
-                phase=Phase.Playing;due=now+hold;
+                phase=Phase.Playing;due=now+hold;prior=target;allowStanding=false;
                 Status=$"Dance {Index+1} of {count}";
-            }else if(now>=due||live!=prior&&live!=0)
+            }else if(now>=due||live!=prior&&live!=0&&!(allowStanding&&idle))
                 Stop($"Dance {Index+1} was unconfirmed. Check it manually.");
             return;
         }else{
-            if(live!=target){Stop("Dance interrupted. Check the remaining dances manually.");return;}
+            // A short emote can finish before the selected hold. Keep the full
+            // interval and accept standing pose changes through the handoff.
+            allowStanding=canFinishStanding(target,now-(due-hold));
+            if(live!=prior&&!(allowStanding&&idle)){Stop("Dance interrupted. Check the remaining dances manually.");return;}
+            prior=live;
             if(now<due)return;
             if(++Index==count){
                 Stop($"Checked {count} locally. Cancel the last dance in XIV and check listener transfers.");
                 return;
             }
             // Caller resolves the next host from the verified plan on the next tick.
-            phase=Phase.Ready;prior=live;return;
+            phase=Phase.Ready;return;
         }
         if(target==0||!send(target)){Stop($"Dance {Index+1} declined. Check it manually.");return;}
         phase=Phase.Waiting;prior=live;due=now+Timeout;

@@ -1,4 +1,4 @@
-# Motif 0.12.0.6 Alpha
+# Motif 0.12.0.7 Alpha
 
 <img src="icon.png" alt="Motif" width="96">
 
@@ -19,6 +19,8 @@ Motif is a Dalamud plugin for Final Fantasy XIV. Build a dance around one song, 
 4. Open **Run Set** to rehearse privately or use **Soundcheck** to preload dances for your audience. Review outgoing chat and emote cues before enabling them for a performance.
 
 ## Run Set in this Alpha
+
+A standing pose change during the PlayerSync countdown no longer cancels your first dance. If **Pose** or **Flower Shower** finishes before the next movement, the timeline keeps running. Use **Stop** to end the set.
 
 Choose **SFX / Enhanced** (priority 220) or **BGM / Jingle** before preparing. Motif remembers the last channel that reached Ready. Check the matching XIV volume on both PCs. At Stop or the natural ending, allow a moment for XIV to accept the return to idle after the soundtrack stops.
 

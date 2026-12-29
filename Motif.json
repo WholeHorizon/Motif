@@ -2,12 +2,12 @@
   "Author": "Cilian",
   "Name": "Motif",
   "InternalName": "Motif",
-  "AssemblyVersion": "0.12.0.6",
+  "AssemblyVersion": "0.12.0.7",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
   "Punchline": "Every movement deserves a soundtrack.",
   "Description": "Choreograph dances, build timed sets and share soundtracks through PlayerSync. Open /motif to get started. Windows only.",
-  "Changelog": "0.12.0.6 Alpha. PlayerSync now waits for XIV to allow idle on Stop and natural endings. Choose SFX / Enhanced or BGM / Jingle. Run Set remembers pose sharing and chat cues per Set. Enable Motif Live in Settings > Mods > Advanced. Group choreography is paused.",
+  "Changelog": "0.12.0.7 Alpha. A change of standing pose during the countdown no longer stops the first dance. Pose and Flower Shower can finish before the next movement. Motif tolerates a brief idle gap during dance retries and logs more detail when a set stops.",
   "Tags": [
     "music",
     "dance"

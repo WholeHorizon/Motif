@@ -23,7 +23,7 @@ using Dalamud.Plugin.Services;
 using Dalamud.Game.Command;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-[assembly:System.Reflection.AssemblyVersion("0.12.0.2")]
+[assembly:System.Reflection.AssemblyVersion("0.12.0.3")]
 namespace Motif;
 // Scan results describe a file and its targets. Multiple race variants may refer to one physical file.
 // Keep per-user edits in MovementLink so a rescan cannot erase a nickname or explicit ID.
@@ -435,7 +435,6 @@ public sealed partial class Plugin:IDalamudPlugin {
  // Loss of the local player ends any work that depends on its identity.
  unsafe void Tick(IFramework _){
 #if SOUNDTRACK_LAB
- VerifyEndMove();
  GroupTick();
  SoundtrackTick();
 #endif
@@ -1835,6 +1834,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  string settingsTab="Appearance";
  bool announceUpdate,showChangelog;
  static readonly (string Title,string Detail)[] Releases=[
+ ("0.12.0.3   /   Safer stops and soundtrack recovery","Stop and natural endings no longer trigger autorun. If others still see you dancing, take a step in XIV when safe. PlayerSync now shows preparation and cleanup errors together and offers Retry cleanup now."),
  ("0.12.0.2   /   Dance endings and soundtrack setup","Motif now ends its final dance with a brief automove on/off command at completion or Stop. If you keep moving, use /automove off. Run Set names soundtrack blockers and lets you stop paused music in place."),
  ("0.12.0.1   /   Spotlight tours and Home wave","Choose Tour this page in Music, Movements, Review or Studio. Quick Set, shared imports and group roles now have their own walkthroughs. The Home banner wave follows your colour theme."),
  ("0.12.0   /   Group choreography preview","Package named roles from saved sets with matching music and timing. Import your part as a separate draft. Ready up on an updated relay for a shared countdown. Stop Set now tries to end your dance in the editor too."),
@@ -8384,7 +8384,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  _=>"Music continues. Motif tries the next cue once if you are idle."});
  Gap();AutoMiniOption();
  Gap();Tint("TIMELINE",Mint);
- ImGui.TextWrapped("Gaps hold the last dance. Loop timing is estimated. Stop ends music and cues. Motif briefly switches automove on and off to end its dance.");
+ ImGui.TextWrapped("Gaps hold the last dance. Loop timing is estimated. Stop ends music and cues. If others still see you dancing, take a step in XIV when safe.");
  Gap();
  }
  // Keep setup inside Studio. The game must receive outside clicks so the dancer can return to idle.
@@ -9784,7 +9784,6 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(unloading)return;
  unloading=true;
 #if SOUNDTRACK_LAB
- VerifyEndMove();
  LeaveGroup();
  Cleanup(StopObservingRedraw);
  Cleanup(()=>CloseSoundtrack(true));

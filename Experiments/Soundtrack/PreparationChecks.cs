@@ -75,6 +75,32 @@ static class PreparationChecks {
             Check(p.Busy&&File.Exists(recoverySlot),"retain animation until Penumbra releases redirects");
             p.SlotsPending=()=>false;Wait(()=>!p.Busy);Clean();
             p.Start(owner,Fake);Wait(()=>p.Ready);current=Guid.NewGuid();Wait(()=>!p.Busy);Clean();current=owner;
+            p.Start(owner,Fake);Wait(()=>p.Ready);
+            var reports=new List<string>();
+            p.Report=(text,warning)=>reports.Add(text);
+            using(var held=File.OpenRead(active["sound/sfx/mtplay.scd"])){
+                conflict=true;
+                Wait(()=>!p.Ready);
+                conflict=false;
+                Check(p.Busy&&File.Exists(Path.Combine(root,"active")),"retain recovery while locked");
+                p.RetryCleanup();
+                Check(reports.Count==2&&reports[0].Contains("resolve")&&reports[1].Contains("in use")&&!reports.Any(t=>t.Contains(mods)),"both errors recorded once without paths");
+                Check(p.Status.Contains("resolve")&&p.Status.Contains("in use"),"show original failure alongside file lock: "+p.Status);
+            }
+            Wait(()=>!p.Busy);Clean();
+            Check(p.Status.Contains("resolve")&&!p.Status.Contains("Retrying"),"clear stale retry after recovery");
+            Check(reports.Count==3&&!p.CleanupBlocked,"automatic recovery reported");
+            p.Start(owner,Fake);Wait(()=>p.Ready);
+            var readOnly=active["sound/sfx/mtplay.scd"];
+            File.SetAttributes(readOnly,FileAttributes.ReadOnly);
+            try{
+                p.Stop("done");
+                Check(p.CleanupBlocked&&p.Status.Contains("Access denied")&&!p.Status.Contains("resolve"),"permission error on next run");
+                Check(File.ReadAllText(readOnly)=="test","preserve read-only asset");
+            }finally{File.SetAttributes(readOnly,FileAttributes.Normal);}
+            p.RetryCleanup();Clean();
+            Check(!p.CleanupBlocked&&p.Status.Contains("Cleanup complete"),"manual recovery");
+            p.Report=null!;
             string log=Path.Combine(root,"test.log");
             const string hash="A94A8FE5CCB19BA61C4C0873D391E987982FBBD3";
             string prefix="[INF] [MareSempiterne] [FileUp...anager]{2} [UploadUnverifiedFiles() uploading "+hash+"]: ";

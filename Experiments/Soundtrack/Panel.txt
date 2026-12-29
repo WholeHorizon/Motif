@@ -84,20 +84,6 @@ public sealed partial class Plugin {
     RunExperience experience;
     int finishedDance;
     ulong finishedActor;
-    readonly DanceStop endMove=new();
-    static unsafe bool AutoRunning()=>FFXIVClientStructs.FFXIV.Client.Game.Control.InputManager.IsAutoRunning();
-    void VerifyEndMove(){
-        if(!endMove.Pending)return;
-        try{
-            string result=endMove.Verify(objects.LocalPlayer?.GameObjectId??0,AutoRunning,SendStageChat);
-            var endMoveStatus="Automove check / "+result;
-            Diagnostic("Movement",endMoveStatus,result!="off");
-            if(result=="still active")message="Automove may still be active. Use /automove off.";
-        }catch(Exception){
-            message="Could not verify automove. Use /automove off.";
-            Diagnostic("Movement",message,true);
-        }
-    }
     unsafe void NoteFinish(Sequence run,bool natural=false){
         if(run==null||!RunChoices.NeedsFinish(run.Rehearsal,run.Expected,live))return;
         finishedDance=live;
@@ -112,11 +98,12 @@ public sealed partial class Plugin {
             Diagnostic("Movement",$"End dance skipped / expected={run.Expected} sent={run.LastSent} current={actor->EmoteController.EmoteId} mode={actor->Mode}",true);return;
         }
         run.LastSent=0;
+        // Never start autorun to cancel an emote. XIV can drop the paired stop.
         try{
-            var result=endMove.Pulse(finishedActor,AutoRunning,SendStageChat);
-            Diagnostic("Movement",$"Dance stop / natural={natural} emote={live} automove={result}",result!="sent");
+            actor->SetMode(CharacterModes.Normal,0);
+            Diagnostic("Movement",$"Local idle requested / natural={natural} emote={live}");
         }catch(Exception){
-            message="Could not confirm dance stop. If moving, use /automove off.";
+            message="Cancel the final dance in XIV.";
             Diagnostic("Movement",message,true);
         }
     }
@@ -412,6 +399,7 @@ public sealed partial class Plugin {
             soundPrep=new(Path.Combine(Path.GetDirectoryName(home),"SoundtrackLab"),
                 ()=>penApi.Context().Id,penApi.Add,penApi.Remove,penApi.Resolve,()=>redrawPlayer(),()=>penApi.Context().Folder);
             soundPrep.SlotsPending=()=>lab.Applied||File.Exists(Path.Combine(Path.GetDirectoryName(home),"motif-lab-recovery.json"));
+            soundPrep.Report=(text,warning)=>Diagnostic("PlayerSync",text,warning);
             soundPrep.Recover();
         }catch(Exception e){soundError=e.Message;soundPrep=null;}
     }
@@ -802,6 +790,11 @@ public sealed partial class Plugin {
                 return true;
             }
             Gap();
+            if(soundPrep.CleanupBlocked){
+                if(Btn("Retry cleanup now"))soundPrep.RetryCleanup();
+                if(soundPrep.CleanupBlocked)ImGui.TextWrapped("If this persists, copy diagnostics, save your set and restart XIV. Motif will retry cleanup on startup.");
+                return true;
+            }
             if(Btn(soundSlots.Bound?"Restore dances and soundtrack":soundPrep.Ready?"Restore soundtrack":"Cancel preparation"))CloseSoundtrack();
             return true;
         }

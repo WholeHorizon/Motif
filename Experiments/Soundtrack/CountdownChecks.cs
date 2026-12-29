@@ -97,24 +97,6 @@ static class CountdownChecks {
         }
         Check(RunChoices.NeedsFinish(false,174,174)&&!RunChoices.NeedsFinish(true,174,174));
         Check(!RunChoices.NeedsFinish(false,174,108)&&!RunChoices.NeedsFinish(false,0,0));
-        var pulse=new DanceStop();
-        string moveCommands="";
-        void Record(string cmd)=>moveCommands+=cmd+"|";
-        Check(pulse.Pulse(7,()=>true,Record)=="skipped"&&moveCommands=="");
-        Check(pulse.Pulse(7,()=>false,Record)=="sent"&&moveCommands=="/automove on|/automove off|");
-        Check(pulse.Verify(7,()=>false,Record)=="off"&&!pulse.Pending);
-        moveCommands="";
-        try{pulse.Pulse(7,()=>false,cmd=>{if(cmd.EndsWith("on"))throw new InvalidOperationException();Record(cmd);});}
-        catch(InvalidOperationException){}
-        Check(moveCommands=="/automove off|"&&pulse.Pending);
-        Check(pulse.Verify(7,()=>true,Record)=="still active"&&moveCommands=="/automove off|/automove off|");
-        pulse.Pulse(7,()=>false,Record);
-        Check(pulse.Verify(8,()=>true,_=>throw new Exception())=="cancelled");
-        Check(pulse.Pulse(0,()=>false,_=>throw new Exception())=="skipped");
-        pulse.Pulse(7,()=>false,Record);
-        Check(pulse.Pulse(7,()=>false,_=>throw new Exception())=="skipped");
-        bool autorun=true;
-        Check(pulse.Verify(7,()=>autorun,cmd=>{Check(cmd=="/automove off");autorun=false;})=="stopped"&&!autorun);
         // Stop on a confirmed Box Step replacement may end only the loop Motif sent.
         Check(RunChoices.NeedsFinish(false,173,173)&&RunChoices.CanReturn(7,7,173,173,173,true,true));
         Check(!RunChoices.CanReturn(7,7,173,173,108,true,true));

@@ -3,24 +3,24 @@
     "Author": "Cilian",
     "Name": "Motif",
     "InternalName": "Motif",
-    "AssemblyVersion": "0.12.0.9",
+    "AssemblyVersion": "0.12.0.10",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
     "Punchline": "Every movement deserves a soundtrack.",
     "Description": "Choreograph dances, build timed sets and share soundtracks through PlayerSync. Open /motif to get started. Windows only.",
-    "Changelog": "0.12.0.9 Alpha. Dance Only now stages temporary replacements inside the Penumbra mod folder. Optional animation upload monitoring separates local Soundcheck results from PlayerSync activity. Ask a listener to confirm playback.",
+    "Changelog": "0.12.0.10 Alpha. Prepared sets now stay ready for five minutes. Emote Bypass compatibility now covers replacement preparation, Soundcheck, individual dance tests and performances. Unlocked spare hosts are preferred. Diagnostics show the host, request method and local result.",
     "Tags": [
       "music",
       "dance"
     ],
     "IconUrl": "https://raw.githubusercontent.com/WholeHorizon/Motif/2c8a90790b4b3d03c47838ac95009f2e091f1ff1/icon.png",
     "RepoUrl": "https://github.com/WholeHorizon/Motif",
-    "DownloadLinkInstall": "https://github.com/WholeHorizon/Motif/releases/download/v0.12.0.9/Motif-0.12.0.9.zip",
-    "DownloadLinkUpdate": "https://github.com/WholeHorizon/Motif/releases/download/v0.12.0.9/Motif-0.12.0.9.zip",
-    "DownloadLinkTesting": "https://github.com/WholeHorizon/Motif/releases/download/v0.12.0.9/Motif-0.12.0.9.zip",
+    "DownloadLinkInstall": "https://github.com/WholeHorizon/Motif/releases/download/v0.12.0.10/Motif-0.12.0.10.zip",
+    "DownloadLinkUpdate": "https://github.com/WholeHorizon/Motif/releases/download/v0.12.0.10/Motif-0.12.0.10.zip",
+    "DownloadLinkTesting": "https://github.com/WholeHorizon/Motif/releases/download/v0.12.0.10/Motif-0.12.0.10.zip",
     "IsHide": false,
     "IsTestingExclusive": false,
-    "LastUpdate": "1798574181",
+    "LastUpdate": "1798577067",
     "DownloadCount": 0
   }
 ]

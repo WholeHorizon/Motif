@@ -759,9 +759,9 @@ public static unsafe void Journey(string root,string mode,string dll){
  void Right(Action draw){
  Frame(draw);Frame(draw,pt);io.AddMouseButtonEvent(1,true);Frame(draw,pt);io.AddMouseButtonEvent(1,false);Frame(draw,pt);Frame(draw);}
  x=100;Right(lane);x=9000;Right(lane);
- p.chosen=1;x=1500;Right(lane);Check(p.work.Moves.SequenceEqual(r.Moves.Skip(1)),"remove pointed movement");
+ p.chosen=1;x=1500;Right(lane);Check(p.work==r&&p.chosen==0,"right click selects without deleting");Hit(lane,"Remove block");Check(p.work.Moves.SequenceEqual(r.Moves.Skip(1)),"remove pointed movement");
  p.Travel(false);Check(p.work==r,"undo right-click removal");
- io.AddKeyEvent(ImGuiKey.ModShift,true);Right(lane);Hit(lane,"Copy dance");Check(p.copiedMovement==r.Moves[0]);
+ Right(lane);Hit(lane,"Copy dance");Check(p.copiedMovement==r.Moves[0]);
  x=3500;Right(lane);Hit(lane,"Paste dance here");Check(p.work.Moves[1].Id==216);
  x=1500;Right(lane);Hit(lane,"Duplicate after block");io.AddKeyEvent(ImGuiKey.ModShift,false);
  p.OpenSet(r);y=45;Right(lane);Check(p.cutIndex==0,"open trim");p.cutIndex=-1;
@@ -1262,7 +1262,15 @@ public static unsafe void Journey(string root,string mode,string dll){
  Hit(p.InspectBlock,"Advanced");Hit(p.InspectBlock,"Link dance");var name=widgets.First(x=>x.Name.Contains("###link")).Name;Hit(p.InspectBlock,name);
  Check(!string.IsNullOrEmpty(p.work.Moves[0].SourceKey));
  var linked=p.work;Hit(p.InspectBlock,"Relink");Check(p.work==linked&&widgets.Any(w=>w.Name.Contains("###link")),"reopen compatible links without changing the block");return;}
- if(mode=="blockRemove"||mode=="blockCopy"){Hit(p.InspectBlock,mode=="blockRemove"?"Remove block":"Copy block");Check(p.work.Moves.Length==(mode=="blockRemove"?2:4));}
+ if(mode=="blockRemove"||mode=="blockCopy"){
+ width=mode=="blockRemove"?290:950;
+ Frame(p.InspectBlock);
+ V Center(string name)=>widgets.Single(w=>w.Name==name).Center;
+ var replace=Center("Replace dance");var paste=Center("Paste over dance");
+ var copy=Center("Copy block");var remove=Center("Remove block");
+ Check(replace.X==copy.X&&paste.X==remove.X,"aligned block actions");
+ Check(width==290?replace.X==paste.X&&paste.Y>replace.Y:replace.Y==paste.Y&&copy.Y==remove.Y,"responsive block actions");
+ Hit(p.InspectBlock,mode=="blockRemove"?"Remove block":"Copy block");Check(p.work.Moves.Length==(mode=="blockRemove"?2:4));}
  else{
  Hit(p.InspectBlock,"Edit timing");
  if(mode=="blockLoop")p.editLoop=800;else if(mode=="blockAt")p.editAt=850;else p.editLength=700;
@@ -3092,6 +3100,8 @@ public static unsafe void Journey(string root,string mode,string dll){
  var seq=new Sequence(r with{Moves=[new(216,"Expired",-1000,1000)]},0,true,Intervention.Stop,0);Check(seq.Cues.Length==0);return;}
  if(mode=="previewProtection"){
  p.page=10;p.OpenSet(r);p.chosen=0;p.live=216;p.hearing=true;
+ Frame(()=>p.PosePanel(r.Moves[0] with{SourceKey="linked"}));
+ Check(widgets.Any(w=>w.Name=="Start in-game preview"),"linked preview must not attach to another dance on the same emote");
  Hit(()=>p.PosePanel(r.Moves[0]),"Preview current");Check(p.poseBlock==null&&p.poseNote.Contains("Stop"));p.hearing=false;return;}
  if(mode=="scheduledClick"){
  p.page=10;p.EditBooking(r.Id);p.club="First night";p.venue="Stage";

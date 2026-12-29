@@ -9,6 +9,19 @@ using System.Threading;
 using System.Buffers.Binary;
 
 static class SetBank {
+    // Only the two bundled, hash-checked Motif banks use this descriptor layout.
+    // SoundBasicDesc.BusNumber is the second byte of the first sound descriptor.
+    internal static byte[] Route(byte[] template,bool bgm){
+        if(!bgm)return template;
+        const int sound=0x120;
+        if(template.Length<sound+16||!template.AsSpan().StartsWith("SEDBSSCF"u8)||
+           BinaryPrimitives.ReadInt32LittleEndian(template.AsSpan(0x50))!=sound||
+           template[sound]!=1||template[sound+1]!=2)
+            throw new InvalidDataException("Unexpected soundtrack layout. Turn off the BGM test.");
+        var copy=(byte[])template.Clone();
+        copy[sound+1]=1;
+        return copy;
+    }
     // Use the local mix at its original sample rate. Each run owns its codec state.
     internal static byte[] Encode(string wav,CancellationToken token){
         token.ThrowIfCancellationRequested();

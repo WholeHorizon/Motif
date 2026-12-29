@@ -186,6 +186,20 @@ static class PreparationChecks {
             var baseline=File.ReadAllBytes("Assets/match.scd");
             var ogg=baseline.AsSpan(592+BitConverter.ToInt32(baseline,584),BitConverter.ToInt32(baseline,560)).ToArray();
             var expected=SetBank.Wrap(header,ogg,28000);
+            foreach(var template in new[]{header,baseline}){
+                var routed=SetBank.Route(template,true);
+                Check(routed[289]==1&&template[289]==2,"BGM must not change the shared SFX template");
+                routed[289]=2;
+                Check(routed.SequenceEqual(template)&&SetBank.Route(template,false).SequenceEqual(template),"preserve play and stop data");
+            }
+            var bgmBank=SetBank.Wrap(SetBank.Route(header,true),ogg,28000);
+            Check(bgmBank[289]==1,"rendered BGM bus");
+            bgmBank[289]=2;
+            Check(bgmBank.SequenceEqual(expected),"only bus changes in rendered bank");
+            foreach(var invalid in new[]{Array.Empty<byte>(),SetBank.Route(header,true),new byte[640]}){
+                try{SetBank.Route(invalid,true);throw new Exception("invalid BGM template accepted");}
+                catch(InvalidDataException){}
+            }
             Check(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(expected))==
                 "7D0D866B4E78FBC39A8619617C44773E8BE0DB9761F6AECDA8B2F80FA7CDDEC7","B preset match");
             foreach(var bad in new[]{ogg[..^1],Array.Empty<byte>(),new byte[50]}){

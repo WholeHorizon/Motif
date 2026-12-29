@@ -337,6 +337,7 @@ public sealed partial class Plugin {
         [Dalamud.IoC.PluginService]
         public Dalamud.Plugin.Services.IGameConfig Config{get;set;}
     }
+    bool tryBgm,preparedBgm;
     EffectsVolume effectsVolume;
     bool effectsFailed;
     void InitEffects(){
@@ -349,6 +350,11 @@ public sealed partial class Plugin {
         }catch{effectsVolume=null;}
     }
     void DrawEffects(bool compact){
+        if(soundPrep?.Busy==true&&preparedBgm){
+            Tint("Labs   /   BGM test",Amber);
+            ImGui.TextWrapped("Check XIV Background Music volume on both clients. Zone music may also play.");
+            return;
+        }
         if(!compact)ImGui.TextWrapped("PlayerSync music uses XIV Sound Effects. Each listener controls their own volume. You can mute BGM separately to remove background music.");
         if(effectsVolume?.Read() is not int level){
             ImGui.TextWrapped("Adjust Sound Effects in XIV System Configuration > Sound Settings.");return;
@@ -409,6 +415,7 @@ public sealed partial class Plugin {
         Diagnostic("PlayerSync",checkpoint+watch.Summary,current.State==UploadWatch.Phase.Unavailable);
     }
     void CloseSoundtrack(bool wait=false){
+        tryBgm=false;
         if(soundDraft!=null)TraceTransfer("Closing / ");
         if(soundClock.Active){
             StopPerformance();
@@ -749,9 +756,15 @@ public sealed partial class Plugin {
         if(playlist)Title(ready?"Soundtrack ready":"Prepare playlist",1.12f);else if(!ready||delayedSound)Title(ready?"Check and perform":"Prepare with PlayerSync",1.12f);else Title("Soundtrack ready",1.12f);
         int selected=playlist||head>=sourceSet.Length?0:head;
         Tint("Soundtrack start   /   "+Stamp(busy?soundFrom:selected),Mint);FocusItem("runStart");
-        bool volumeOpen=ImGui.CollapsingHeader("Sound Effects volume");FocusItem("effects");
+        if(!busy&&ImGui.CollapsingHeader("Labs   /   PlayerSync audio")){
+            ImGui.Checkbox("Test BGM for the next soundtrack",ref tryBgm);
+            ImGui.TextWrapped("Experimental. Both players should check Background Music volume. Compare with Sound Effects using the same set. No volume settings change automatically.");
+        }
+        bool bgm=busy?preparedBgm:tryBgm;
+        if(bgm)Tint("Labs   /   BGM test   /   Check Background Music volume on both clients.",Amber);
+        bool volumeOpen=!bgm&&ImGui.CollapsingHeader("Sound Effects volume");FocusItem("effects");
         if(volumeOpen)DrawEffects(false);
-        else if(effectsVolume?.Read()==0)Tint("Sound Effects volume is zero.",Amber);
+        else if(!bgm&&effectsVolume?.Read()==0)Tint("Sound Effects volume is zero.",Amber);
         if(busy){
             if(soundPrep.CleanupBlocked)RunWarning(soundPrep.Status);
             else if(!soundPrep.Ready)ImGui.TextWrapped(soundPrep.Status.Replace("%","%%"));
@@ -839,13 +852,16 @@ public sealed partial class Plugin {
                     soundDraft=sourceSet;
                     Diagnostic("PlayerSync",observeUploads?"Upload monitoring requested":"Upload monitoring off",false,soundFrom);
                     Diagnostic("PlayerSync",preload?$"Preparing soundtrack with {soundClock.Seconds}s countdown":"Soundtrack preparation requested",false,soundFrom);
+                    preparedBgm=bgm;
+                    tryBgm=false;
+                    Diagnostic("PlayerSync",bgm?"Labs soundtrack requested on BGM bus":"Soundtrack requested on SFX bus",false,soundFrom);
                     soundPrep.Start(ctx.Id,(folder,ct)=>{
-                        SetBank.Render(snapshot,library,folder,SoundAssets.Header,ct);
+                        SetBank.Render(snapshot,library,folder,SetBank.Route(SoundAssets.Header,bgm),ct);
                         ct.ThrowIfCancellationRequested();
                         File.WriteAllBytes(Path.Combine(folder,"beam.tmb"),preload?PreloadCue.Build(SoundAssets.Beam,cueFrame):SoundAssets.Beam);
                         File.WriteAllBytes(Path.Combine(folder,"smirk.tmb"),SoundAssets.Smirk);
 
-                        File.WriteAllBytes(Path.Combine(folder,"match.scd"),SoundAssets.Stop);
+                        File.WriteAllBytes(Path.Combine(folder,"match.scd"),SetBank.Route(SoundAssets.Stop,bgm));
                     },observeUploads?Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"XIVLauncher","dalamud.log"):null,preload?TryPreloadBeam:null);
                     planOnReady=!playlist&&preload;
                     return true;

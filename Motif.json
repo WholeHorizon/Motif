@@ -2,12 +2,12 @@
   "Author": "Cilian",
   "Name": "Motif",
   "InternalName": "Motif",
-  "AssemblyVersion": "0.12.0.4",
+  "AssemblyVersion": "0.12.0.5",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
   "Punchline": "Every movement deserves a soundtrack.",
   "Description": "Choreograph dances, build timed sets and share music with an audience in Motif Live. Open /motif to get started. Windows only.",
-  "Changelog": "0.12.0.4 Alpha. Run Set opens PlayerSync for sets with songs and Dance Only otherwise. Motif plans emote replacements and highlights missing links with a rescan option. Timing tools are under the tracks. Right-click a movement to remove it, Shift + right-click for its menu, or Undo to restore it.",
+  "Changelog": "0.12.0.5 Alpha. Right-click a movement and choose Remove block. Trim preview checks the linked animation from idle. Movement controls are grouped by task. Try the optional PlayerSync BGM test under Labs during soundtrack preparation.",
   "Tags": [
     "music",
     "dance"

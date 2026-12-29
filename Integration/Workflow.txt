@@ -131,7 +131,36 @@ public static void PreviewWorkflow(string root){
  p.PoseTick(exit=="changed"?42:exit=="idle"?0:move.Id,exit=="actor"?88:77,now);
  MediaCheck(p.poseBlock==null&&!p.pose.Playing&&p.poseNote!="","release "+exit);p.visible=true;
  }
+ p.live=0;p.BeginPose(move with{SourceKey="missing"});
+ MediaCheck(p.poseBlock==null,"missing linked dance must not start the active emote");
  p.live=42;p.BeginPose(move);MediaCheck(p.poseBlock==null,"foreign emote");
+ using var source=MakeBee(Directory.CreateDirectory(Path.Combine(root,"packs")).FullName);
+ var api=(MockRedirect)source.penApi;
+ p.penApi=api;p.lab=source.lab;
+ var item=source.beeB;var linked=move with{SourceKey=item.Key};
+ p.library=[item];p.links[item.Key]=new(216,"",2,true);
+ p.work=p.work with{Moves=[linked]};p.chosen=0;
+ int sent=0,redraws=0;
+ p.redrawPlayer=()=>redraws++;
+ p.previewSend=id=>{sent++;return id==216;};
+ void Begin(){p.live=0;p.BeginPose(linked);}
+ void Step(int ms,int id=0){long now=p.poseStarted+ms;p.poseSeen=now;p.PoseTick(id,77,now);}
+ p.live=216;p.BeginPose(linked);MediaCheck(p.poseBlock==null&&p.poseNote.Contains("idle"),"same emote requires idle");
+ p.live=0;p.BeginPose(linked with{Id=65535});MediaCheck(p.poseBlock==null,"unsupported host");
+ p.BeginPose(linked with{Id=119});MediaCheck(p.poseBlock==null,"different loop");
+ p.links[item.Key]=new(103,"",2,true);Begin();MediaCheck(p.poseBlock==null,"changed mapping");p.links[item.Key]=new(216,"",2,true);
+ Begin();Step(1);p.LabTick(p.poseStarted+50,true);Step(100);
+ MediaCheck(sent==0&&redraws==1&&api.Map.Count==1&&api.Map.Single().Value==item.Source.File,"only linked loop while redrawing");
+ Step(3600);Step(1);MediaCheck(sent==1&&p.poseBlock==linked,"request selected dance after redraw");
+ p.ReleasePose();MediaCheck(api.Map.Count==0&&redraws==2,"restore prior binding");
+ Begin();Step(1,216);MediaCheck(p.poseBlock==null&&sent==1,"unexpected emote during preparation");
+ Begin();api.Collection=Guid.NewGuid();Step(1);MediaCheck(p.poseBlock==null,"collection changed");
+ Begin();api.badResolve=true;Step(10);Step(3010);MediaCheck(p.poseBlock==null&&sent==1,"unverified redirect");
+ api.badResolve=false;Begin();p.RestoreLab("Closing");MediaCheck(p.poseBlock==null&&!p.lab.Applied,"external cleanup");
+ Begin();api.failRemove=true;p.ReleasePose();MediaCheck(p.lab.Applied,"cleanup pending");api.failRemove=false;p.LabTick(long.MaxValue,true);
+ api.Map[item.Source.Paths[0]]=item.Source.File;Begin();Step(1);MediaCheck(sent==2&&!p.poseRedirect,"matching binding needs no override");p.ReleasePose();
+ Begin();api.Map.Clear();Step(1);MediaCheck(sent==2&&p.poseBlock==null,"binding changed before dispatch");
+ p.work=p.work with{Moves=[move]};
  p.rateActor=99;p.rateActive=p.setSpeed=true;p.RateTick();
  MediaCheck(!p.rateActive&&!p.setSpeed&&p.rateNote.Contains("unavailable"),"changed actor");
 }

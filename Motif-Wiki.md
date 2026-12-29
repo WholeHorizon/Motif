@@ -1,6 +1,6 @@
 # Motif user guide
 
-**0.12.0.4 · Alpha · By Cilian**
+**0.12.0.5 · Alpha · By Cilian**
 
 For a silent shared performance, enable **Watch PlayerSync uploads for this soundtrack** before preparing. The diagnostic report counts matching local upload starts and ends, shows the last reported duration and records local character rebuilds. A cached file may have no upload event. Ask listeners to check Transfers and confirm playback separately.
 
@@ -28,7 +28,7 @@ On Home, expand **Your first set** for a short walkthrough. **Continue editing**
 
 1. Unload Motif and copy your entire profile, including Music and Backups. Use the Alpha feed linked in the official release announcement once available. Disable the Pre-Alpha feed before adding Alpha in Dalamud’s custom plugin repositories. Install or update Motif, then check your sets before saving edits.
 2. For a manual development build, extract the **plugin ZIP** into a dedicated folder. Keep the files together. Add the extracted `Motif.dll` to Dalamud’s development plugin locations and enable the plugin. Avoid loading a second copy from the tester feed.
-3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.12.0.4. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
+3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.12.0.5. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
 4. Before changing versions, [back up your library](#backup-and-recovery). If you use a manual build, keep the last working folder until you verify the new one.
 
 ### Choose what you need
@@ -261,7 +261,7 @@ On **Motif Sets**, click **Delete** on the card. Check its name and the number o
 
 Right-click a song on the editable timeline or its row in the Music tab running order to trim that occurrence. The original audio file stays unchanged. Use **+ Cue** beside **+ Wardrobe** to add a timed command. Hover over a colored cue marker to read the full command, click the marker to edit it or drag it to change its time. Click the text beside a marker to add a separate cue there. Turn off **Snap** for closely spaced cues.
 
-Right-click a movement block to remove it. Undo restores it. Shift + right-click opens the menu to copy, paste, duplicate or replace a movement. **Replace dance** and **Paste dance here** keep the block start, duration and expressions, reset the source range and use fixed duration. The clipboard holds one dance during this session. Undo with Ctrl+Z and redo with Ctrl+Y or Ctrl+Shift+Z when the editor has focus. Under **More**, hide the empty chat cue lane to save space. Show it again to add the first cue.
+Right-click a movement block to copy, paste, duplicate, replace or remove it. Choose **Remove block** to delete it. Undo restores it. **Replace dance** and **Paste dance here** keep the block start, duration and expressions, reset the source range and use fixed duration. The clipboard holds one dance during this session. Undo with Ctrl+Z and redo with Ctrl+Y or Ctrl+Shift+Z when the editor has focus. Under **More**, hide the empty chat cue lane to save space. Show it again to add the first cue.
 
 ### Choose a layout
 
@@ -379,13 +379,13 @@ Choose the control that matches the edit you want.
 Save your set before previewing. Preview uses the currently active in-game replacement for the selected emote. It does not prepare Emote Replacements. If several mods share an emote, first activate the intended one in your character’s Penumbra collection.
 
 1. Stop audio playback and restore any prepared slots. Open **Movements**, select a supported block and choose **Trim dance**.
-2. Choose **Start in-game preview** from idle. This requests a real emote that others may see. If the correct emote is already running, choose **Preview current dance**. Wait for the intro to finish and the live loop length to appear.
+2. Choose **Start in-game preview** from idle. Motif verifies the linked animation and temporarily redirects its loop if needed. Stay idle through the redraw. Other players may see the emote. Unlinked blocks use the active emote and can preview a dance already in progress. Wait for the intro to finish and the live loop length to appear.
 3. Drag the lower part of the scrub strip until you see the first pose you want. Use **− 1/30 s** or **+ 1/30 s** for small adjustments. These are time steps, independent of the source frame rate. Choose **Set In**.
 4. Move to the end of the section and choose **Set Out**. The end is exclusive. Leave at least 250 ms between the two points. **Full loop** resets the draft to the entire live loop.
 5. Choose **Loop selection** to preview at the selected speed. Choose **Hold pose** or drag the strip to pause. This preview does not follow the song or set speed keys.
 6. Choose **Apply range**, then **Save**. Choose **Cancel** instead to discard the draft. **Release pose** leaves the draft open and lets the emote continue. Cancel the emote in XIV to stop dancing.
 
-The hold is local. Other players may see the ordinary dance. Closing the editor, changing emotes or reaching the two-minute limit releases the hold. You can restart preview from the same panel. If the wrong dance appears, release it and check the active replacement before applying the range.
+The hold is local. Other players may see the ordinary dance. Closing the editor, changing emotes or reaching the two-minute limit releases the hold. You can restart preview from the same panel. Releasing the preview removes its temporary override. If verification fails, rescan the Movement Library and relink the block under **Advanced**.
 
 Saved dance trims apply automatically when performing. Clear a trim in the editor to play the full loop again.
 
@@ -531,7 +531,9 @@ If two packs compete for a supported dance loop, Motif tries the selected file o
 
 ### PlayerSync soundtrack volume
 
-The PlayerSync soundtrack plays through **XIV Sound Effects**. On both the performer and listener PCs, open **System Configuration > Sound Settings** and make sure **Sound Effects** is unmuted and turned up. Each person can lower or mute **BGM** separately to keep background music out of the performance. The existing automatic BGM fade still works when BGM is on.
+**Labs / PlayerSync audio** is an optional test in Run Set and playlist preparation. Check **Test BGM for the next soundtrack** before preparing. The host selects the route once. The listener needs no switch. With low volume, compare the same song twice. Try changing Background Music and Sound Effects separately on each client and restore your levels afterward. Check whether other effects interrupt the music and whether Stop ends it for both players. The experiment does not mute zone music. Prepare again without the checkbox to return to SFX.
+
+By default the PlayerSync soundtrack plays through **XIV Sound Effects**. On both the performer and listener PCs, open **System Configuration > Sound Settings** and make sure **Sound Effects** is unmuted and turned up. Each person can lower or mute **BGM** separately to keep background music out of the performance. The existing automatic BGM fade still works when BGM is on.
 
 In Motif, use **XIV Sound Effects** in **Soundtrack Readiness** or the performance controls. Moving this slider changes the local game volume for **all sound effects** and the setting stays in place after Stop. It leaves the mute switch alone. Listeners without Motif can use XIV directly.
 

@@ -23,7 +23,7 @@ using Dalamud.Plugin.Services;
 using Dalamud.Game.Command;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-[assembly:System.Reflection.AssemblyVersion("0.12.0.4")]
+[assembly:System.Reflection.AssemblyVersion("0.12.0.5")]
 namespace Motif;
 // Scan results describe a file and its targets. Multiple race variants may refer to one physical file.
 // Keep per-user edits in MovementLink so a rescan cannot erase a nickname or explicit ID.
@@ -1834,7 +1834,8 @@ public sealed partial class Plugin:IDalamudPlugin {
  string settingsTab="Appearance";
  bool announceUpdate,showChangelog;
  static readonly (string Title,string Detail)[] Releases=[
- ("0.12.0.4   /   Run Set and timeline tools","Run Set opens PlayerSync for sets with songs and Dance Only otherwise. Motif plans emote replacements and highlights missing links with a rescan option. Timing tools are under the tracks. Right-click a movement to remove it, Shift + right-click for its menu, or Undo to restore it."),
+ ("0.12.0.5   /   Movement editing and BGM Labs","Right-click a movement and choose Remove block. Trim preview checks the linked animation from idle. Movement controls are grouped by task. Try the optional PlayerSync BGM test under Labs during soundtrack preparation."),
+ ("0.12.0.4   /   Run Set and timeline tools","Run Set opens PlayerSync for sets with songs and Dance Only otherwise. Motif plans emote replacements and highlights missing links with a rescan option. Timing tools are under the tracks. Right-click a movement for its menu. Undo restores removed blocks."),
  ("0.12.0.3   /   Safer stops and soundtrack recovery","Stop and natural endings no longer trigger autorun. If others still see you dancing, take a step in XIV when safe. PlayerSync now shows preparation and cleanup errors together and offers Retry cleanup now."),
  ("0.12.0.2   /   Dance endings and soundtrack setup","Motif now ends its final dance with a brief automove on/off command at completion or Stop. If you keep moving, use /automove off. Run Set names soundtrack blockers and lets you stop paused music in place."),
  ("0.12.0.1   /   Spotlight tours and Home wave","Choose Tour this page in Music, Movements, Review or Studio. Quick Set, shared imports and group roles now have their own walkthroughs. The Home banner wave follows your colour theme."),
@@ -3976,6 +3977,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  try{lab.Load();if(lab.Applied){beeView=true;labInfo="Recovery pending.";}}catch(Exception e){labInfo=e.Message;}
  }
  void RestoreLab(string reason){
+ if(poseRedirect){poseRedirect=false;ReleasePose(reason);}
 #if SOUNDTRACK_LAB
  ResetCheck();
 #endif
@@ -4073,7 +4075,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  void LabTick(long now,bool loggedIn){if(PairMode){if(!visible||page!=10||(!loggedIn&&labPhase!=11)){RestoreLab("Set unavailable.");return;}if(pairLive&&(!hearing||sequence==null)){RestoreLab("Slot playback ended. "+feedback);return;}}
  if(lab==null)return;
  if(labPhase==0){
- if(lab.Applied&&now>=nextRetry)RestoreLab("Retrying cleanup.");
+ if(lab.Applied&&!poseRedirect&&now>=nextRetry)RestoreLab("Retrying cleanup.");
  return;}
  if(labPhase>=20){PackTick(now,loggedIn);return;}
  if(labPhase>=10){SlotTick(now,loggedIn);return;}if(!loggedIn||!visible||page!=9||!beeView){RestoreLab("Test ended.");return;}
@@ -4898,15 +4900,45 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  long poseStarted,poseSeen;
  nint poseActor;
  string poseNote="";
+ bool poseRedirect;
+ long poseReady;
+ Dictionary<string,string> posePaths;
+ Guid poseCollection;
  void ReleasePose(string note=""){
+ posePaths=null;poseReady=0;
+ if(poseRedirect){
+ poseRedirect=false;
+ RestoreLab("Trim preview ended.");
+ if(lab.Applied)note=lab.Status;
+ }
  if(poseBlock!=null)blocked=live;
  railPending=false;poseBlock=null;poseRequest=poseMatched=pose.Playing=false;poseActor=0;poseNote=note;
  }
  void BeginPose(Move m){
  if(hearing||playing!=null||PairMode||rateActive||labPhase!=0||lab?.Applied==true){poseNote="Stop playback and restore lab settings first.";return;}
- if(live!=0&&live!=m.Id){poseNote="Cancel your current emote first.";return;}
+ bool linked=!string.IsNullOrWhiteSpace(m.SourceKey);
+ if(live!=0&&(live!=m.Id||linked)){poseNote="Cancel your current emote and return to idle first.";return;}
  poseActor=objects?.LocalPlayer?.Address??0;if(poseActor==0){poseNote="No local player.";return;}
  poseStarted=poseSeen=Environment.TickCount64;poseRequest=live==0;poseMatched=false;
+ if(linked){
+ try{
+ var matches=LibraryItems().Where(i=>i.Key==m.SourceKey).Take(2).ToArray();
+ if(matches.Length!=1)throw new IOException("Rescan the Movement Library and relink this block.");
+ var item=matches[0];
+ var host=Native(m.Id)??throw new IOException("This emote has no supported preview loop.");
+ var paths=Bases(item,host);
+ if(paths.Length==0||EffectiveId(item)!=m.Id)throw new IOException("No compatible loop. Rescan and relink this block.");
+ var ctx=penApi.Context();
+ CheckPap(ctx.Folder,item.Source.File);
+ poseCollection=ctx.Id;
+ posePaths=paths.ToDictionary(k=>Dest(k,host),_=>item.Source.File);
+ SongbirdStarts(posePaths,paths,host,item,item.Source.File);
+ if(!lab.Matches(posePaths)){
+ poseRedirect=true;
+ lab.Apply(ctx.Id,posePaths);
+ }
+ }catch(Exception e){ReleasePose(e.Message);return;}
+ }
  pose.Duration=0;pose.Playing=false;pose.Position=Math.Max(0,danceStart);poseBlock=m;poseNote="Waiting for the dance loop...";
  }
  void PoseTick(int observed,nint actor,long now){
@@ -4914,6 +4946,22 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  live=observed;
  if(!visible||page!=10||actor!=poseActor||now-poseSeen>500||playing!=null||PairMode||rateActive||labPhase!=0||work==null||chosen<0||chosen>=work.Moves.Length||!ReferenceEquals(work.Moves[chosen],m)){ReleasePose("Preview closed.");return;}
  if(now-poseStarted>120000){ReleasePose("Two-minute preview ended.");return;}
+ if(posePaths!=null&&!poseMatched){
+ try{
+ if(penApi.Context().Id!=poseCollection)throw new IOException("Collection changed. Restart preview.");
+ if(poseRequest&&observed!=0)throw new IOException("Return to idle and restart preview.");
+ if(poseReady>now)return;
+ if(!lab.Matches(posePaths)){
+ if(now-poseStarted<3000&&poseRedirect)return;
+ throw new IOException("Could not verify the selected dance. Rescan and relink this block.");
+ }
+ if(poseRedirect&&poseReady==0){
+ redrawPlayer();redrawSent=true;poseReady=now+3500;
+ poseNote="Preparing the selected dance. Stay idle during redraw.";return;
+ }
+ if(poseRequest)poseStarted=now;
+ }catch(Exception e){ReleasePose(e.Message);return;}
+ }
  if(observed!=m.Id&&(observed!=0||poseMatched)){ReleasePose("Dance changed.");return;}
  if(poseRequest){
  poseRequest=false;
@@ -5015,9 +5063,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  void PosePanel(Move m){
  poseDrawn=true;poseSeen=Environment.TickCount64;
  ImGui.Separator();Tint("VISUAL PREVIEW",Mint);
- if(miniStudio)Tint($"Emote {m.Id}   /   Visible to others",Amber);else Text($"Emote {m.Id} uses the active replacement. Others may see the emote.");
+ bool linked=!string.IsNullOrWhiteSpace(m.SourceKey);
+ ImGui.TextWrapped(linked?"Start from idle. Motif may temporarily replace the loop and redraw you. Others may see the dance.":"No linked dance. Preview uses the active emote, visible to others.");
  if(poseBlock==null){
- if(Btn(live==m.Id?"Preview current dance":"Start in-game preview"))BeginPose(m);
+ if(Btn(!linked&&live==m.Id?"Preview current dance":"Start in-game preview"))BeginPose(m);
  }else{
  if(Btn("Release pose"))ReleasePose("Released. Cancel the dance in XIV.");
  if(poseBlock!=null&&pose.Duration>0){
@@ -5039,13 +5088,13 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  ImGui.EndDisabled();
  if(!fits){Tint("Select at least 250 ms inside the loop.",Amber);}
  }}
- if(poseNote!="")Tint(poseNote,Cyan);
+ if(poseNote!="")Tint(poseNote,poseBlock==null?Amber:Cyan);
  ImGui.Separator();
  }
 
  void TrimDance(Move m,int estimate){
  if(!RangeBindings.ContainsKey(m.Id))return;
- if(Btn(m.Range==null?"Trim dance":$"Trim dance   {Stamp(m.Range.InMs)} - {Stamp(m.Range.OutMs)}")){
+ if(StudioAction("Trim dance",W/s)){
  danceStart=m.Range?.InMs??0;danceEnd=m.Range?.OutMs??(estimate>0?estimate:Math.Clamp(m.Length,250,3600000));fitDance=true;
  CloseFloat();pose.Rate=100;poseDefaultEnd=danceEnd;ImGui.OpenPopup("trimDance");}
  if(ImGui.IsPopupOpen("trimDance"))ImGui.SetNextWindowSizeConstraints(Pt(520,0),new V(Math.Max(520*s,ImGui.GetIO().DisplaySize.X*.95f),ImGui.GetIO().DisplaySize.Y*.9f));if(!ImGui.BeginPopup("trimDance"))return;
@@ -6292,7 +6341,6 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(!reviewOnly&&!hearing&&timelineHover&&y>=99&&y<149&&ImGui.IsMouseClicked(ImGuiMouseButton.Right)){
  int target=Array.FindIndex(work.Moves,b=>b.At<=now&&now<b.At+b.Length);
  if(target>=0){
- if(!ImGui.GetIO().KeyShift){RemoveMovement(target);return;}
  chosen=target;ImGui.OpenPopup("movementActions");
  }
  }
@@ -6304,6 +6352,8 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(copiedMovement!=null&&ImGui.Selectable("Paste dance here (keep timing)"))ReplaceMove(SwapKeepingTime(selected,copiedMovement),true);
  if(ImGui.Selectable("Duplicate after block"))AddMovementBlock(selected with{At=selected.At+selected.Length});
  SwapPicker(selected);
+ ImGui.Separator();
+ if(ImGui.Selectable("Remove block"))RemoveMovement(chosen);
  }finally{ImGui.EndPopup();}
  }
  if(reviewOnly&&hit){EndSetAudio();head=Snap(now);hit=false;}
@@ -6634,7 +6684,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  void Explain(string help){if(ImGui.IsItemHovered())ImGui.SetTooltip(help);}
  string linkFilter="";
  void RelinkBlock(Move m){
- if(Btn(string.IsNullOrEmpty(m.SourceKey)?"Link dance":"Relink")){linkFilter="";ImGui.OpenPopup("slotSource");}
+ if(StudioAction(string.IsNullOrEmpty(m.SourceKey)?"Link dance":"Relink",W/s)){linkFilter="";ImGui.OpenPopup("slotSource");}
  Explain("Choose a matching loop. Keeps the start and fits the new loop to available space.");
  if(!ImGui.BeginPopup("slotSource"))return;
  try{
@@ -6723,8 +6773,8 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  Id=source.Id,Name=source.Name,LoopMs=source.LoopMs,SourceKey=source.SourceKey,
  Range=null,Timing=TimingMode.Fixed
  };
- void SwapPicker(Move m){
- if(Btn("Replace dance")){swapFind="";ImGui.OpenPopup("swapDance");}
+ void SwapPicker(Move m,float width=0){
+ if(width>0?StudioAction("Replace dance",width):Btn("Replace dance")){swapFind="";ImGui.OpenPopup("swapDance");}
  Explain("Keep start, duration and expressions. Reset animation range and use fixed timing.");
  if(!ImGui.BeginPopup("swapDance"))return;
  try{
@@ -6765,14 +6815,14 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  ImGui.EndGroup();
  }
  TimingCell("Start",m.At,0);TimingCell("End",m.At+m.Length,1);TimingCell("Duration",m.Length,2);
- Gap(3);TimingOptions(m,estimate);
+ Gap(3);Tint("TIMING",Mint);TimingOptions(m,estimate);
  if(work.MusicEnd-m.At>=100&&m.At+m.Length>work.MusicEnd){
- if(Btn("End at music")){EndAtMusic(m);return;}
+ if(StudioAction("End at music",W/s)){EndAtMusic(m);return;}
  Explain("Shorten this block to the soundtrack end using Fixed duration. Keeps the original loop and trim range.");
  }
  if(InspectorSection("Animation range",m.Range==null?"Full source":Stamp(m.Range.SpanMs),ref showRange)){
  if(RangeBindings.ContainsKey(m.Id))TrimDance(m,estimate);else Tint($"Emote {m.Id} has no verified character loop.",Amber);
- if(Btn("Edit timing")){editAt=m.At;editLength=m.Length;editLoop=estimate;ImGui.OpenPopup("timing");}
+ if(StudioAction("Edit timing",W/s)){editAt=m.At;editLength=m.Length;editLoop=estimate;ImGui.OpenPopup("timing");}
  Explain("Set the start and duration of this block in milliseconds.");
  if(ImGui.BeginPopup("timing")){
  try{
@@ -6783,6 +6833,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  ImGui.CloseCurrentPopup();}
  }finally{ImGui.EndPopup();}}
  }
+ Gap(4);Tint("PERFORMANCE",Mint);
  if(InspectorSection("Speed",$"{PreviewCurve().Value(m.At):0.#}%",ref showSpeed)){
  if(Fitted(m))Tint("Fit controls speed inside this dance.",Mint);
  else if(StudioAction("Edit starting speed",W/s)){EditSpeed(Array.FindIndex(work.Speeds,k=>k.At==m.At),m.At);return;}
@@ -6792,16 +6843,23 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  bool wait=m.Wait;ImGui.PushStyleColor(ImGuiCol.FrameBg,Color(0x49405f));bool changed=ImGui.Checkbox("Finish loop",ref wait);ImGui.PopStyleColor();if(changed)ReplaceMove(m with{Wait=wait});
  Explain("Delay the next different dance to the estimated end of this loop. Check Loop (ms) in Edit timing.");
  }
+ Gap(4);Tint("BLOCK ACTIONS",Mint);
  if(InspectorSection("Advanced","Emote "+m.Id,ref showDetails)){
  ImGui.TextWrapped(m.Name.Replace("%","%%"));
  if(Native(m.Id)!=null)RelinkBlock(m);
  }
- SwapPicker(m);
- if(copiedMovement!=null){JoinRow(190);if(Btn("Paste over dance"))ReplaceMove(SwapKeepingTime(m,copiedMovement),true);}
-  if(StudioAction("Copy block"))InsertMove(m.Id,m.Name,m.At+m.Length,m.Length,m.Wait,estimate,m.SourceKey,m.Range,m.Timing);
+ float half=(W-ImGui.GetStyle().ItemSpacing.X)/(2*s);
+ bool paired=half>=158;
+ float width=paired?half:W/s;
+ SwapPicker(m,width);
+ if(paired)Same();
+ ImGui.BeginDisabled(copiedMovement==null);
+ if(StudioAction("Paste over dance",width))ReplaceMove(SwapKeepingTime(m,copiedMovement),true);
+ ImGui.EndDisabled();
+  if(StudioAction("Copy block",width))InsertMove(m.Id,m.Name,m.At+m.Length,m.Length,m.Wait,estimate,m.SourceKey,m.Range,m.Timing);
  Explain("Place a copy immediately after this block, within the available space.");
- JoinRow(145);ImGui.PushStyleColor(ImGuiCol.Text,Color(0xffadb7));
- bool remove=ImGui.Button("Remove block",Pt(145,44));ImGui.PopStyleColor();
+ if(paired)Same();ImGui.PushStyleColor(ImGuiCol.Text,Color(0xffadb7));
+ bool remove=ImGui.Button("Remove block",Pt(width,44));ImGui.PopStyleColor();
  if(remove)RemoveMovement(chosen);
  Explain("Remove this block from the timeline. Undo restores it.");
  }
@@ -8283,7 +8341,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }
  ImGui.EndDisabled();
  if(requested!=guideStep)SetStage(requested);
- ImGui.TextWrapped(guideStep==0?"Add songs in playback order or start without music. You can add music later.":guideStep==1?"Select a block to insert after it. Right-click to remove it. Shift + right-click for more options.":"Check the running order. Choose Run set to rehearse or perform from the playhead.");
+ ImGui.TextWrapped(guideStep==0?"Add songs in playback order or start without music. You can add music later.":guideStep==1?"Select a block to insert after it. Right-click a block for options, including Remove block.":"Check the running order. Choose Run set to rehearse or perform from the playhead.");
  EditorBody(false);return;
  }
   if(rack||work.Length==0||hearing){EditorBody(false);return;}
@@ -8442,7 +8500,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  void EditorBody(bool side){
  if(runSetup){RunSetupPanel();return;}
  bool music=Guided&&guideStep==0,review=Guided?guideStep==2:studioReview;
- if(!Guided){Tint("STUDIO",Mint);Same();Tint(work.Length==0?"Choose music or begin with a movement.":rack?"Choose Movements to arrange dances.":"Click the ruler to seek. Right-click a block to remove it. Shift + right-click for more options.");}
+ if(!Guided){Tint("STUDIO",Mint);Same();Tint(work.Length==0?"Choose music or begin with a movement.":rack?"Choose Movements to arrange dances.":"Click the ruler to seek. Right-click a block for options, including Remove block.");}
  if(music){if(!hearing)rack=true;Tint("SOUNDTRACK",Mint);}
  else if(review)Tint("REVIEW",Mint);
  if(work.Audio.Length==0&&!hearing&&(music||rack||!work.NoSong)){

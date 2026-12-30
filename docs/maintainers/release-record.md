@@ -121,3 +121,21 @@ A fresh detached checkout restored dependencies from the local NuGet cache and r
 Plugin SHA-256 e17fe70f76e262ec8c2f5cb848864db63e7b82324ddc638b153dbd22b297cfdb. Source SHA-256 cfe36a27d9f86ed9d4e1c427e38d91e30ac27dd3ab9d8668bdd214103165da67.
 
 Alpha remains on 0.12.4.0. Native device loss, redraw, audience playback and restoration remain live checks.
+
+## 0.12.6.0 local candidate | 30 December 2026
+
+Source a82b468 on stabilization/0.12.6. Equip checks occupancy at cue time. Tests cover protected skips, overwrite, unreadable state, Remove followed by Equip, saved options, editor interaction, restoring empty slots and reverting extra footwear dyes.
+
+| Suite | Passed | Lines | Branches |
+| --- | --- | --- | --- |
+| Windows integration | 915 | 7997/7997 | 11952/11952 |
+| Timing | 32 | 53/53 | 74/74 |
+| Relay | 9/9 functions | 94/94 | 144/144 |
+| Shipping Soundcheck | 22 | Separate execution | Separate execution |
+| Repository and policy | 25 | Separate execution | Separate execution |
+
+Soundtrack checks passed with zero compiler warnings. All four checksums, embedded source, versions and 128 inputs matched. The extracted source rebuilt and passed 22 shipping and 25 repository checks.
+
+Plugin SHA-256 3079c91408b30f0055d1dcd14d407b9d25428e2c3754c6f128a43a49af42a1bc. Source SHA-256 d25784031ae092dc2ee4b594d97486f83db15d19cdab9907e22e47925ff31299.
+
+Alpha remains on 0.12.5.0. Verify barefoot to shoes to barefoot, occupied slot protection and override with Glamourer on two clients. Check cancellation and natural completion separately.

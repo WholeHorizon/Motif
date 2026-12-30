@@ -4,6 +4,7 @@
 <AssemblyName>Motif.IntegrationSubject</AssemblyName>
 <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
 <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+<DefineConstants>$(DefineConstants);MOTIF_FIXTURES;MOTIF_INTEGRATION</DefineConstants>
 </PropertyGroup>
 <ItemGroup>
 <Compile Include="../../Core/Timing.cs"/>

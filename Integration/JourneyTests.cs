@@ -9,6 +9,7 @@ public sealed class JourneyTests
     [Theory]
     [InlineData("appearance")]
     [InlineData("diagnostics")]
+    [InlineData("serviceAdapters")]
     [InlineData("hostDiagnostics")]
     [InlineData("coverageIPC")]
     [InlineData("coverageGear")]

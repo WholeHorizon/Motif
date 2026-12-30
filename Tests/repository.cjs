@@ -81,8 +81,8 @@ test('distribution plans isolate the Alpha and tester feeds without building', t
   };
   const old={InternalName:'Motif',AssemblyVersion:'0.7.4.7',
     IconUrl:'https://raw.githubusercontent.com/WholeHorizon/Motif-PreAlpha/main/icon.png'};
-  const base='https://github.com/WholeHorizon/Motif/releases/download/v0.12.3.0';
-  const candidate={...old,AssemblyVersion:'0.12.3.0',Changelog:'0.12.3.0 Alpha',IconUrl:'https://raw.githubusercontent.com/WholeHorizon/Motif/2c8a90790b4b3d03c47838ac95009f2e091f1ff1/icon.png'};
+  const base='https://github.com/WholeHorizon/Motif/releases/download/v0.12.4.0';
+  const candidate={...old,AssemblyVersion:'0.12.4.0',Changelog:'0.12.4.0 Alpha',IconUrl:'https://raw.githubusercontent.com/WholeHorizon/Motif/2c8a90790b4b3d03c47838ac95009f2e091f1ff1/icon.png'};
   const alpha=['-Channel','Alpha'];
   const preview=plan(old);
   assert.equal(preview.status,0,preview.stderr);
@@ -98,7 +98,7 @@ test('distribution plans isolate the Alpha and tester feeds without building', t
   const [feed]=JSON.parse(result.stdout);
   assert.equal(feed.RepoUrl,'https://github.com/WholeHorizon/Motif');
   for(const op of ['Install','Update','Testing'])
-    assert.equal(feed['DownloadLink'+op],base+'/Motif-0.12.3.0.zip');
+    assert.equal(feed['DownloadLink'+op],base+'/Motif-0.12.4.0.zip');
   assert.equal(fs.existsSync(path.join(dir,'dist')),false);
 });
 
@@ -178,4 +178,28 @@ test('shipping verification runs after the production build and travels with sou
     for(const [,link] of read(dir+file).matchAll(/\]\(([^)]+)\)/g))
       if(!link.startsWith('https:')) assert.ok(fs.existsSync(path.join(root,dir,link)),link);
   }
+});
+
+test('UI binding drift stops instrumentation before any outputs are written',t=>{
+  const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'motif-bindings-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const script='integration-tests.ps1', source=read('Motif.cs');
+  fs.writeFileSync(path.join(dir,script),read(script));
+  function validate(text,expected){
+    fs.writeFileSync(path.join(dir,'Motif.cs'),text);
+    const result=spawnSync('pwsh',['-NoProfile','-File',script,'-ValidateBindings'],{cwd:dir,encoding:'utf8'});
+    const output=(result.stdout+result.stderr).replace(/\x1b\[[0-9;]*m/g,'').replace(/\s+/g,' ');
+    assert.equal(result.status,expected?1:0,output);
+    if(expected)assert.ok(output.includes(expected),output);
+    assert.deepEqual(fs.readdirSync(dir).sort(),['Motif.cs',script]);
+  }
+  validate(source);
+  validate(source.replace('if(show)Panel();',''),'expected 1 matches, found 0');
+  validate(source+'\nImGui.Checkbox(','expected 59 matches, found 60');
+  validate(source+'\n[assembly:','Expected one assembly header');
+});
+test('smoke runner compiles a separate fixture and integration rewrites only widget hooks',()=>{
+  assert.doesNotMatch(read('check.ps1'),/\.Replace\(|scriptblock/i);
+  assert.equal(read('integration-tests.ps1').match(/\.Replace\(/gi)?.length,1);
+  assert.doesNotMatch(read('build.ps1'),/MOTIF_INTEGRATION/);
 });

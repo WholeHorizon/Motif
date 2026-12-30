@@ -42,9 +42,9 @@ struct GameDouble{
  return Accept;
  }
 }
-unsafe ModelDouble* testModel;
+unsafe LoopModel* testModel;
 Func<ushort,bool> previewSend;
-unsafe struct ModelDouble{
+unsafe struct LoopModel{
  public bool IsVisible,Human,Valid;
  public SkeletonDouble* Skeleton;
  public FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectType GetObjectType()=>Valid?FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectType.CharacterBase:(FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectType)255;
@@ -57,11 +57,11 @@ unsafe struct ControllerList{
  public Span<LoopEntry>.Enumerator GetEnumerator()=>new Span<LoopEntry>(Entries,Count).GetEnumerator();
 }
 unsafe struct LoopEntry{public LoopController* Value;}
-unsafe struct LoopController{public bool IsInIntro;public float CurrentWeight;public PapDouble* PapResourceHandle;public ControlDouble* HavokAnimationControl;}
+unsafe struct LoopController{public bool IsInIntro;public float CurrentWeight;public PapDouble* PapResourceHandle;public LoopControl* HavokAnimationControl;}
 unsafe struct PapDouble{public int AnimationCount;public AnimationName* AnimationsPtr;public Span<AnimationName> Animations=>new(AnimationsPtr,AnimationCount);}
 struct AnimationName{public bool Match;public string NameString=>Match?"cbem_dance16_2lp":"different";}
 unsafe struct Pointer<T> where T:unmanaged{public T* ptr;}
-struct ControlDouble{public Pointer<BindingDouble> Binding;public float LocalTime;}
+struct LoopControl{public Pointer<BindingDouble> Binding;public float LocalTime;}
 struct BindingDouble{public Pointer<ClipDouble> Animation;}
 struct ClipDouble{public float Duration;}
 // Exercise the real room parser and negotiation without connecting to a remote service.
@@ -637,13 +637,13 @@ public static unsafe void Boundary(string root,string mode){
  var table=(IObjectTable)ServiceDouble.Make(typeof(IObjectTable),(m,a)=>player);
  using var p=WithServices(Path.Combine(root,"profile"),new(),table);
  var clip=new ClipDouble{Duration=2};BindingDouble binding=default;binding.Animation.ptr=&clip;
- var ctrl=new ControlDouble{LocalTime=.75f};ctrl.Binding.ptr=&binding;
+ var ctrl=new LoopControl{LocalTime=.75f};ctrl.Binding.ptr=&binding;
  var name=new AnimationName{Match=true};var pap=new PapDouble{AnimationCount=1,AnimationsPtr=&name};
  var controller=new LoopController{CurrentWeight=1,PapResourceHandle=&pap,HavokAnimationControl=&ctrl};
  LoopEntry* entries=stackalloc LoopEntry[2];entries[0].Value=entries[1].Value=&controller;
  BodyDouble body=default;body.AnimationControllers=new ControllerList{Count=1,Entries=entries};
  var skeleton=new SkeletonDouble{PartialSkeletonCount=1,PartialSkeletons=&body};
- var model=new ModelDouble{IsVisible=true,Valid=true,Human=true,Skeleton=&skeleton};
+ var model=new LoopModel{IsVisible=true,Valid=true,Human=true,Skeleton=&skeleton};
  p.testModel=&model;
  p.live=216;p.visible=true;p.page=10;p.OpenSet(EditFixture());p.chosen=0;
  var move=p.work.Moves[0];

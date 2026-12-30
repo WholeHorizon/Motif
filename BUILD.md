@@ -18,7 +18,7 @@ The development package.ps1 checks for full measured line and branch coverage an
 
 ### Animation slot and broadcast tests
 
-The Windows suite builds Instrumented.cs from Motif.cs. For the ownership tests, integration-tests.ps1 routes native timeline reads and writes to SlotSimulator and supplies in-memory emote rows. The test characters are local structs. The production build uses the original game APIs. When these APIs change, review the substitutions and the expected row and slot layout together.
+Run **pwsh -File integration-tests.ps1 -ValidateBindings** to verify widget counts without game dependencies. Review each changed call site before updating counts. The Windows suite generates Instrumented.cs with UI hooks only. MOTIF_INTEGRATION selects typed service fixtures, including SlotSimulator. MOTIF_FIXTURES enables shared smoke probes. The standalone smoke build uses only the latter symbol for tests and writes artifacts/Smoke633.dll. A normal build defines neither test symbol.
 
 The tests check speed restoration, external changes, target loss, interrupted broadcasts and unsaved editor state. The host tests inspect the clock sent to the audio feed. The separate local relay tests exercise transport. Complete Motif-In-Game-Acceptance.md before relying on native animation behavior.
 

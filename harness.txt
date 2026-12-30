@@ -1,4 +1,4 @@
- public Plugin(string path){
+ [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage] public Plugin(string path){
  home=path;tracks=new[]{"track.wav","two.mp3"};
  dance=new Dance("Boppin","file",25,"group","Base","dance16","",true);
  mixes.Add(new Mix(8,"Boppin","track.wav",25,0,35000));source="track.wav";seconds=25;end=34;length=35000;

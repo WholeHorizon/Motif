@@ -21,9 +21,16 @@ using System.Net.Http;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using Dalamud.Game.Command;
+#if !MOTIF_INTEGRATION
+using GearRow=Lumina.Excel.Sheets.Item;
+using EmoteRow=Lumina.Excel.Sheets.Emote;
+using LoopModel=FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase;
+using LoopControl=FFXIVClientStructs.Havok.Animation.Playback.Control.Default.hkaDefaultAnimationControl;
+using ChatInput=FFXIVClientStructs.FFXIV.Client.System.String.Utf8String;
+#endif
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-[assembly:System.Reflection.AssemblyVersion("0.12.3.0")]
+[assembly:System.Reflection.AssemblyVersion("0.12.4.0")]
 namespace Motif;
 // Scan results describe a file and its targets. Multiple race variants may refer to one physical file.
 // Keep per-user edits in MovementLink so a rescan cannot erase a nickname or explicit ID.
@@ -56,8 +63,8 @@ public static class Management {
  var dir=new FileInfo(file).Directory;
  if(dir?.Parent==null||!Guid.TryParseExact(dir.Name,"N",out _)||!SameFile(dir.Parent.FullName,Path.GetFullPath(home))||
  !AudioFile(file)||
- (dir.Attributes&FileAttributes.ReparsePoint)!=0||(dir.Parent.Attributes&FileAttributes.ReparsePoint)!=0||
- (File.GetAttributes(file)&FileAttributes.ReparsePoint)!=0)throw new Exception("Only standard Motif library copies can be deleted.");
+ (Plugin.ReadAttributes(dir)&FileAttributes.ReparsePoint)!=0||(Plugin.ReadAttributes(dir.Parent)&FileAttributes.ReparsePoint)!=0||
+ (Plugin.ReadAttributes(file)&FileAttributes.ReparsePoint)!=0)throw new Exception("Only standard Motif library copies can be deleted.");
  }
  public static void DeleteCopy(string home,string file,List<Mix> mixes){
  ValidateCopy(home,file);
@@ -115,7 +122,7 @@ public static class Catalog {
  var key=Path.GetFileName(dir);
  if(hidden.Contains(key,StringComparer.OrdinalIgnoreCase)){packs.Add(new(key,key,new(),true));continue;}
  try{
- if((File.GetAttributes(dir)&FileAttributes.ReparsePoint)!=0)continue;
+ if((Plugin.ReadAttributes(dir)&FileAttributes.ReparsePoint)!=0)continue;
  string meta=Path.Combine(dir,"meta.json");if(!File.Exists(meta))continue;
  var rows=new List<Dance>();string title=key;
  var music=new List<MusicSwitch>();bool otherAudio=false;
@@ -215,7 +222,74 @@ public static class Engine {
 // Start here for Dalamud integration. Tick advances game and playback state. Draw renders the UI.
 // See CONTRIBUTING.md for the paths from editor to playback and from host to listener.
 public sealed partial class Plugin:IDalamudPlugin {
+ // Resolve only the external operation here. The caller owns policy, validation,
+ // scheduling and cleanup in both builds. Never cache a game pointer across ticks.
+#if MOTIF_INTEGRATION
+ readonly TestDialogs picker=new();
+ unsafe LoopModel* AnimationDrawObject(Character* actor)=>testModel;
+ IEnumerable<WorldRow> WorldList()=>fixtureWorlds;
+ IEnumerable<EmoteRow> EmoteList()=>fixtureRows;
+ IEnumerable<EmoteRow> MotionList()=>MotionRows;
+ bool GearAvailable()=>fixtureGear!=null;
+ FixtureGearSheet GearItems()=>fixtureGear;
+ IEnumerable<GearRow> DyeList()=>fixtureStains;
+ bool GearIconsAvailable()=>iconFixture!=null;
+ FixtureIcon ResolveGearIcon(ushort icon)=>iconFixture(icon);
+ FixtureApi WardrobeApi=>fixtureApi;
+ ulong WardrobeActor()=>fixtureActor?.Id??0;
+ static unsafe GameDouble* EmoteService()=>testGame;
+ static unsafe GameDouble* UnlockService()=>testGame;
+ static unsafe CueUiDouble* ChatService()=>cueUI;
+ bool HasCueActor()=>cueActor;
+ void CopyText(string value)=>CopyTestCode(value);
+ bool PreviewDance(ushort id)=>previewSend(id);
+ bool HostUnlocked(ushort id)=>testUnlock(id);
+ unsafe ref SlotSimulator TimelineFor(Character* actor)=>ref testSlots;
+ bool TryTimelineRow(uint id,out SlotSimulator row)=>testSlots.TryGetRow(id,out row);
+ long FollowerTime()=>simulatedNow;
+ string FollowerClock(nint address,int id,out int at,out int length,int goal=-1,int expected=0)=>
+ SimulatedClock(address,id,out at,out length,goal,expected);
+ internal static FileAttributes ReadAttributes(string path)=>TestAttributes(path);
+ internal static FileAttributes ReadAttributes(DirectoryInfo dir)=>TestAttributes(dir.FullName);
+ WasapiOut OpenEndpoint(NAudio.CoreAudioApi.MMDevice endpoint)=>TestOutput(endpoint);
+ void DisposeEndpoint(NAudio.CoreAudioApi.MMDevice endpoint)=>ReleaseDevice(endpoint);
+#else
  readonly Dalamud.Interface.ImGuiFileDialog.FileDialogManager picker=new();
+ unsafe FFXIVClientStructs.FFXIV.Client.Graphics.Scene.DrawObject* AnimationDrawObject(Character* actor)=>actor->DrawObject;
+ IEnumerable<Lumina.Excel.Sheets.World> WorldList()=>sheets.GetExcelSheet<Lumina.Excel.Sheets.World>();
+ IEnumerable<EmoteRow> EmoteList()=>sheets.GetExcelSheet<EmoteRow>();
+ IEnumerable<EmoteRow> MotionList()=>EmoteList();
+ bool GearAvailable()=>sheets!=null;
+ Lumina.Excel.ExcelSheet<GearRow> GearItems()=>sheets.GetExcelSheet<GearRow>();
+ IEnumerable<Lumina.Excel.Sheets.Stain> DyeList()=>sheets.GetExcelSheet<Lumina.Excel.Sheets.Stain>();
+ bool GearIconsAvailable()=>textures!=null;
+ Dalamud.Interface.Textures.TextureWraps.IDalamudTextureWrap ResolveGearIcon(ushort icon)=>
+ textures.GetFromGameIcon(new Dalamud.Interface.Textures.GameIconLookup(icon)).GetWrapOrDefault();
+ IDalamudPluginInterface WardrobeApi=>pi;
+ ulong WardrobeActor()=>objects.LocalPlayer?.GameObjectId??0;
+ static unsafe FFXIVClientStructs.FFXIV.Client.Game.Control.EmoteManager* EmoteService()=>
+ FFXIVClientStructs.FFXIV.Client.Game.Control.EmoteManager.Instance();
+ static unsafe FFXIVClientStructs.FFXIV.Client.Game.UI.UIState* UnlockService()=>
+ FFXIVClientStructs.FFXIV.Client.Game.UI.UIState.Instance();
+ static unsafe FFXIVClientStructs.FFXIV.Client.UI.UIModule* ChatService()=>
+ FFXIVClientStructs.FFXIV.Client.UI.UIModule.Instance();
+ bool HasCueActor()=>objects.LocalPlayer!=null;
+ void CopyText(string value)=>ImGui.SetClipboardText(value);
+ bool PreviewDance(ushort id)=>SendDance(id);
+ bool HostUnlocked(ushort id)=>Available(id);
+ unsafe ref FFXIVClientStructs.FFXIV.Client.Game.Control.ActionTimelineSequencer TimelineFor(Character* actor)=>
+ ref actor->Timeline.TimelineSequencer;
+ bool TryTimelineRow(uint id,out Lumina.Excel.Sheets.Emote row)=>
+ sheets.GetExcelSheet<Lumina.Excel.Sheets.Emote>().TryGetRow(id,out row);
+ long FollowerTime()=>Environment.TickCount64;
+ string FollowerClock(nint address,int id,out int at,out int length,int goal=-1,int expected=0)=>
+ LoopClock(address,id,out at,out length,goal,expected);
+ internal static FileAttributes ReadAttributes(string path)=>File.GetAttributes(path);
+ internal static FileAttributes ReadAttributes(DirectoryInfo dir)=>dir.Attributes;
+ WasapiOut OpenEndpoint(NAudio.CoreAudioApi.MMDevice endpoint)=>
+ new WasapiOut(endpoint,NAudio.CoreAudioApi.AudioClientShareMode.Shared,true,60);
+ void DisposeEndpoint(NAudio.CoreAudioApi.MMDevice endpoint)=>endpoint.Dispose();
+#endif
  readonly IDalamudPluginInterface pi;readonly ICommandManager commands;readonly IObjectTable objects;readonly IFramework framework;
  readonly string home,settings;
  string root="",source="",message="";
@@ -364,10 +438,10 @@ public sealed partial class Plugin:IDalamudPlugin {
  }
  var endpoint=DefaultRender();
  try{
- var device=new WasapiOut(endpoint,NAudio.CoreAudioApi.AudioClientShareMode.Shared,true,60);
+ var device=OpenEndpoint(endpoint);
  if(audience)audienceEndpoint=endpoint;else ownedEndpoint=endpoint;
  return device;
- }catch{endpoint.Dispose();throw;}
+ }catch{DisposeEndpoint(endpoint);throw;}
  }
  void DisposeAudio(WasapiOut device,Score engine){
  var endpoint=ownedEndpoint;ownedEndpoint=null;
@@ -387,9 +461,13 @@ public sealed partial class Plugin:IDalamudPlugin {
  device.Init(new SampleToWaveProvider16(engine));
  engine.Master=Level(master,muted);
  }catch{DisposeAudio(device,engine);throw;}
- device.PlaybackStopped+=(_,args)=>{
+ EventHandler<StoppedEventArgs> stopped=(_,args)=>{
  if(args.Exception!=null)engine.Error=args.Exception.Message;
   };
+ device.PlaybackStopped+=stopped;
+#if MOTIF_INTEGRATION
+ testStopped=stopped;
+#endif
  output=device;score=engine;playing=m;preview=test;baseTime=seek;
  try{device.Play();}catch{output=null;playing=null;score=null;DisposeAudio(device,engine);throw;}
  }
@@ -591,7 +669,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  ImGui.Checkbox("Detailed cue logging for this session",ref detailedEvents);
  Explain("Include extra emote timing on the next run. Refresh after reproducing the issue.");
  if(Btn("Refresh preview")){reportPreview=SupportReport();reportStatus="";}
- JoinRow(190);if(Btn("Copy diagnostic report"))ReportAction(()=>ImGui.SetClipboardText(reportPreview),"Report copied.");
+ JoinRow(190);if(Btn("Copy diagnostic report"))ReportAction(()=>CopyText(reportPreview),"Report copied.");
  JoinRow(170);if(Btn("Save report")){
  string name="Motif-report-"+Guid.NewGuid().ToString("N")+".txt";
  ReportAction(()=>{
@@ -1110,6 +1188,9 @@ public sealed partial class Plugin:IDalamudPlugin {
  }catch{return false;}
  }
  void WritePose(Bridge b,int goal){
+#if MOTIF_FIXTURES
+ if(testPose!=null){testPose(goal);b.Last=goal;return;}
+#endif
  if(objects.LocalPlayer?.GameObjectId!=b.Actor||objects.LocalPlayer.ObjectIndex!=0)throw new InvalidOperationException();
  string raw=ReadPose();
  int actual=PoseSpeed(raw);
@@ -1225,7 +1306,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  }
  if(castNote!="")ImGui.TextWrapped(castNote.Replace("%","%%"));
  }else if(cast.Ready){
- if(Btn("Copy room code"))ImGui.SetClipboardText(cast.Code);
+ if(Btn("Copy room code"))CopyText(cast.Code);
  Same();Tint("Ready. Share the code, then perform.",Mint);
  }else Tint("Connecting to relay...");
  }
@@ -1236,7 +1317,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  }else if(compatNote!="")Tint(compatNote,Amber);
  if(feed!=null&&cast!=null){
  Tint("ON AIR   /   "+cast.Count+" listening",Mint);Same();
- if(Btn("Copy code"))ImGui.SetClipboardText(cast.Code);
+ if(Btn("Copy code"))CopyText(cast.Code);
  Same();if(Btn("End broadcast")){EndCast();return;}
  if(W>700*s)Same();OutputLevel();
  }else if(castNote!=""&&hearing)ImGui.TextWrapped(castNote);
@@ -1259,7 +1340,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  }
  var a=air;Text(a.Status);
  if(a.Host&&a.Ready){
- if(Btn("Copy room code"))ImGui.SetClipboardText(a.Code);
+ if(Btn("Copy room code"))CopyText(a.Code);
  Same();Tint("Share only with invited listeners.");
  if(!a.Start.Task.IsCompleted){
  if(ImGui.BeginCombo("Demo",Originals[originalChoice].Title)){
@@ -1288,17 +1369,17 @@ public sealed partial class Plugin:IDalamudPlugin {
  // into multiple votes for a correction. LoopGap takes the shortest distance across wraparound.
  void MatchLoop(AirRoom.Sample sample,nint address){
  if(ReferenceEquals(lastLoop,sample))return;
- long now=Environment.TickCount64;
+ long now=FollowerTime();
  if(lastLoop==null||lastLoop.Emote!=sample.Emote||lastLoop.Length!=sample.Length||sample.Received-lastLoop.Received>600||(sample.Flags&4)!=0)priorGap=0;
  lastLoop=sample;
  if(sample.Length==0||now-sample.Received>400){phaseNote="Waiting for performer loop";priorGap=0;return;}
- string issue=LoopClock(address,sample.Emote,out int local,out int length);
+ string issue=FollowerClock(address,sample.Emote,out int local,out int length);
  if(issue!=""||length!=sample.Length){phaseNote=issue!=""?issue:"Loop lengths differ. Check dance mods.";priorGap=0;return;}
  int goal=(sample.Loop+(int)((now-sample.Received)*sample.Rate/1000))%length;
  int gap=LoopGap(goal,local,length);
  phaseNote=$"Loop gap {gap:+0;-0;0} ms / Corrections {corrections}";
  if(alignDance&&now>=cooldown&&NeedsCorrection(gap,priorGap)){
- if(LoopClock(address,sample.Emote,out _,out int actual,goal,length)==""&&actual==length){
+ if(FollowerClock(address,sample.Emote,out _,out int actual,goal,length)==""&&actual==length){
  corrections++;cooldown=now+1500;
  }
  priorGap=0;
@@ -1316,7 +1397,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  var old=applied;applied=null;
  if(old==null||objects.SearchById(comparedId) is not Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter t||t.Address!=compareActor||t.Address==objects.LocalPlayer?.Address)return;
  var actor=(Character*)t.Address;
- ref var seq=ref actor->Timeline.TimelineSequencer;
+ ref var seq=ref TimelineFor(actor);
  if(old.Slot>=Math.Min(seq.TimelineIds.Length,seq.TimelineSpeeds.Length))return;
  if(CanRestore(old,actor->EmoteController.EmoteId,seq.GetSlotTimeline(old.Slot),seq.GetSlotSpeed(old.Slot)))seq.SetSlotSpeed(old.Slot,old.Previous);
  }
@@ -1337,8 +1418,8 @@ public sealed partial class Plugin:IDalamudPlugin {
  followNote="Waiting for matching dance and fresh timing.";
  bool fresh=CanFollow(m,Environment.TickCount64,id);
  if(!fresh){priorGap=0;phaseNote="";}
- if(!fresh||!sheets.GetExcelSheet<Lumina.Excel.Sheets.Emote>().TryGetRow((uint)id,out var row)){ReleaseWatch();return;}
- ref var seq=ref actor->Timeline.TimelineSequencer;
+ if(!fresh||!TryTimelineRow((uint)id,out var row)){ReleaseWatch();return;}
+ ref var seq=ref TimelineFor(actor);
  int count=Math.Min(14,Math.Min(seq.TimelineIds.Length,seq.TimelineSpeeds.Length));
  for(uint i=0;i<count;i++){
  var line=seq.GetSlotTimeline(i);
@@ -1400,8 +1481,8 @@ public sealed partial class Plugin:IDalamudPlugin {
  if(id!=m.Emote){Tint("Different emote or transition",Amber);return;}
  if(m.Rate==0){Text("Speed unavailable.");return;}
  Text($"Planned speed   {m.Rate/10f:0.#}%");
- if(!sheets.GetExcelSheet<Lumina.Excel.Sheets.Emote>().TryGetRow((uint)id,out var row)){Text("Unknown emote.");return;}
- ref var seq=ref actor->Timeline.TimelineSequencer;
+ if(!TryTimelineRow((uint)id,out var row)){Text("Unknown emote.");return;}
+ ref var seq=ref TimelineFor(actor);
  int count=Math.Min(14,Math.Min(seq.TimelineIds.Length,seq.TimelineSpeeds.Length));
  for(uint i=0;i<count;i++){
  var line=seq.GetSlotTimeline(i);
@@ -1625,7 +1706,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  static bool Audio(string name)=>Management.AudioFile(name);
  internal static string Folder(string root)=>Path.Combine(root,"Backups");
  static void Plain(string path){
- if((File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)throw new IOException("Linked files and folders are unsupported.");
+ if((Plugin.ReadAttributes(path)&FileAttributes.ReparsePoint)!=0)throw new IOException("Linked files and folders are unsupported.");
  }
  static string Target(string root,string name){
  if(Files.Contains(name))return Path.Combine(root,name);
@@ -1828,6 +1909,9 @@ public sealed partial class Plugin:IDalamudPlugin {
  for(int i=0;i<changes.Count;i++){
  var item=changes[i];var dest=Target(root,item.Name);
  Directory.CreateDirectory(Path.GetDirectoryName(dest));
+#if MOTIF_INTEGRATION
+ Plugin.SimulateRestoreEdit(dest);
+#endif
  if(item.Existed&&Fingerprint(dest)!=Fingerprint(Path.Combine(pending,"old-"+i)))throw new IOException("Library changed during restore.");
  File.Move(Path.Combine(pending,"new-"+i),dest,item.Existed);
  }
@@ -1919,6 +2003,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  string settingsTab="Appearance";
  bool announceUpdate,showChangelog;
  static readonly (string Title,string Detail)[] Releases=[
+ ("0.12.4   /   Service adapters","Improved automated checks for playback timing, game services and diagnostics. No settings changes are needed."),
  ("0.12.3   /   Host diagnostics","Review each host in Settings > Support > Diagnostics. Early problems stay visible after the recent event log fills up."),
  ("0.12.2   /   Performance recovery","Expired preparations stop accepting Soundcheck requests. Motif retries pending cleanup without restarting playback."),
  ("0.12.1   /   Maintenance","Added automated checks for Soundcheck against the compiled plugin. Your settings and saved routines are unchanged."),
@@ -2982,7 +3067,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  string[] Worlds(){
  if(worldNames!=null)return worldNames;
  if(sheets==null)return [];
- try{var names=sheets.GetExcelSheet<Lumina.Excel.Sheets.World>().Where(x=>x.IsPublic).Select(x=>x.Name.ExtractText()).Where(x=>x.Length>0&&x.All(char.IsAsciiLetter)).Distinct().OrderBy(x=>x).ToArray();
+ try{var names=WorldList().Where(x=>x.IsPublic).Select(x=>x.Name.ExtractText()).Where(x=>x.Length>0&&x.All(char.IsAsciiLetter)).Distinct().OrderBy(x=>x).ToArray();
  if(names.Length>0)worldNames=names;return names;}catch{return [];}
  }
  string Route(Address a){
@@ -3868,7 +3953,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  enum EmoteResult { NoTarget, ManagerUnavailable, CanExecuteDenied, Eligible, ExecuteDeclined, Accepted, ProbeFailed }
  static unsafe EmoteResult TryEmote(ushort id,bool execute){
  if(id==0)return EmoteResult.NoTarget;
- var manager=FFXIVClientStructs.FFXIV.Client.Game.Control.EmoteManager.Instance();
+ var manager=EmoteService();
  if(manager==null)return EmoteResult.ManagerUnavailable;
  if(!manager->CanExecuteEmote(id))return EmoteResult.CanExecuteDenied;
  if(!execute)return EmoteResult.Eligible;
@@ -4058,7 +4143,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  string rootPath=Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
  if(!full.StartsWith(rootPath+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)||!full.EndsWith(".pap",StringComparison.OrdinalIgnoreCase)||!File.Exists(full))throw new IOException("Choose an installed PAP inside Penumbra's mod directory.");
  for(string part=full;part!=null&&!part.Equals(rootPath,StringComparison.OrdinalIgnoreCase);part=Path.GetDirectoryName(part))
- if((File.GetAttributes(part)&FileAttributes.ReparsePoint)!=0)throw new IOException("Linked files are unsupported in this test.");
+ if((Plugin.ReadAttributes(part)&FileAttributes.ReparsePoint)!=0)throw new IOException("Linked files are unsupported in this test.");
  using var stream=File.OpenRead(full);Span<byte> header=stackalloc byte[4];
  if(stream.Read(header)!=4||!header.SequenceEqual("pap "u8))throw new IOException("Invalid PAP header.");
  }
@@ -4249,7 +4334,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  labResult+=(second?"   B":"A")+" path verified";
  if(triggerBee){
  if(live!=0&&live!=216){RestoreLab("Another emote is active. Test stopped.");return;}
- bool accepted=SendDance(216);
+ bool accepted=PreviewDance(216);
  labResult+=accepted?" / request accepted":" / request declined";
  }
  labPhase++;labDue=now+12000;labInfo=second?"B active. Check whether the dance changed.":"A active. Watch for the switch to B.";
@@ -4357,7 +4442,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  string slotFile,slotHistory="",slotCleanup="";
  Dictionary<string,string> slotA,slotB;
  static unsafe bool BothUnlocked(){
- var state=FFXIVClientStructs.FFXIV.Client.Game.UI.UIState.Instance();
+ var state=UnlockService();
  return state!=null&&state->IsEmoteUnlocked(216)&&state->IsEmoteUnlocked(174);
  }
  Func<bool> unlockCheck=BothUnlocked;
@@ -4596,7 +4681,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  rateNote=reason+" Character unavailable. Check speed.";
  var p=objects.LocalPlayer;
  if(p==null||p.Address!=rateActor)return;
- ref var seq=ref ((Character*)p.Address)->Timeline.TimelineSequencer;
+ ref var seq=ref TimelineFor((Character*)p.Address);
  observedSpeed=seq.GetSlotSpeed(speedSlot);
  if(Owned(observedSpeed,priorRate)){rateNote=reason+" Already at original speed.";return;}
  if(!Owned(observedSpeed,lastRate)){rateNote=reason+$" Read {observedSpeed:P1}. Left that value unchanged.";return;}
@@ -4609,7 +4694,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  var p=objects.LocalPlayer;
  if(p==null||p.Address!=rateActor||!visible||page!=9||!rateView){EndRate("Lab closed.");return;}
  var actor=(Character*)p.Address;
- ref var seq=ref actor->Timeline.TimelineSequencer;
+ ref var seq=ref TimelineFor(actor);
  long now=Environment.TickCount64;
  var id=actor->EmoteController.EmoteId;
  if(RateExpired(now,rateEnd,id,rateEmote,System.Numerics.Vector3.Distance(p.Position,ratePos))){
@@ -4654,12 +4739,12 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  var p=objects.LocalPlayer;
  if(p==null)return;
  var actor=(Character*)p.Address;
- ref var seq=ref actor->Timeline.TimelineSequencer;
+ ref var seq=ref TimelineFor(actor);
  int idNow=actor->EmoteController.EmoteId;
  if(!CanWriteRate(idNow,automatic)){rateNote="Wait for a dance loop with no other lab test running.";return;}
  if(!rateActive){
  var ids=new HashSet<uint>();
- if(sheets.GetExcelSheet<Lumina.Excel.Sheets.Emote>().TryGetRow((uint)idNow,out var emote))
+ if(TryTimelineRow((uint)idNow,out var emote))
  foreach(var r in emote.ActionTimeline)if(r.RowId!=0)ids.Add(r.RowId);
  int count=Math.Min(14,Math.Min(seq.TimelineIds.Length,seq.TimelineSpeeds.Length));
  if(count==0){rateNote="No timeline slots available.";return;}
@@ -4850,12 +4935,15 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  if(setSpeed)EndRate("Speed cues unavailable.");
  rateNote="Waiting for an active dance with verified playback.";return;}
  float target=run.Speed.Value(head);
+#if MOTIF_FIXTURES
+ if(testRateOutput!=null){testRateOutput(target);return;}
+#endif
  if(Owned(target,100)){if(setSpeed)EndRate("Normal speed.");return;}
  var p=objects.LocalPlayer;
  if(p==null)return;
  var actor=(Character*)p.Address;
  if(actor->EmoteController.EmoteId!=run.Expected)return;
- ref var seq=ref actor->Timeline.TimelineSequencer;
+ ref var seq=ref TimelineFor(actor);
  if(setSpeed){
  if(rateActor!=p.Address||System.Numerics.Vector3.Distance(ratePos,p.Position)>.05f){EndRate("Player moved.");run.SpeedBlocked=true;return;}
  if(rateEmote!=live||seq.GetSlotTimeline(speedSlot)!=rateTimeline)EndRate("New timeline.");
@@ -5129,7 +5217,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  if(observed!=m.Id&&(observed!=0||poseMatched)){ReleasePose("Dance changed.");return;}
  if(poseRequest){
  poseRequest=false;
- if(observed==0&&!SendDance((ushort)m.Id)){ReleasePose("Game declined this emote.");return;}
+ if(observed==0&&!PreviewDance((ushort)m.Id)){ReleasePose("Game declined this emote.");return;}
  }
  if(observed!=m.Id){if(now-poseStarted>5000)ReleasePose("Emote was not confirmed.");return;}
  blocked=live;poseMatched=true;
@@ -5314,15 +5402,15 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  unsafe string AccessLoop(nint address,int id,string binding,Sequence run,Move m,double ms,bool sync,out int at,out int length,int expected=0){
  at=length=0;
  var actor=(Character*)address;
- var draw=actor->DrawObject;
+ var draw=AnimationDrawObject(actor);
  if(actor->EmoteController.EmoteId!=id||draw==null||!draw->IsVisible||draw->GetObjectType()!=FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectType.CharacterBase)return "Waiting for model";
- var model=(FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)draw;
+ var model=(LoopModel*)draw;
  if(model->GetModelType()!=FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase.ModelType.Human)return "Human model required";
  var sk=model->Skeleton;
  if(sk==null||sk->PartialSkeletonCount<1||sk->PartialSkeletons==null)return "Waiting for skeleton";
  var body=sk->PartialSkeletons;
  if(body->AnimationControllers.Count>64)return "Unexpected controller count";
- FFXIVClientStructs.Havok.Animation.Playback.Control.Default.hkaDefaultAnimationControl* target=null;
+ LoopControl* target=null;
  foreach(var entry in body->AnimationControllers){
  var c=entry.Value;
  if(c==null||c->IsInIntro||!(c->CurrentWeight>0.01f))continue;
@@ -5468,7 +5556,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  return cue.KeepDyes?ReadWorn(current(),cue.Slot) with{Item=cue.ItemId}:new(cue.ItemId,cue.Primary,cue.Secondary);
  }
  sealed record GearChoice(uint Id,string Name,ushort Icon,byte Dyes);
- static bool FitsSlot(Lumina.Excel.Sheets.Item item,byte slot){
+ static bool FitsSlot(GearRow item,byte slot){
  if(item.EquipSlotCategory.RowId==0)return false;
  var x=item.EquipSlotCategory.Value;
  return (slot switch{3=>x.Head,4=>x.Body,5=>x.Gloves,7=>x.Legs,8=>x.Feet,9=>x.Ears,10=>x.Neck,11=>x.Wrists,12=>x.FingerR,14=>x.FingerL,_=>0})>0;
@@ -5479,11 +5567,11 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  int gearPage;
  GearChoice[] GearList(byte slot){
  if(wardrobeItems.TryGetValue(slot,out var list))return list;
- if(sheets==null)return [];
- var items=sheets.GetExcelSheet<Lumina.Excel.Sheets.Item>().Where(i=>FitsSlot(i,slot))
+ if(!GearAvailable())return [];
+ var items=GearItems().Where(i=>FitsSlot(i,slot))
  .Select(i=>new GearChoice(i.RowId,i.Name.ExtractText(),i.Icon,i.DyeCount))
  .Where(i=>!string.IsNullOrWhiteSpace(i.Name)).OrderBy(i=>i.Name,StringComparer.CurrentCultureIgnoreCase).ToArray();
- if(wardrobeDyes.Count==1)foreach(var dye in sheets.GetExcelSheet<Lumina.Excel.Sheets.Stain>()){
+ if(wardrobeDyes.Count==1)foreach(var dye in DyeList()){
  if(dye.RowId is 0 or >255)continue;
  var name=dye.Name.ExtractText();
  if(!string.IsNullOrWhiteSpace(name))wardrobeDyes[(byte)dye.RowId]=name;
@@ -5491,8 +5579,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  return wardrobeItems[slot]=items;
  }
  void GearIcon(ushort icon){
- if(icon==0||textures==null)return;
- try{var image=textures.GetFromGameIcon(new Dalamud.Interface.Textures.GameIconLookup(icon)).GetWrapOrDefault();
+ if(icon==0||!GearIconsAvailable())return;
+ try{var image=ResolveGearIcon(icon);
  if(image!=null){ImGui.Image(image.Handle,Pt(24,24));Same();}}catch{}
  }
  byte PickDye(string title,byte value){
@@ -5596,7 +5684,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  OutfitCue outfitOriginal,outfitDraft;
  Dictionary<Guid,string> outfitDesigns=new();
  Dictionary<Guid,string> ReadDesigns(){
- try{return pi.GetIpcSubscriber<Dictionary<Guid,string>>("Glamourer.GetDesignList.V2").InvokeFunc()??new();}
+ try{return WardrobeApi.GetIpcSubscriber<Dictionary<Guid,string>>("Glamourer.GetDesignList.V2").InvokeFunc()??new();}
  catch{return new();}
  }
  // Once + Equipment. Never request customization or take a Glamourer lock.
@@ -5617,7 +5705,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  string CaptureOutfit(){
  Newtonsoft.Json.Linq.JObject snapshot=null;
  int code=OutfitCall("Save starting outfit",()=>{
- var result=pi.GetIpcSubscriber<int,uint,(int,Newtonsoft.Json.Linq.JObject)>("Glamourer.GetState").InvokeFunc(0,0);
+ var result=WardrobeApi.GetIpcSubscriber<int,uint,(int,Newtonsoft.Json.Linq.JObject)>("Glamourer.GetState").InvokeFunc(0,0);
  snapshot=result.Item2;return result.Item1;
  });
  if(code!=0||snapshot==null||!snapshot.HasValues)return null;
@@ -5628,7 +5716,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  void RevertExtraFootDyes(Newtonsoft.Json.Linq.JObject snapshot){
  if(snapshot["Equipment"]?["Feet"]==null)return;
  try{
- var result=pi.GetIpcSubscriber<int,uint,(int,Newtonsoft.Json.Linq.JObject)>("Glamourer.GetState").InvokeFunc(0,0);
+ var result=WardrobeApi.GetIpcSubscriber<int,uint,(int,Newtonsoft.Json.Linq.JObject)>("Glamourer.GetState").InvokeFunc(0,0);
  if(result.Item1!=0||result.Item2?["Materials"] is not Newtonsoft.Json.Linq.JObject current)return;
  var saved=snapshot["Materials"] as Newtonsoft.Json.Linq.JObject??new();
  int count=0;
@@ -5647,7 +5735,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  bool ResetOutfit(string state){
  var snapshot=Newtonsoft.Json.Linq.JObject.Parse(state);
  RevertExtraFootDyes(snapshot);
- return OutfitCall("Restore outfit",()=>pi.GetIpcSubscriber<object,int,uint,ulong,int>("Glamourer.ApplyState")
+ return OutfitCall("Restore outfit",()=>WardrobeApi.GetIpcSubscriber<object,int,uint,ulong,int>("Glamourer.ApplyState")
  .InvokeFunc(snapshot,0,0,OutfitFlags)) is 0 or 1;
  }
  // Temporary DesignBase v1 keeps equipment and material data without named design links.
@@ -5662,12 +5750,12 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  var context=(Newtonsoft.Json.Linq.JObject)original.DeepClone();
  foreach(var field in context.Properties().Select(x=>x.Value).OfType<Newtonsoft.Json.Linq.JObject>())field.Remove("Apply");
  data["Customize"]=context;
- return OutfitCall(label,()=>pi.GetIpcSubscriber<object,int,uint,ulong,int>("Glamourer.ApplyState")
+ return OutfitCall(label,()=>WardrobeApi.GetIpcSubscriber<object,int,uint,ulong,int>("Glamourer.ApplyState")
  .InvokeFunc(data,0,0,OutfitFlags)) is 0 or 1;
  }
  bool SharedOutfit(OutfitCue cue,string state){
  if(cue.Action!=OutfitAction.Design)return ApplyOutfit(cue,state);
- var design=pi.GetIpcSubscriber<Guid,Newtonsoft.Json.Linq.JObject>("Glamourer.GetDesignJObject").InvokeFunc(cue.Design);
+ var design=WardrobeApi.GetIpcSubscriber<Guid,Newtonsoft.Json.Linq.JObject>("Glamourer.GetDesignJObject").InvokeFunc(cue.Design);
  if(design==null||design["Equipment"] is not Newtonsoft.Json.Linq.JObject gear)return false;
  var data=new Newtonsoft.Json.Linq.JObject{["FileVersion"]=1,["Equipment"]=gear.DeepClone()};
  if(design["Bonus"]!=null)data["Bonus"]=design["Bonus"].DeepClone();
@@ -5686,7 +5774,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  var outfit=plan.Stage.Outfit;
  if(outfit==null)return false;
  outfit.Shared=true;
- outfit.Tick(plan.Timeline.Wardrobe,at,true,objects.LocalPlayer?.GameObjectId??0,CaptureOutfit,SharedOutfit);
+ outfit.Tick(plan.Timeline.Wardrobe,at,true,WardrobeActor(),CaptureOutfit,SharedOutfit);
  return outfit.LastApplied>=0;
  }
  bool? RestoreMaterials(string state,byte slot){
@@ -5710,31 +5798,31 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  bool ApplyOutfit(OutfitCue cue,string state){
  if(cue.Action==OutfitAction.RestoreSlot&&RestoreMaterials(state,cue.Slot) is bool restored)return restored;
  if(cue.Action==OutfitAction.Restore)return ResetOutfit(state);
- if(cue.Action==OutfitAction.Design)return OutfitCall("Apply design",()=>pi.GetIpcSubscriber<Guid,int,uint,ulong,int>("Glamourer.ApplyDesign").InvokeFunc(cue.Design,0,0,OutfitFlags)) is 0 or 1;
+ if(cue.Action==OutfitAction.Design)return OutfitCall("Apply design",()=>WardrobeApi.GetIpcSubscriber<Guid,int,uint,ulong,int>("Glamourer.ApplyDesign").InvokeFunc(cue.Design,0,0,OutfitFlags)) is 0 or 1;
  if(cue.Action is OutfitAction.RemoveGlasses or OutfitAction.RestoreGlasses){
  ulong bonus=cue.Action==OutfitAction.RemoveGlasses?0UL:System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>(state).GetProperty("Bonus").GetProperty("Glasses").GetProperty("BonusId").GetUInt64();
- return OutfitCall(cue.Label,()=>pi.GetIpcSubscriber<int,byte,ulong,uint,ulong,int>("Glamourer.SetBonusItem").InvokeFunc(0,(byte)1,bonus,0u,1UL)) is 0 or 1;
+ return OutfitCall(cue.Label,()=>WardrobeApi.GetIpcSubscriber<int,byte,ulong,uint,ulong,int>("Glamourer.SetBonusItem").InvokeFunc(0,(byte)1,bonus,0u,1UL)) is 0 or 1;
  }
  if(cue.Action is OutfitAction.HideWeapon or OutfitAction.ShowWeapon or OutfitAction.RestoreWeapon){
  bool show=cue.Action==OutfitAction.RestoreWeapon?System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>(state).GetProperty("Equipment").GetProperty("Weapon").GetProperty("Show").GetBoolean():cue.Action==OutfitAction.ShowWeapon;
- return OutfitCall(cue.Label,()=>pi.GetIpcSubscriber<int,ulong,bool,uint,ulong,int>("Glamourer.SetMetaState").InvokeFunc(0,8UL,show,0u,1UL)) is 0 or 1;
+ return OutfitCall(cue.Label,()=>WardrobeApi.GetIpcSubscriber<int,ulong,bool,uint,ulong,int>("Glamourer.SetMetaState").InvokeFunc(0,8UL,show,0u,1UL)) is 0 or 1;
  }
  string target=cue.Action+" "+Clothes.First(x=>x.Slot==cue.Slot).Name+" at "+cue.At+" ms";
  outfitStep=target;
- if(cue.Action==OutfitAction.Replace&&(!sheets.GetExcelSheet<Lumina.Excel.Sheets.Item>().TryGetRow(cue.ItemId,out var row)||!FitsSlot(row,cue.Slot))){
+ if(cue.Action==OutfitAction.Replace&&(!GearItems().TryGetRow(cue.ItemId,out var row)||!FitsSlot(row,cue.Slot))){
  outfitStep+=" / Item unavailable for this slot";return false;}
  var piece=WardrobePiece(cue,state,CaptureOutfit);
- return OutfitCall(target,()=>pi.GetIpcSubscriber<int,byte,ulong,IReadOnlyList<byte>,uint,ulong,int>("Glamourer.SetItem.V3")
+ return OutfitCall(target,()=>WardrobeApi.GetIpcSubscriber<int,byte,ulong,IReadOnlyList<byte>,uint,ulong,int>("Glamourer.SetItem.V3")
  .InvokeFunc(0,cue.Slot,piece.Item,new List<byte>{piece.Primary,piece.Secondary},0,1)) is 0 or 1;
  }
  void ArmOutfit(Sequence plan,int start){
  if(wardrobeConsent&&!plan.Rehearsal&&plan.Timeline.Wardrobe.Length>0)
- plan.Stage.Outfit=new WardrobeRun(objects.LocalPlayer?.GameObjectId??0,restoreOutfit,start){RestoreOnFinish=prefs.RestoreOnFinish};
+ plan.Stage.Outfit=new WardrobeRun(WardrobeActor(),restoreOutfit,start){RestoreOnFinish=prefs.RestoreOnFinish};
  wardrobeConsent=false;
  }
  void FinishOutfit(Sequence run){
  if(run?.Stage.Outfit==null)return;
- try{if(run.Stage.Outfit.Finish(objects.LocalPlayer?.GameObjectId??0,ResetOutfit))return;}catch{}
+ try{if(run.Stage.Outfit.Finish(WardrobeActor(),ResetOutfit))return;}catch{}
  Diagnostic("Wardrobe","Restore failed",true);wardrobeNotice=feedback="Could not restore your outfit. Check Glamourer.";
  }
  void OutfitOptions(){
@@ -5826,22 +5914,22 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  }
  }
  static unsafe void SendStageChat(string line){
- var ui=FFXIVClientStructs.FFXIV.Client.UI.UIModule.Instance();
+ var ui=ChatService();
  if(ui==null)throw new InvalidOperationException();
- var input=new FFXIVClientStructs.FFXIV.Client.System.String.Utf8String(line);
+ var input=new ChatInput(line);
  try{ui->ProcessChatBoxEntry(&input);}finally{input.Dtor();}
  }
  GameEmote StageEmote(string command)=>Standards().FirstOrDefault(e=>e.Command==command&&!Facial(e));
  void StageTick(Sequence run,long now){
  if(run.Stage.Outfit!=null){
- try{outfitStep="Check performer";run.Stage.Outfit.Tick(run.Timeline.Wardrobe,head,!run.Rehearsal&&!run.Stopped&&!run.Suspended,objects.LocalPlayer?.GameObjectId??0,CaptureOutfit,run.Stage.Outfit.Shared?SharedOutfit:ApplyOutfit);}
+ try{outfitStep="Check performer";run.Stage.Outfit.Tick(run.Timeline.Wardrobe,head,!run.Rehearsal&&!run.Stopped&&!run.Suspended,WardrobeActor(),CaptureOutfit,run.Stage.Outfit.Shared?SharedOutfit:ApplyOutfit);}
  catch(Exception ex){wardrobeNotice=feedback="Wardrobe stopped. "+outfitStep+" ("+ex.GetBaseException().GetType().Name+").";Diagnostic("Wardrobe","Cue failed",true);}
  }
  if(run.Timeline.Stage.Length==0)return;
  var cue=run.Stage.Advance(run.Timeline.Stage,head,now,!run.Rehearsal&&!run.Stopped&&!run.Suspended);
  if(cue==null)return;
  try{
- if(!cue.Valid(run.Timeline.Length)||objects.LocalPlayer==null)throw new InvalidOperationException();
+ if(!cue.Valid(run.Timeline.Length)||!HasCueActor())throw new InvalidOperationException();
 #if SOUNDTRACK_LAB
  if(run.RunActor==0||objects.LocalPlayer.GameObjectId!=run.RunActor)throw new InvalidOperationException();
 #endif
@@ -7192,7 +7280,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  sealed record GameEmote(int Id,string Name,string Category,string Command){
  public bool Matches(string term)=>term==""||Has(Name,term)||Has(Category,term)||Has(Command,term)||Has("Emote "+Id,term);
  }
- static GameEmote[] StandardRows(IEnumerable<Lumina.Excel.Sheets.Emote> rows){
+ static GameEmote[] StandardRows(IEnumerable<EmoteRow> rows){
  var result=new List<GameEmote>();
  foreach(var e in rows){
  string name=e.Name.ToString().Trim();
@@ -7209,7 +7297,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  string standardFind="",standardCategory="";
  GameEmote[] Standards(){
  if(standard==null){
- standard=sheets==null?[]:StandardRows(sheets.GetExcelSheet<Lumina.Excel.Sheets.Emote>());
+ standard=sheets==null?[]:StandardRows(EmoteList());
  standardIndex=standard.ToDictionary(v=>v.Id);}
  return standard;
  }
@@ -7537,7 +7625,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  readonly IDataManager sheets;
  Dictionary<string,HashSet<int>> gameMotions;
  string lookupNotice="";
- static Dictionary<string,HashSet<int>> MotionIndex(IEnumerable<Lumina.Excel.Sheets.Emote> sheet){
+ static Dictionary<string,HashSet<int>> MotionIndex(IEnumerable<EmoteRow> sheet){
  var map=new Dictionary<string,HashSet<int>>(StringComparer.OrdinalIgnoreCase);
  foreach(var emote in sheet){
  if(emote.RowId==0||emote.RowId>65535)continue;
@@ -7554,7 +7642,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }
  int[] Candidates(Dance d){
  if(gameMotions==null){
- try{gameMotions=sheets==null?new():MotionIndex(sheets.GetExcelSheet<Lumina.Excel.Sheets.Emote>());}
+ try{gameMotions=sheets==null?new():MotionIndex(MotionList());}
  catch{gameMotions=new();lookupNotice="Game lookup unavailable. Capture the emote or enter its ID.";}
  }
  if(d.Motion.Split(',',StringSplitOptions.TrimEntries).Contains("sp05_loop",StringComparer.OrdinalIgnoreCase)&&d.Paths.Any(k=>k.EndsWith(LoopSuffix(Songbird),StringComparison.OrdinalIgnoreCase)&&SlotPath(k)))return [Songbird.Id];
@@ -7667,12 +7755,12 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  Tint(Fit(DisplayMovement(item),340*s),Mint);
  Text("Uses the active mod. Others can see this emote.");
  Text("Bundled sounds may play. Move to stop.");
- bool ready=id is >0 and <=65535&&Available((ushort)id)&&!PerformanceBusy&&playing==null&&LaunchIdle(live);
+ bool ready=id is >0 and <=65535&&HostUnlocked((ushort)id)&&!PerformanceBusy&&playing==null&&LaunchIdle(live);
  if(!ready)Tint("Requires an unlocked emote and idle character.",Amber);
  ImGui.BeginDisabled(!ready);
  bool play=Btn("Perform in game");
  ImGui.EndDisabled();
- if(play&&ready){libraryNotice=SendDance((ushort)id)?"Requested "+GameLabel(id):"XIV declined the emote. Stand idle and try again.";ImGui.CloseCurrentPopup();}
+ if(play&&ready){libraryNotice=PreviewDance((ushort)id)?"Requested "+GameLabel(id):"XIV declined the emote. Stand idle and try again.";ImGui.CloseCurrentPopup();}
  }finally{ImGui.EndPopup();}
  }
  Explain((item.Search+"  /  "+(EffectiveId(item)>0?"Emote "+EffectiveId(item)+" - ready for Sets":"No unique match. Capture an emote to use in Sets.")).Replace("%","%%"));
@@ -9004,10 +9092,10 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  public Host First=>Sources[0];
  public LibraryItem A=>Items[0];public LibraryItem B=>Items.ElementAtOrDefault(1);}
  static unsafe bool Available(ushort id){
- var state=FFXIVClientStructs.FFXIV.Client.Game.UI.UIState.Instance();
+ var state=UnlockService();
  return state!=null&&state->IsEmoteUnlocked(id);}
  bool ReadyHosts()=>!PairMode||sheets==null?unlockCheck():HostEligible(pendingPair.First.Id)&&pendingPair.Used.All(h=>HostEligible(h.Id));
- bool HostUnlocked(ushort id)=>Available(id);
+
  bool HostEligible(ushort id)=>HostUnlocked(id)||prefs.MovementCommandFallback&&MovementCommand(id)!=null;
  // Build a separate routing plan. A temporary host emote must not replace the authored ID in sets.json.
  static SlotPlan RoutePair(Routine set,IEnumerable<LibraryItem> options,Func<ushort,bool> unlocked=null,Func<string,bool> exists=null,HashSet<int> selected=null,Func<ushort,bool> preferred=null){
@@ -9261,7 +9349,12 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
     speedEdit=false;Stop();StartSilence(from);sequence=plan;
  }else
 #endif
- {speedEdit=false;PreviewSet(from);if(hearing)sequence=plan;}
+ {speedEdit=false;
+#if MOTIF_FIXTURES
+ if(PairMode)hearing=true;else
+#endif
+ PreviewSet(from);
+ if(hearing)sequence=plan;}
  if(hearing&&usePose){
  plan.Compatible=true;bridge=new Bridge{Actor=objects.LocalPlayer.GameObjectId};compatNote="";
  }
@@ -9968,7 +10061,11 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  ImGui.TextUnformatted(reloadNeeded?backupNote:restoring?"Restoring your library...":"Creating and checking your backup...");
  }ImGui.End();}return;
  }
- poseDrawn=false;if(!visible){CloseFloat();ReleaseItem();if(Listening)AudienceWindow();return;}picker.Draw();s=Math.Max(.7f,ImGui.GetFontSize()/17f);
+ poseDrawn=false;if(!visible){CloseFloat();ReleaseItem();if(Listening)AudienceWindow();return;}
+#if !MOTIF_FIXTURES
+ picker.Draw();
+#endif
+ s=Math.Max(.7f,ImGui.GetFontSize()/17f);
 
  int colors=0,vars=0;
  void Paint(ImGuiCol n,uint c){ImGui.PushStyleColor(n,Color(c));colors++;}
@@ -10348,6 +10445,9 @@ internal sealed class CatalogFile {
  created=true;
  stream.Write(Encoding.UTF8.GetBytes(text));stream.Flush(true);
  }
+#if MOTIF_INTEGRATION
+ Plugin.SimulateSaveEdit(path,temp);
+#endif
  if(File.ReadAllText(temp)!=text)throw new IOException("Incomplete save.");
  if(before==null)File.Move(temp,path);
  else{

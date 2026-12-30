@@ -74,9 +74,9 @@ record FixtureCategory(uint RowId,byte Slot){
  public int FingerR=>Slot==12?1:0;
  public int FingerL=>Slot==14?1:0;
 }
-record FixtureGear(uint RowId,WorldName Name,FixtureCategory EquipSlotCategory,ushort Icon=0,byte DyeCount=2);
-sealed class FixtureGearSheet:List<FixtureGear>{
- public bool TryGetRow(uint id,out FixtureGear row){row=this.FirstOrDefault(x=>x.RowId==id);return row!=null;}
+record GearRow(uint RowId,WorldName Name,FixtureCategory EquipSlotCategory,ushort Icon=0,byte DyeCount=2);
+sealed class FixtureGearSheet:List<GearRow>{
+ public bool TryGetRow(uint id,out GearRow row){row=this.FirstOrDefault(x=>x.RowId==id);return row!=null;}
 }
 FixtureGearSheet fixtureGear,fixtureStains;
 record FixtureActor(ulong Id);
@@ -115,17 +115,17 @@ record FixtureRef(uint RowId,bool IsValid,string Key=""){
  public string Command=>Key;
 }
 static Dictionary<string,HashSet<int>> MotionIndex(IEnumerable<Lumina.Excel.Sheets.Emote> real){
- var adapted=new List<FixtureEmote>();
+ var adapted=new List<EmoteRow>();
  foreach(var e in real){
  var refs=new List<FixtureRef>();
  foreach(var t in e.ActionTimeline)refs.Add(new(t.RowId,t.IsValid,t.RowId!=0&&t.IsValid?t.Value.Key.ToString():""));
  adapted.Add(new(e.RowId,"",null,null,refs.ToArray()));}
  return MotionIndex(adapted);
 }
-record FixtureEmote(uint RowId,string Name,FixtureRef EmoteCategory,FixtureRef TextCommand,params FixtureRef[] ActionTimeline);
-IEnumerable<FixtureEmote> testMotionRows;
-IEnumerable<FixtureEmote> MotionRows=>testMotionRows??fixtureRows;
-static FixtureEmote[] fixtureRows=>[
+record EmoteRow(uint RowId,string Name,FixtureRef EmoteCategory,FixtureRef TextCommand,params FixtureRef[] ActionTimeline);
+IEnumerable<EmoteRow> testMotionRows;
+IEnumerable<EmoteRow> MotionRows=>testMotionRows??fixtureRows;
+static EmoteRow[] fixtureRows=>[
  new(0,"Zero",null,null),new(65536,"Overflow",null,null),
  new(33,"  ",null,null),new(42," Wave ",new(0,false),new(0,false),new FixtureRef(1,true,"emote/wave.pap")),
  new(216,"Dance",new(1,true,"Dance"),new(1,true,"/dance"),new(0,true),new(1,false),new(2,true,"other/invalid"),new(3,true,"emote/"),new(4,true,"emote_sp\\wave.pap"),new(5,true,"emote/dance.pap")),
@@ -143,13 +143,13 @@ sealed class UnsupportedEndpoint{
 [ThreadStatic] static unsafe CueUiDouble* cueUI;
 [ThreadStatic] static string capturedCue;
 bool cueActor;
-struct CueTextDouble{
- public CueTextDouble(string text){capturedCue=text;}
+struct ChatInput{
+ public ChatInput(string text){capturedCue=text;}
  public void Dtor(){}
 }
 struct CueUiDouble{
  public int Calls;
- public unsafe void ProcessChatBoxEntry(CueTextDouble* text){Calls++;}
+ public unsafe void ProcessChatBoxEntry(ChatInput* text){Calls++;}
 }
 public static unsafe void Journey(string root,string mode,string dll){
  void Check(bool ok,string why="state"){MediaCheck(ok,mode+" "+why);}
@@ -279,6 +279,19 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.prefs.ShowMovementLab=false;Frame(p.GalleryNav);
  Hit(p.SetGallery,"Open set##");Check(p.page==10);
  p.page=6;p.catalog=new SetCatalog(1,[]);Frame(p.Home);
+ return;}
+ if(mode=="serviceAdapters"){
+ var peerAdapter=MakeBee(Directory.CreateDirectory(Path.Combine(root,"adapter")).FullName);
+ p.testSlots=new();peerAdapter.testSlots=new();
+ p.TimelineFor(null).TimelineIds[0]=216;
+ peerAdapter.TimelineFor(null).TimelineIds[0]=103;
+ p.testUnlock=id=>id==216;peerAdapter.testUnlock=id=>id==103;
+ p.simulatedNow=17;peerAdapter.simulatedNow=42;
+ p.CopyText("first");peerAdapter.CopyText("second");
+ Check(p.testSlots.TimelineIds[0]==216&&peerAdapter.testSlots.TimelineIds[0]==103);
+ Check(p.HostUnlocked(216)&&!peerAdapter.HostUnlocked(216));
+ Check(p.FollowerTime()==17&&peerAdapter.FollowerTime()==42);
+ Check(p.copiedCode=="first"&&peerAdapter.copiedCode=="second");
  return;}
  if(mode=="hostDiagnostics"){
  p.BeginReportRun();
@@ -2212,7 +2225,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  Check(q.Worlds().Length==0);
  typeof(Plugin).GetField("sheets",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).SetValue(q,ServiceDouble.Make(typeof(IDataManager),(m,args)=>throw new IOException("offline")));
  Check(q.Worlds().Length==0);
- IEnumerable<FixtureEmote> Offline(){yield return fixtureRows[0];throw new IOException("offline");}
+ IEnumerable<EmoteRow> Offline(){yield return fixtureRows[0];throw new IOException("offline");}
  q.testMotionRows=Offline();q.gameMotions=null;q.Candidates(new Dance("Song","file",1,"group","option","unknown","",false));Check(q.lookupNotice.Contains("unavailable"));
  q.worldNames=["Alpha"];var addr=new Address("Alpha","Lavender Beds",30,60);
  string sent=null;int result=1;

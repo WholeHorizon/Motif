@@ -38,6 +38,10 @@ static class ShippingTests {
         var version=JsonDocument.Parse(File.ReadAllText("Motif.json")).RootElement.GetProperty("AssemblyVersion").GetString();
         Expect(image.GetName().Version.ToString()==version,"Wrong plugin image");
         plugin=image.GetType("Motif.Plugin",true);
+        Expect(plugin.GetField("testSlots",Flags)==null && plugin.GetField("testPose",Flags)==null &&
+            plugin.GetNestedType("SlotSimulator",BindingFlags.NonPublic)==null &&
+            plugin.GetMethod("TimelineFor",Flags).ReturnType.GetElementType()?.FullName==
+            "FFXIVClientStructs.FFXIV.Client.Game.Control.ActionTimelineSequencer","Unexpected fixture or timeline binding in Motif.dll");
         foreach(bool slots in new[]{false,true})
             foreach(string scenario in new[]{"complete","timeout","declined","context","actor","cancel","long","changed","expired","lateArm","beforeExpiry"})
                 Run(slots,scenario);

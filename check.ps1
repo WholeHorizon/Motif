@@ -1,13 +1,10 @@
-# These literal substitutions instrument a temporary copy. Update them when renaming the matching methods.
-. .\deps.ps1
+Set-Location $PSScriptRoot
 $ErrorActionPreference='Stop'
-$s=(Get-Content Motif.cs -Raw).Replace(' void Panel()', (Get-Content harness.txt -Raw)+' void Panel()')
-$s.Replace("void WritePose(Bridge b,int goal){","void WritePose(Bridge b,int goal){if(testPose!=null){testPose(goal);b.Last=goal;return;}").Replace("picker.Draw();","").Replace("float target=run.Speed.Value(head);","float target=run.Speed.Value(head);if(testRateOutput!=null){testRateOutput(target);return;}").Replace("speedEdit=false;PreviewSet(from);if(hearing)sequence=plan;","speedEdit=false;if(PairMode)hearing=true;else PreviewSet(from);if(hearing)sequence=plan;")|Set-Content Smoke.cs
-$build=(Get-Content build.ps1 -Raw).Replace('Motif.cs','Smoke.cs').Replace('Motif.dll','Smoke633.dll').Replace("'Motif'","'Smoke'").Replace("'Lumina.Excel'","'Lumina.Excel','HexaGen.Runtime'")
-& ([scriptblock]::Create($build))
+. ./deps.ps1
+& ./build.ps1 -Smoke
 $d="$env:APPDATA\XIVLauncher\addon\Hooks\dev"
 foreach($name in 'Lumina','Lumina.Excel','InteropGenerator.Runtime','FFXIVClientStructs','HexaGen.Runtime','Dalamud.Bindings.ImGui','Dalamud'){[Reflection.Assembly]::LoadFrom("$d\$name.dll")|Out-Null}
-[Reflection.Assembly]::LoadFrom("$pwd\Smoke633.dll")|Out-Null
+[Reflection.Assembly]::LoadFrom("$pwd\artifacts/Smoke633.dll")|Out-Null
 foreach($test in 'Expanded','SlotTests','PairTests'){[Motif.Plugin]::$test((New-Item -ItemType Directory -Path ([guid]::NewGuid().ToString())).FullName)}
 [Motif.Plugin]::TestSequence()
 

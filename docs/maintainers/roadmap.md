@@ -6,7 +6,13 @@ Baseline v0.12.0.10 · 30 December 2026 · [Audit](README.md) · [Evidence](veri
 
 Working notes for the release author. Live observations are tracked separately from automated checks.
 
-### 0.12.3 | Development
+### 0.12.4 | Development
+
+- **Service adapters.** Production and test builds share playback, ownership and recovery decisions. Typed bindings select game services or fixtures for timeline slots, clocks, chat, emotes, wardrobe, dialogs, clipboard and audio devices.
+- **Smoke tests.** The runner compiles its harness separately and leaves the production DLL alone. The shipping check verifies the native timeline type and checks for leaked test fields.
+- **UI checks.** Missing or extra widget matches stop instrumentation before test files are generated. Regression tests cover both cases and duplicate assembly headers.
+
+### 0.12.3 | Alpha live testing
 
 - **Per-host evidence.** A separate summary keeps the last two runs with host activity. It survives the 250-event limit. The first problem stays visible alongside the latest local results, even after a later confirmation.
 - **Assignment and dispatch.** The report pairs numeric source and host IDs for replacement slots, counts native requests and command dispatches, and separates Soundcheck, individual tests and performance cues. It retains fixed status labels rather than chat or raw errors.
@@ -47,7 +53,7 @@ Working notes for the release author. Live observations are tracked separately f
 - [ ] Triage five nullable warnings and one extracted playback field warning in the soundtrack project.
 - [x] 0.12.2 · Characterized both preparation routes and extracted phase and deadline management.
 - [x] 0.12.3 · Retain per-host evidence beyond 250 events. Keep remote results unknown without an observer.
-- [ ] 0.12.4 · Replace fragile source substitutions incrementally. Start with service adapters and expected anchor counts.
+- [x] 0.12.4 · Replace fragile source substitutions incrementally. Start with service adapters and expected anchor counts.
 - [ ] Before feature work resumes, reassess risk and verify a clean checkout can reproduce the current candidate.
 
 Update the checkboxes in the same change as the work. Attach evidence to the release record. A candidate passing automated checks does not complete in-game acceptance.

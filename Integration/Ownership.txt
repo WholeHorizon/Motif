@@ -4,6 +4,8 @@
 sealed class SlotSimulator{
  public ushort[] Lines=new ushort[14];
  public float[] Rates=Enumerable.Repeat(1f,14).ToArray();
+ public ushort[] TimelineIds=>Lines;
+ public float[] TimelineSpeeds=>Rates;
  public bool Reject,Missing;
  public List<(uint Slot,float Rate)> Sent=new();
  public ushort GetSlotTimeline(uint i)=>Lines[i];

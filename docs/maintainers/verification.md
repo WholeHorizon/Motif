@@ -34,3 +34,7 @@ These are test designs. Reconcile with existing fixtures before implementing. Us
 **Mutation check** — In two disposable copies of the build inputs, omit each deadline refresh separately. Each run must fail at the corresponding completion deadline. Retain a two-client check for actual rendering.
 
 For release evidence run the trusted Windows procedure in BUILD.md and RELEASING.md. Record counts separately and attach the result to [the release record](release-record.md). The baseline audit was static. See the candidate record for executed checks.
+
+## 0.12.4 service boundaries
+
+The serviceAdapters journey checks that two plugin instances keep separate timeline slots, unlock answers, clocks and clipboard output. The compiled DLL check inspects the native timeline return type without calling the game. UI counts detect missing and extra matches, but a moved call can preserve the count. Review UI diffs and verify movement, audio and restoration on two live clients.

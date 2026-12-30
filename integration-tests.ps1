@@ -16,7 +16,7 @@ Set-MotifWidgetHook 'ImGui.BeginPopup("Schedule a set###schedule")' 'BeginSchedu
 Set-MotifWidgetHook 'ImGui.SmallButton(' 'ObserveSmall(' 6
 Set-MotifWidgetHook 'ImGui.Button(' 'ObserveButton(' 28
 Set-MotifWidgetHook 'ImGui.BeginCombo(' 'ObserveCombo(' 22
-Set-MotifWidgetHook 'ImGui.Selectable(' 'ObserveChoice(' 48
+Set-MotifWidgetHook 'ImGui.Selectable(' 'ObserveChoice(' 49
 Set-MotifWidgetHook 'ImGui.CollapsingHeader(' 'ObserveHeader(' 16
 Set-MotifWidgetHook 'bool draw=ImGui.Begin("Motif   /   Audience' 'bool draw=ObserveMini("Motif   /   Audience'
 Set-MotifWidgetHook 'bool draw=ImGui.Begin(playlistSound!=null?' 'bool draw=ObserveMini(playlistSound!=null?'
@@ -32,7 +32,7 @@ foreach($inputCall in 'ImGui.InputInt("In (ms)",ref cutIn,0)','ImGui.InputInt("O
 Set-MotifWidgetHook 'ImGui.SliderFloat(' 'ObserveFloat(' 7
 Set-MotifWidgetHook 'ImGui.SliderInt(' 'ObserveInt(' 6
 Set-MotifWidgetHook 'ImGui.RadioButton(' 'ObserveRadio(' 2
-Set-MotifWidgetHook 'ImGui.Checkbox(' 'ObserveCheck(' 59
+Set-MotifWidgetHook 'ImGui.Checkbox(' 'ObserveCheck(' 60
 $assembly='[assembly:'
 if([regex]::Matches($source,[regex]::Escape($assembly)).Count -ne 1){throw 'Expected one assembly header in Motif.cs'}
 if($ValidateBindings){'Motif UI bindings verified';return}

@@ -30,7 +30,7 @@ using ChatInput=FFXIVClientStructs.FFXIV.Client.System.String.Utf8String;
 #endif
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-[assembly:System.Reflection.AssemblyVersion("0.12.5.0")]
+[assembly:System.Reflection.AssemblyVersion("0.12.6.0")]
 namespace Motif;
 // Scan results describe a file and its targets. Multiple race variants may refer to one physical file.
 // Keep per-user edits in MovementLink so a rescan cannot erase a nickname or explicit ID.
@@ -2001,6 +2001,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  string settingsTab="Appearance";
  bool announceUpdate,showChangelog;
  static readonly (string Title,string Detail)[] Releases=[
+ ("0.12.6   /   Wardrobe Equip","Add an item to an empty slot. Leave occupied slot alone is on by default. Restore individual slot returns an originally empty slot to empty."),
  ("0.12.5   /   Soundtrack checks","Improved checks for group countdowns, unavailable upload logs and audio device errors."),
  ("0.12.4   /   Service adapters","Improved automated checks for playback timing, game services and diagnostics. No settings changes are needed."),
  ("0.12.3   /   Host diagnostics","Review each host in Settings > Support > Diagnostics. Early problems stay visible after the recent event log fills up."),
@@ -5503,7 +5504,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  else Tint("One pass   "+Stamp(PassLength(new Curve(work.Speeds,work.Moves.Where(x=>x.At<=m.At).Select(x=>x.At)),m.At,source))+"   /   Source   "+Stamp(source),Mint);
  }else Tint("Enter a loop length to enable Full animation and Fit.",Amber);
  }
- public enum OutfitAction { Remove, Design, Restore, Replace, RestoreSlot, RemoveGlasses, RestoreGlasses, HideWeapon, ShowWeapon, RestoreWeapon }
+ public enum OutfitAction { Remove, Design, Restore, Replace, RestoreSlot, RemoveGlasses, RestoreGlasses, HideWeapon, ShowWeapon, RestoreWeapon, Equip }
  // Timeline grouping only. These IDs are never sent as equipment slots.
  const byte FacewearLane=240,WeaponLane=241;
  static readonly (OutfitAction Action,byte Lane,string Text)[] Extras=[
@@ -5518,6 +5519,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  public byte Primary{get;init;}
  public byte Secondary{get;init;}
  public bool KeepDyes{get;init;}
+ public bool OverwriteOccupied{get;init;}
+ [System.Text.Json.Serialization.JsonIgnore]public bool UsesItem=>Action is OutfitAction.Replace or OutfitAction.Equip;
  public (byte Slot,ulong Item,string Name) ClearRequest(){
  if(Action!=OutfitAction.Remove)throw new InvalidOperationException();
  var piece=Clothes.First(x=>x.Slot==Slot);
@@ -5525,12 +5528,13 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  return (piece.Slot,0UL,piece.Name);
  }
  public bool Valid(int end)=>At>=0&&At<end&&Name!=null&&Name.Length<=256&&!Name.Any(char.IsControl)&&(Action switch{
- OutfitAction.Replace=>Clothes.Any(x=>x.Slot==Slot)&&Design==Guid.Empty&&ItemId>0&&!string.IsNullOrWhiteSpace(Name),
+ OutfitAction.Equip or OutfitAction.Replace=>Clothes.Any(x=>x.Slot==Slot)&&Design==Guid.Empty&&ItemId>0&&!string.IsNullOrWhiteSpace(Name),
  OutfitAction.RestoreSlot=>Clothes.Any(x=>x.Slot==Slot)&&Design==Guid.Empty&&ItemId==0,
  OutfitAction.Remove=>Clothes.Any(x=>x.Slot==Slot)&&Design==Guid.Empty,
  OutfitAction.Design=>Slot==0&&Design!=Guid.Empty&&Name.Length>0,
  OutfitAction.Restore=>Slot==0&&Design==Guid.Empty,_=>Extras.Any(x=>x.Action==Action&&x.Lane==Slot)&&Design==Guid.Empty&&ItemId==0});
  [System.Text.Json.Serialization.JsonIgnore]public string Label=>Action switch{
+ OutfitAction.Equip=>"Equip "+Name+" ("+Clothes.FirstOrDefault(x=>x.Slot==Slot).Name+(OverwriteOccupied?")":", if empty)"),
  OutfitAction.Replace=>Clothes.FirstOrDefault(x=>x.Slot==Slot).Name+" → "+Name,
  OutfitAction.RestoreSlot=>"Restore "+Clothes.FirstOrDefault(x=>x.Slot==Slot).Name,
  OutfitAction.Remove=>"Remove "+Clothes.FirstOrDefault(x=>x.Slot==Slot).Name,
@@ -5546,12 +5550,12 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  ulong id=gear.GetProperty("ItemId").GetUInt64();
  // Normalize Glamourer's per-slot NothingId to SetItem's empty item.
  if(id==0xFFFFFF7FUL-(slot==14?12UL:slot))id=0;
- return new(id,Dye("Stain"),Dye("Stain2"));
+ return id==0?default:new(id,Dye("Stain"),Dye("Stain2"));
  }
  public static WornItem WardrobePiece(OutfitCue cue,string original,Func<string> current){
  if(cue.Action==OutfitAction.RestoreSlot)return ReadWorn(original,cue.Slot);
  if(cue.Action==OutfitAction.Remove)return new(cue.ClearRequest().Item,0,0);
- if(cue.Action!=OutfitAction.Replace||!cue.Valid(int.MaxValue))throw new InvalidOperationException();
+ if(!cue.UsesItem||!cue.Valid(int.MaxValue))throw new InvalidOperationException();
  return cue.KeepDyes?ReadWorn(current(),cue.Slot) with{Item=cue.ItemId}:new(cue.ItemId,cue.Primary,cue.Secondary);
  }
  sealed record GearChoice(uint Id,string Name,ushort Icon,byte Dyes);
@@ -5594,17 +5598,21 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  ImGui.SetNextItemWidth(275*s);
  if(ImGui.BeginCombo("Slot",Clothes.First(x=>x.Slot==slot).Name)){
  foreach(var x in Clothes)if(ImGui.Selectable(x.Name,x.Slot==slot)&&slot!=x.Slot){
- slot=x.Slot;outfitDraft=new(time,outfitDraft.Action,slot);gearQuery=gearHint="";gearPage=0;}
+ slot=x.Slot;outfitDraft=new(time,outfitDraft.Action,slot){OverwriteOccupied=outfitDraft.OverwriteOccupied};gearQuery=gearHint="";gearPage=0;}
  ImGui.EndCombo();}
- if(outfitDraft.Action==OutfitAction.RestoreSlot){Tint("Restores the starting item, both dyes and any advanced colors captured by Glamourer.",Mint);return;}
+ if(outfitDraft.Action==OutfitAction.RestoreSlot){Tint("Returns this slot to its starting item and dyes, or clears it if it started empty.",Mint);return;}
+ if(outfitDraft.Action==OutfitAction.Equip){
+ bool leave=!outfitDraft.OverwriteOccupied;
+ if(ImGui.Checkbox("Leave occupied slot alone",ref leave))outfitDraft=outfitDraft with{OverwriteOccupied=!leave};
+ }
  var items=GearList(slot);
  if(Btn("Capture currently worn item")){
  gearHint="";
  try{
  var worn=ReadWorn(CaptureOutfit(),slot);
  var item=items.FirstOrDefault(i=>i.Id==worn.Item);
- if(item==null)gearHint=worn.Item==0?"Slot is empty. Choose Remove.":"No matching equipment found for this slot.";
- else outfitDraft=new(time,OutfitAction.Replace,slot,Name:item.Name){ItemId=item.Id,Primary=worn.Primary,Secondary=worn.Secondary};
+ if(item==null)gearHint=worn.Item==0?"Slot is empty. Choose an item from the Item list.":"No matching equipment found for this slot.";
+ else outfitDraft=new(time,outfitDraft.Action,slot,Name:item.Name){OverwriteOccupied=outfitDraft.OverwriteOccupied,ItemId=item.Id,Primary=worn.Primary,Secondary=worn.Secondary};
  }catch{gearHint="Could not capture this slot. Check Glamourer.";}
  }
  if(gearHint!="")Tint(gearHint,Amber);
@@ -5619,7 +5627,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  foreach(var item in matches.Take(7)){
  GearIcon(item.Icon);
  if(ImGui.Selectable(item.Name+"  #"+item.Id+"###gear"+item.Id,chosen==item)){
- chosen=item;gearHint="";outfitDraft=new(time,OutfitAction.Replace,slot,Name:item.Name){ItemId=item.Id};}}
+ chosen=item;gearHint="";outfitDraft=new(time,outfitDraft.Action,slot,Name:item.Name){OverwriteOccupied=outfitDraft.OverwriteOccupied,ItemId=item.Id};}}
  if(gearPage>0&&Btn("Previous"))gearPage--;
  if(matches.Length>7&&Btn("Next"))gearPage++;
  ImGui.EndCombo();}
@@ -5665,6 +5673,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  if(cue.At>at)break;
  if(!rebuild&&(cue.At<=previous||at-cue.At>1000))continue;
  if(rebuild&&cue.Action==OutfitAction.Restore)continue;
+ // Check live equipment after any earlier cues. A skip must not arm restoration.
+ if(cue.Action==OutfitAction.Equip&&!cue.OverwriteOccupied&&ReadWorn(capture(),cue.Slot).Item!=0)continue;
  if(!apply(cue,original))throw new InvalidOperationException();
  LastApplied=cue.At;changed=cue.Action!=OutfitAction.Restore;
  }
@@ -5790,12 +5800,14 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  if(!selected.HasValues)return null;
  string name=EquipmentKey(slot);
  var piece=(Newtonsoft.Json.Linq.JObject)snapshot["Equipment"][name].DeepClone();
+ if(ReadWorn(state,slot).Item==0){piece["Stain"]=0;piece["Stain2"]=0;}
  piece["Apply"]=true;piece["ApplyStain"]=true;
  var gear=new Newtonsoft.Json.Linq.JObject{[name]=piece};
  return ApplyGear(new Newtonsoft.Json.Linq.JObject{["FileVersion"]=1,["Equipment"]=gear,["Materials"]=selected},snapshot,"Restore advanced dyes "+name);
  }
  bool ApplyOutfit(OutfitCue cue,string state){
- if(cue.Action==OutfitAction.RestoreSlot&&RestoreMaterials(state,cue.Slot) is bool restored)return restored;
+ // Feet may need to revert extra material rows even when the opening slot was empty.
+ if(cue.Action==OutfitAction.RestoreSlot&&(cue.Slot==8||ReadWorn(state,cue.Slot).Item!=0)&&RestoreMaterials(state,cue.Slot) is bool restored)return restored;
  if(cue.Action==OutfitAction.Restore)return ResetOutfit(state);
  if(cue.Action==OutfitAction.Design)return OutfitCall("Apply design",()=>WardrobeApi.GetIpcSubscriber<Guid,int,uint,ulong,int>("Glamourer.ApplyDesign").InvokeFunc(cue.Design,0,0,OutfitFlags)) is 0 or 1;
  if(cue.Action is OutfitAction.RemoveGlasses or OutfitAction.RestoreGlasses){
@@ -5808,7 +5820,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  }
  string target=cue.Action+" "+Clothes.First(x=>x.Slot==cue.Slot).Name+" at "+cue.At+" ms";
  outfitStep=target;
- if(cue.Action==OutfitAction.Replace&&(!GearItems().TryGetRow(cue.ItemId,out var row)||!FitsSlot(row,cue.Slot))){
+ if(cue.UsesItem&&(!GearItems().TryGetRow(cue.ItemId,out var row)||!FitsSlot(row,cue.Slot))){
  outfitStep+=" / Item unavailable for this slot";return false;}
  var piece=WardrobePiece(cue,state,CaptureOutfit);
  return OutfitCall(target,()=>WardrobeApi.GetIpcSubscriber<int,byte,ulong,IReadOnlyList<byte>,uint,ulong,int>("Glamourer.SetItem.V3")
@@ -5856,8 +5868,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  Tint(outfitOriginal==null?"ADD WARDROBE CUE":"EDIT WARDROBE CUE",Mint);
  int at=outfitDraft.At;ImGui.SetNextItemWidth(180*s);ImGui.InputInt("Time (ms)",ref at,0);
  outfitDraft=outfitDraft with{At=at};
- if(ImGui.BeginCombo("Action",outfitDraft.Action==OutfitAction.Replace?"Replace with...":outfitDraft.Label)){
+ if(ImGui.BeginCombo("Action",outfitDraft.Action==OutfitAction.Equip?"Equip...":outfitDraft.Action==OutfitAction.Replace?"Replace with...":outfitDraft.Label)){
  byte slot=Clothes.Any(x=>x.Slot==outfitDraft.Slot)?outfitDraft.Slot:(byte)4;
+ if(ImGui.Selectable("Equip...")){outfitDraft=new(at,OutfitAction.Equip,slot);gearQuery=gearHint="";gearPage=0;}
  if(ImGui.Selectable("Replace with...")){outfitDraft=new(at,OutfitAction.Replace,slot);gearQuery=gearHint="";gearPage=0;}
  if(ImGui.Selectable("Restore individual slot"))outfitDraft=new(at,OutfitAction.RestoreSlot,slot);
  foreach(var x in Clothes)if(ImGui.Selectable("Remove "+x.Name))outfitDraft=new(at,OutfitAction.Remove,x.Slot);
@@ -5865,7 +5878,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  if(ImGui.Selectable("Restore starting outfit"))outfitDraft=new(at,OutfitAction.Restore);
  if(ImGui.Selectable("Apply saved design"))outfitDraft=new(at,OutfitAction.Design);
  ImGui.EndCombo();}
- if(outfitDraft.Action is OutfitAction.Replace or OutfitAction.RestoreSlot)GearPicker(at);
+ if(outfitDraft.UsesItem||outfitDraft.Action==OutfitAction.RestoreSlot)GearPicker(at);
  if(outfitDraft.Action==OutfitAction.Design){
  if(outfitDesigns.Count==0)Tint("Open Glamourer and save a design, then reopen this cue.",Amber);
  if(ImGui.BeginCombo("Design",outfitDesigns.GetValueOrDefault(outfitDraft.Design,"Choose a design"))){
@@ -5873,7 +5886,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  foreach(var pair in outfitDesigns.Where(x=>x.Value.Contains(designQuery.Trim(),StringComparison.OrdinalIgnoreCase)).OrderBy(x=>x.Value))if(ImGui.Selectable(pair.Value+"###"+pair.Key))outfitDraft=new(at,OutfitAction.Design,0,pair.Key,pair.Value);
  ImGui.EndCombo();}}
  var others=work.Wardrobe.Where(x=>x!=outfitOriginal).ToArray();
- bool valid=outfitDraft.Valid(work.Length)&&(outfitDraft.Action!=OutfitAction.Replace||GearList(outfitDraft.Slot).Any(i=>i.Id==outfitDraft.ItemId))&&(outfitDraft.Action!=OutfitAction.Design||outfitDesigns.ContainsKey(outfitDraft.Design))
+ bool valid=outfitDraft.Valid(work.Length)&&(!outfitDraft.UsesItem||GearList(outfitDraft.Slot).Any(i=>i.Id==outfitDraft.ItemId))&&(outfitDraft.Action!=OutfitAction.Design||outfitDesigns.ContainsKey(outfitDraft.Design))
  &&!others.Any(x=>x.At==at&&(x.Slot==outfitDraft.Slot||x.Slot==0||outfitDraft.Slot==0));
  if(!valid)Tint("Choose a valid action and an available time before the end.",Amber);
  ImGui.BeginDisabled(!valid);bool save=Btn(outfitOriginal==null?"Add cue":"Save cue");ImGui.EndDisabled();

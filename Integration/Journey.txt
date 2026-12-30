@@ -409,6 +409,15 @@ public static unsafe void Journey(string root,string mode,string dll){
  }}
  api.Code=0;Check(p.ApplyOutfit(new(0,OutfitAction.RestoreSlot,4),state));
  Check(((List<byte>)api.Calls.Last().Args[3]).SequenceEqual(new byte[]{1,2}),"restore both dyes");
+ const string emptyBody="""{"Equipment":{"Body":{"ItemId":4294967163,"Stain":8}},"Materials":{"01010001":{"Enabled":true}}}""";
+ var equipCoat=change with{Action=OutfitAction.Equip};
+ api.Snapshot=emptyBody;
+ var dressing=new WardrobeRun(7,true,0);
+ dressing.Tick([equipCoat],2,true,7,p.CaptureOutfit,p.SharedOutfit);
+ Check(api.Calls.Last().Name=="Glamourer.SetItem.V3"&&(ulong)api.Calls.Last().Args[2]==12);
+ api.Snapshot=state;
+ dressing.Tick([new(3,OutfitAction.RestoreSlot,4)],3,true,7,p.CaptureOutfit,p.ApplyOutfit);
+ Check(api.Calls.Last().Name=="Glamourer.SetItem.V3"&&(ulong)api.Calls.Last().Args[2]==0&&((List<byte>)api.Calls.Last().Args[3]).SequenceEqual(new byte[]{0,0}));
  var set=r with{Wardrobe=[change]};
  var run=new Sequence(set,0,false,Intervention.Stop,0);
  void Arm(Sequence seq){p.wardrobeConsent=true;p.ArmOutfit(seq,0);Check(!p.wardrobeConsent);}
@@ -771,6 +780,10 @@ public static unsafe void Journey(string root,string mode,string dll){
  Check(p.designQuery=="l"&&!widgets.Any(w=>w.Name.StartsWith("Other")),"filter designs");Hit(lane,"Look");Hit(lane,"Add cue");
  Check(p.work.Wardrobe.Last().Design==id,"design");p.wardrobeConsent=true;Frame(p.StageOptions);
  ms=4180;Click();Check(p.outfitOriginal==null&&Math.Abs(p.outfitDraft.At-ms)<20,"label should allow adjacent cue");Hit(lane,"Cancel");
+ ms=5000;Click();Hit(lane,"Action");Hit(lane,"Equip...");
+ Check(!p.outfitDraft.OverwriteOccupied);Hit(lane,"check:Leave occupied");Hit(lane,"Slot");Hit(lane,"Body");Hit(lane,"Item");Hit(lane,"Coat");
+ Check(p.outfitDraft.Action==OutfitAction.Equip&&p.outfitDraft.OverwriteOccupied&&p.outfitDraft.ItemId==12);
+ Hit(lane,"Cancel");
  ms=5000;Click();Check(p.designQuery=="");Hit(lane,"Action");Hit(lane,"Replace with");Hit(lane,"Slot");Hit(lane,"Body");Hit(lane,"Item");Hit(lane,"Coat");Hit(lane,"Add cue");
  Check(p.work.Wardrobe.Last().ItemId==12,"item");
  ms=6000;Click();Hit(lane,"Action");Hit(lane,"Restore individual slot");Hit(lane,"Add cue");
@@ -908,6 +921,10 @@ public static unsafe void Journey(string root,string mode,string dll){
  Check(p.ApplyOutfit(new(0,OutfitAction.RestoreSlot,8),shoes)&&(bool)Rows()["01040002"]["Revert"]);
  const string plainFeet="""{"Customize":{},"Equipment":{"Feet":{"ItemId":42}}}""";
  Check(p.ResetOutfit(plainFeet)&&Rows().Count()==2);
+ const string bareFeet="""{"Customize":{},"Equipment":{"Feet":{"ItemId":4294967159,"Stain":8}}}""";
+ Check(p.ApplyOutfit(new(0,OutfitAction.RestoreSlot,8),bareFeet)&&(bool)Rows()["01040002"]["Revert"]);
+ var restoredFeet=((Newtonsoft.Json.Linq.JObject)api.Calls.Last().Args[0])["Equipment"]["Feet"];
+ Check((ulong)restoredFeet["ItemId"]==4294967159UL&&(int)restoredFeet["Stain"]==0&&(int)restoredFeet["Stain2"]==0);
  api.Snapshot=shoes;Check(p.ResetOutfit(shoes)&&Rows().Count()==1);
  api.Snapshot=null;Check(p.ResetOutfit(shoes));
  api.Code=6;Check(!p.ResetOutfit(shoes));api.Code=0;

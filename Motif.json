@@ -2,12 +2,12 @@
   "Author": "Cilian",
   "Name": "Motif",
   "InternalName": "Motif",
-  "AssemblyVersion": "0.12.5.0",
+  "AssemblyVersion": "0.12.6.0",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
   "Punchline": "Every movement deserves a soundtrack.",
   "Description": "Choreograph dances, build timed sets and share soundtracks through PlayerSync. Open /motif to get started. Windows only.",
-  "Changelog": "0.12.5.0 Alpha. Improved checks for group countdowns, unavailable upload logs and audio device errors. No settings changes required.",
+  "Changelog": "0.12.6.0 Alpha. Wardrobe Equip adds an item to an empty slot and skips occupied slots by default. Restore individual slot returns originally empty slots to empty.",
   "Tags": [
     "music",
     "dance"

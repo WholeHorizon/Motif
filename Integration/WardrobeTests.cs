@@ -96,6 +96,40 @@ public class WardrobeTests {
  Assert.Throws<ArgumentOutOfRangeException>(()=>ReadWorn(Opening,1));
  Assert.False((restore with{Slot=0}).Valid(100));
  }
+ [Theory]
+ [InlineData(false)]
+ [InlineData(true)]
+ public void EquipChecksLiveSlotWithoutArmingCleanupForSkippedCue(bool overwrite){
+ var cue=new OutfitCue(10,OutfitAction.Equip,4,Name:"Jacket"){ItemId=542,Primary=9,Secondary=23,OverwriteOccupied=overwrite};
+ Assert.True(cue.Valid(100));
+ Assert.Equal(!overwrite,cue.Label.Contains("if empty"));
+ Assert.Equal(cue,JsonSerializer.Deserialize<OutfitCue>(JsonSerializer.Serialize(cue)));
+ Assert.False((cue with{ItemId=0}).Valid(100));
+ var run=new WardrobeRun(7,true,0);
+ int writes=0,resets=0;
+ run.Tick([cue],10,true,7,()=>Opening,(c,s)=>{writes++;return true;});
+ Assert.Equal(overwrite?1:0,writes);
+ Assert.Equal(overwrite?10:-1,run.LastApplied);
+ Assert.True(run.Finish(7,s=>{resets++;return true;}));
+ Assert.Equal(writes,resets);
+ }
+ [Fact]public void RemoveThenEquipUsesCurrentSlotAndKeepsOpeningSnapshot(){
+ var cue=new OutfitCue(10,OutfitAction.Equip,4,Name:"Jacket"){ItemId=542,Primary=9,Secondary=23};
+ var run=new WardrobeRun(7,true,0);
+ var current=Opening;
+ var pieces=new List<WornItem>();
+ run.Tick([Coat,cue],10,true,7,()=>current,(c,s)=>{
+ pieces.Add(WardrobePiece(c,s,()=>current));
+ current="""{"Equipment":{"Body":{"ItemId":0}}}""";return true;});
+ Assert.Equal(new WornItem[]{new(0,0,0),new(542,9,23)},pieces);
+ Assert.True(run.Finish(7,s=>s==Opening));
+ }
+ [Fact]public void UnreadableSlotFailsClosed(){
+ var run=new WardrobeRun(7,true,0);
+ var cue=new OutfitCue(10,OutfitAction.Equip,4,Name:"Jacket"){ItemId=542};
+ Assert.Throws<KeyNotFoundException>(()=>run.Tick([cue],10,true,7,()=>"{}",(c,s)=>throw new Exception("unexpected write")));
+ Assert.True(run.Failed);
+ }
  [Fact]public void ReplaceRetainsSelectedOrLiveDyes(){
  var replace=new OutfitCue(10,OutfitAction.Replace,4,Name:"Jacket"){ItemId=542,Primary=9,Secondary=23};
  Assert.Equal(new WornItem(542,9,23),WardrobePiece(replace,null,null));

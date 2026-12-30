@@ -6,7 +6,12 @@ Baseline v0.12.0.10 · 30 December 2026 · [Audit](README.md) · [Evidence](veri
 
 Working notes for the release author. Live observations are tracked separately from automated checks.
 
-### 0.12.5 | Development
+### 0.12.6 | Development
+
+- **Wardrobe Equip.** Check live equipment when the cue fires. Skip occupied slots by default without marking the run changed. Allow an explicit override and preserve existing Replace cues and action numbers.
+- **Restoration.** Recognize empty slot IDs and clear stale standard dyes when restoring an originally empty slot.
+
+### 0.12.5 | Alpha live testing
 
 - **Group countdowns.** The first poll can have no prior state. A full room still needs a waiting response before accepting a countdown.
 - **Upload diagnostics.** Tests distinguish an unavailable log from a missing monitor. Preparation can continue without a log.

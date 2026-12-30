@@ -1,6 +1,6 @@
 # Motif user guide
 
-**0.12.5 · Alpha · By Cilian**
+**0.12.6 · Alpha · By Cilian**
 
 For a silent shared performance, enable **Watch PlayerSync uploads for this soundtrack** before preparing. The diagnostic report counts matching local upload starts and ends, shows the last reported duration and records local character rebuilds. A cached file may have no upload event. Ask listeners to check Transfers and confirm playback separately.
 
@@ -28,7 +28,7 @@ On Home, expand **Your first set** for a short walkthrough. **Continue editing**
 
 1. Unload Motif and copy your entire profile, including Music and Backups. Use the Alpha feed linked in the official release announcement once available. Disable the Pre-Alpha feed before adding Alpha in Dalamud’s custom plugin repositories. Install or update Motif, then check your sets before saving edits.
 2. For a manual development build, extract the **plugin ZIP** into a dedicated folder. Keep the files together. Add the extracted `Motif.dll` to Dalamud’s development plugin locations and enable the plugin. Avoid loading a second copy from the tester feed.
-3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.12.5. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
+3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.12.6. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
 4. Before changing versions, [back up your library](#backup-and-recovery). If you use a manual build, keep the last working folder until you verify the new one.
 
 ### Choose what you need
@@ -495,6 +495,10 @@ Back up sets.json before downgrading. Older builds may reject a library that inc
 
 Place the playhead and choose **+ Wardrobe**. You can also click the Wardrobe lane. Click the thin marker to edit a change or add another item at the same time. Click farther along the label to schedule a separate change. For **Apply saved design**, open **Design** and type part of the name to filter the list.
 
+Choose **Equip...**, select a **Slot**, then search **Item** by name or ID and choose dyes. **Leave occupied slot alone** is checked by default. Motif checks the slot when the cue runs, so an earlier Remove can make room. Uncheck it to equip even when an item is already worn. Existing **Replace with...** cues still replace the item.
+
+For example, start barefoot, add **Equip...** for Feet at 00:15, then add **Restore individual slot** for Feet at 00:45 to return to bare feet. Restore uses the start of the performance, even if another cue changed the slot in between.
+
 **Remove glasses** clears facewear. **Restore glasses** returns the glasses worn when the set began. **Hide weapon** and **Show weapon** change visibility for props such as microphones. They leave the equipped weapon and job alone. **Restore weapon visibility** returns to the opening visibility setting. Glasses and weapon cues can share a timestamp with clothing changes. This does not change character customization.
 
 Enable Wardrobe in Run Set. Choose separately whether to restore your opening outfit when you stop early and when the set reaches its scheduled end. Both options start enabled. Motif remembers these choices across sets, while enabling Wardrobe remains per performance. Clear either option to keep your last look in that situation. Timeline restore cues still run. When restoring footwear, Motif asks Glamourer to revert extra advanced dye rows absent from the opening outfit. Shared music applies the starting outfit before the selected countdown. If an outfit is due, stay idle for an extra 1.5 seconds. During shared playback, Wear uses equipment and advanced equipment dyes from the selected design. Linked designs and associated mod changes are skipped. External redraws can still interrupt shared music. Restore individual slot uses both standard dyes and the advanced material rows captured by Glamourer for that slot.
@@ -927,6 +931,8 @@ Open **About Motif** below Settings to check the installed version, read the cre
 With thanks to Yuuki S., Sebastriel S., and anyone who has ever heard a song and been unable to stop themselves from moving.
 
 ## Release notes
+
+**0.12.6 Alpha** adds **Equip** for empty Wardrobe slots. You can leave occupied slots alone or allow replacement.
 
 **0.12.5 Alpha** adds checks for group countdowns and audio device errors. No settings changes are needed.
 

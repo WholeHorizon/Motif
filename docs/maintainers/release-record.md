@@ -41,3 +41,7 @@ No release tag, upload or feed change. Native emote handling, remote rendering a
 - Release decision / outstanding blockers / rollback trigger / recovery evidence
 
 Follow RELEASING.md for rollback. Preserve the known-good package and source. Revert through review with a fresh version and repeat checks. Verify saved routines and music on disposable copies before recommending a downgrade.
+
+## 0.12.2 development — 30 December 2026
+
+After the 0.12.1 source merge (fdcd419), the temporaryPacks and runCheck fixtures now advance to one millisecond before expiry and exactly to expiry. They deny pack restoration or slot removal, verify that launch state is cleared while recovery remains pending, and check that retry waits until its deadline and releases the override. The Windows integration suite passed 907/907 with 7,863/7,863 lines and 11,854/11,854 branches. These checks use simulated services. The compiled Soundcheck and native two-client paths remain separate. No runtime or version changes in this increment.

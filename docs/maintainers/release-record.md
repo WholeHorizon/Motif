@@ -67,3 +67,21 @@ The soundtrack tests passed with five existing nullable warnings and one unused 
 Plugin ZIP SHA-256 is c8ce43c7e4bfc68dbd617284a757706d9e4cecd9dd00240551b368389fbbb4b3. Source ZIP SHA-256 is 429083c162d97e03feddc1271833ab7e87f8f0589826dea734d698b688429fac.
 
 Local staging only. No feed update. The generated feed uses planned release URLs. Confirm distribution URLs and refresh the checksum before any branch-based publication. Native redraw, paired audience movement and audio, and restoration in game remain open.
+
+## 0.12.3.0 local candidate | 30 December 2026
+
+Source ffc849f on stabilization/0.12.3. The baseline dropped the early failure after 251 events and did not retain all 301 Soundcheck hosts. Both regressions passed on the candidate. In a separate synthetic compiled-plugin run, host 109 timed out at 00:03.000 and host 216 confirmed locally at 00:12.080. Both rows survived 600 subsequent events. Audience status remained unconfirmed.
+
+| Suite | Result | Lines | Branches |
+|---|---|---|---|
+| Timing | 32 passed | 53/53 | 74/74 |
+| Windows integration | 910 passed | 7,951/7,951 | 11,918/11,918 |
+| Relay | 9/9 functions | 94/94 | 144/144 |
+| Compiled Soundcheck | 22 passed | Separate execution | Separate execution |
+| Repository and policy | 23 passed | Separate execution | Separate execution |
+
+Soundtrack checks passed with five existing nullable warnings and one extracted playback field warning. No coverage exceptions. All four staging checksums, archive versions, embedded source ZIP and 128 inputs matched. The extracted source rebuilt and passed 22 compiled plugin cases and 23 repository checks.
+
+Plugin SHA-256 d18a5916ad2cc4232c2401b1df961a51cbc98201e7c5fd6f3bdb129883c47d1c. Source SHA-256 c31eb913d9651ce8bd7f8cd54561043eb88d32489f453a79e0e47c46c43a4aa8.
+
+Local candidate only. Alpha remains on 0.12.2.0. Verify real replacement assignments, monitored upload activity, native emote timing and paired playback in game before claiming live results.

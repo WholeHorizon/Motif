@@ -3,24 +3,24 @@
     "Author": "Cilian",
     "Name": "Motif",
     "InternalName": "Motif",
-    "AssemblyVersion": "0.12.1.0",
+    "AssemblyVersion": "0.12.2.0",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
     "Punchline": "Every movement deserves a soundtrack.",
     "Description": "Choreograph dances, build timed sets and share soundtracks through PlayerSync. Open /motif to get started. Windows only.",
-    "Changelog": "0.12.1.0 Alpha. Maintenance candidate with Soundcheck verification against the shipping plugin. Existing performance settings are unchanged.",
+    "Changelog": "0.12.2.0 Alpha. Soundcheck respects preparation expiry across both routes. Failed cleanup clears readiness immediately and retries without interrupting other work.",
     "Tags": [
       "music",
       "dance"
     ],
-    "IconUrl": "https://raw.githubusercontent.com/WholeHorizon/Motif/5056cd1f1b5e5747187e40bf59f5446527bf0c9e/alpha/0.12.1.0/icon.png",
+    "IconUrl": "https://raw.githubusercontent.com/WholeHorizon/Motif/3572c751a8f3215433dc01f7f1a92e4a23c50f08/alpha/0.12.2.0/icon.png",
     "RepoUrl": "https://github.com/WholeHorizon/Motif",
-    "DownloadLinkInstall": "https://raw.githubusercontent.com/WholeHorizon/Motif/5056cd1f1b5e5747187e40bf59f5446527bf0c9e/alpha/0.12.1.0/Motif-0.12.1.0.zip",
-    "DownloadLinkUpdate": "https://raw.githubusercontent.com/WholeHorizon/Motif/5056cd1f1b5e5747187e40bf59f5446527bf0c9e/alpha/0.12.1.0/Motif-0.12.1.0.zip",
-    "DownloadLinkTesting": "https://raw.githubusercontent.com/WholeHorizon/Motif/5056cd1f1b5e5747187e40bf59f5446527bf0c9e/alpha/0.12.1.0/Motif-0.12.1.0.zip",
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/WholeHorizon/Motif/3572c751a8f3215433dc01f7f1a92e4a23c50f08/alpha/0.12.2.0/Motif-0.12.2.0.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/WholeHorizon/Motif/3572c751a8f3215433dc01f7f1a92e4a23c50f08/alpha/0.12.2.0/Motif-0.12.2.0.zip",
+    "DownloadLinkTesting": "https://raw.githubusercontent.com/WholeHorizon/Motif/3572c751a8f3215433dc01f7f1a92e4a23c50f08/alpha/0.12.2.0/Motif-0.12.2.0.zip",
     "IsHide": false,
     "IsTestingExclusive": false,
-    "LastUpdate": "1798657565",
+    "LastUpdate": "1798659883",
     "DownloadCount": 0
   }
 ]

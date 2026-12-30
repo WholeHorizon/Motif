@@ -1,0 +1,26 @@
+[
+  {
+    "Author": "Cilian",
+    "Name": "Motif",
+    "InternalName": "Motif",
+    "AssemblyVersion": "0.12.2.0",
+    "DalamudApiLevel": 15,
+    "ApplicableVersion": "any",
+    "Punchline": "Every movement deserves a soundtrack.",
+    "Description": "Choreograph dances, build timed sets and share soundtracks through PlayerSync. Open /motif to get started. Windows only.",
+    "Changelog": "0.12.2.0 Alpha. Soundcheck respects preparation expiry across both routes. Failed cleanup clears readiness immediately and retries without interrupting other work.",
+    "Tags": [
+      "music",
+      "dance"
+    ],
+    "IconUrl": "https://raw.githubusercontent.com/WholeHorizon/Motif/3572c751a8f3215433dc01f7f1a92e4a23c50f08/alpha/0.12.2.0/icon.png",
+    "RepoUrl": "https://github.com/WholeHorizon/Motif",
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/WholeHorizon/Motif/3572c751a8f3215433dc01f7f1a92e4a23c50f08/alpha/0.12.2.0/Motif-0.12.2.0.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/WholeHorizon/Motif/3572c751a8f3215433dc01f7f1a92e4a23c50f08/alpha/0.12.2.0/Motif-0.12.2.0.zip",
+    "DownloadLinkTesting": "https://raw.githubusercontent.com/WholeHorizon/Motif/3572c751a8f3215433dc01f7f1a92e4a23c50f08/alpha/0.12.2.0/Motif-0.12.2.0.zip",
+    "IsHide": false,
+    "IsTestingExclusive": false,
+    "LastUpdate": "1798659883",
+    "DownloadCount": 0
+  }
+]

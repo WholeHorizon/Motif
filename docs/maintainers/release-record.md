@@ -49,3 +49,21 @@ The Alpha feed was updated for two-client testing in [5827ee0](https://github.co
 ## 0.12.2 development — 30 December 2026
 
 After the 0.12.1 source merge (fdcd419), the temporaryPacks and runCheck fixtures now advance to one millisecond before expiry and exactly to expiry. They deny pack restoration or slot removal, verify that launch state is cleared while recovery remains pending, and check that retry waits until its deadline and releases the override. The Windows integration suite passed 907/907 with 7,863/7,863 lines and 11,854/11,854 branches. These checks use simulated services. The compiled Soundcheck and native two-client paths remain separate. No runtime or version changes in this increment.
+
+## 0.12.2.0 local candidate | 30 December 2026
+
+Local source cbf17b2. The 0.12.1 baseline reproduced three failures on disposable fixtures. Pack Soundcheck continued at expiry, expired replacement slots stayed marked ready during a failed restore, and the pack notice still reported pending cleanup after success. All three regression checks passed on the candidate.
+
+| Suite | Result | Lines | Branches |
+|---|---|---|---|
+| Timing | 32 passed | 53/53 | 74/74 |
+| Windows integration | 909 passed | 7,895/7,895 | 11,866/11,866 |
+| Relay | 9/9 functions | 94/94 | 144/144 |
+| Compiled Soundcheck | 22 passed | Separate execution | Separate execution |
+| Repository and policy | 23 passed | Separate execution | Separate execution |
+
+The soundtrack tests passed with five existing nullable warnings and one unused field warning in extracted playback code. No coverage exceptions. Verified the four staging checksums, versions and embedded archive. All 128 source inputs matched. The extracted source rebuilt and passed 22 compiled checks and 23 repository checks including the download dashboard test.
+
+Plugin ZIP SHA-256 is c8ce43c7e4bfc68dbd617284a757706d9e4cecd9dd00240551b368389fbbb4b3. Source ZIP SHA-256 is 429083c162d97e03feddc1271833ab7e87f8f0589826dea734d698b688429fac.
+
+Local staging only. No feed update. The generated feed uses planned release URLs. Confirm distribution URLs and refresh the checksum before any branch-based publication. Native redraw, paired audience movement and audio, and restoration in game remain open.

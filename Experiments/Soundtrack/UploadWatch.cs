@@ -7,13 +7,73 @@ using System.Threading.Tasks;
 using System.Text;
 
 // PlayerSync logs elapsed time even when a transfer may have failed.
-// Track one file per preparation. Never infer an audience receipt from a timer.
+// Track each file independently. Never infer an audience receipt from a timer.
 sealed class UploadWatch {
     public enum Phase { Waiting, Sending, Ended, Unavailable }
-    volatile Phase phase;
+    // Single writer. Publish the phase and counters together, including fast start/end pairs.
+    sealed record Snapshot(Phase State,int Attempts=0,int Ended=0,string Last="none");
+    volatile Snapshot snapshot=new(Phase.Waiting);
+    Phase phase {
+        get=>snapshot.State;
+        set=>snapshot=snapshot with{State=value};
+    }
+    public int Attempts=>snapshot.Attempts;
+    public string Summary {
+        get {
+            var s=snapshot;
+            string status=s.State switch {
+                Phase.Waiting=>"No matching upload observed",
+                Phase.Sending=>"Upload started",
+                Phase.Ended=>"Upload attempt ended (server acceptance unknown)",
+                _=>"Upload log unavailable"
+            };
+            return $"{status} | attempts={s.Attempts} ended={s.Ended} last={s.Last} | local rebuilds={Rebuilds}";
+        }
+    }
     public Phase State=>phase;
     readonly FileStream stream;
-    readonly string marker,streamMarker;
+    string marker,streamMarker;
+    UploadWatch[] targets;
+    UploadWatch(){}
+    void Identify(string path,CancellationToken ct){
+        using var file=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read|FileShare.Delete);
+        string id=Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(file));
+        ct.ThrowIfCancellationRequested();
+        marker="[UploadUnverifiedFiles() uploading "+id+"]: ";
+        streamMarker="[UploadStreams() uploading "+id+"]: ";
+    }
+    // Capture the offset before Penumbra applies the redirects. One reader for the whole set.
+    public static UploadWatch[] Animations(string log,string[] paths,CancellationToken ct){
+        var rows=Array.ConvertAll(paths,_=>new UploadWatch());
+        if(rows.Length==0)return rows;
+        try{
+            var reader=new UploadWatch(log,rows);
+            _=Task.Run(async ()=>{
+                try{
+                    for(int i=0;i<rows.Length&&!ct.IsCancellationRequested;i++){
+                        try{rows[i].Identify(paths[i],ct);}
+                        catch(Exception){rows[i].phase=Phase.Unavailable;}
+                    }
+                    await reader.Follow(ct).ConfigureAwait(false);
+                }finally{
+                    reader.stream.Dispose();
+                    if(!ct.IsCancellationRequested)foreach(var row in rows)row.phase=Phase.Unavailable;
+                }
+            });
+        }catch(Exception){foreach(var row in rows)row.phase=Phase.Unavailable;}
+        return rows;
+    }
+    UploadWatch(string log,UploadWatch[] rows){
+        targets=rows;
+        stream=new(log,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);
+        try{stream.Seek(0,SeekOrigin.End);}catch{stream.Dispose();throw;}
+    }
+    public string Activity=>phase switch{
+        Phase.Sending=>"Upload started",
+        Phase.Ended=>"Upload attempt ended",
+        Phase.Unavailable=>"Observation unavailable",
+        _=>"No upload observed"
+    };
     int rebuilds;
     public int Rebuilds=>Volatile.Read(ref rebuilds);
     readonly StringBuilder line=new();
@@ -23,11 +83,7 @@ sealed class UploadWatch {
     public UploadWatch(string log,string bank,CancellationToken ct){
         try{
             // Match the file identifier PlayerSync uses for its cache.
-            using var file=File.OpenRead(bank);
-            string id=Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(file));
-            ct.ThrowIfCancellationRequested();
-            marker="[UploadUnverifiedFiles() uploading "+id+"]: ";
-            streamMarker="[UploadStreams() uploading "+id+"]: ";
+            Identify(bank,ct);
             stream=new(log,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);
             stream.Seek(0,SeekOrigin.End);
         }catch(Exception){stream?.Dispose();phase=Phase.Unavailable;}
@@ -67,13 +123,18 @@ sealed class UploadWatch {
             return;
         }
         if(!entry.StartsWith("[FileUp",StringComparison.Ordinal))return;
+        if(targets!=null){
+            foreach(var row in targets)if(row.marker!=null)row.Match(text,plugin);
+        }else Match(text,plugin);
+    }
+    void Match(string text,int plugin){
         string match=text.Contains(marker,StringComparison.Ordinal)?marker:streamMarker;
         int pos=text.IndexOf(match,plugin,StringComparison.Ordinal);
         if(pos<0)return;
         string result=text[(pos+match.Length)..];
-        if(result=="Starting.")phase=Phase.Sending;
+        if(result=="Starting.")snapshot=snapshot with{State=Phase.Sending,Attempts=snapshot.Attempts+1};
         else if(phase==Phase.Sending&&result.EndsWith(" seconds.",StringComparison.Ordinal)&&
             double.TryParse(result[..^9],System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var seconds)&&
-            double.IsFinite(seconds)&&seconds>=0)phase=Phase.Ended;
+            double.IsFinite(seconds)&&seconds>=0)snapshot=new(Phase.Ended,Attempts,snapshot.Ended+1,seconds.ToString("F3",System.Globalization.CultureInfo.InvariantCulture)+"s");
     }
 }

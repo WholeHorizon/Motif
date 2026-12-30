@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 <PropertyGroup><TargetFramework>net10.0</TargetFramework><IsTestProject>true</IsTestProject></PropertyGroup>
 <ItemGroup><None Include="$(MotifDev)/cimgui.dll" Link="cimgui.dll" CopyToOutputDirectory="PreserveNewest"/>
-<Compile Remove="Subject/**"/>
+<Compile Remove="Subject/**;Shipping/**"/>
+<Compile Include="../Experiments/Soundtrack/SoundPreparation.cs;../Experiments/Soundtrack/UploadWatch.cs"/>
 <ProjectReference Include="Subject/Subject.csproj"/>
 <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1"/>
 <PackageReference Include="xunit" Version="2.9.3"/>

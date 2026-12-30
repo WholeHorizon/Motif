@@ -50,7 +50,7 @@ $loop=$loop.Replace('actor->DrawObject','testModel').Replace('FFXIVClientStructs
 if($loop.Contains('DrawObject') -or !$loop.Contains('ModelDouble*') -or !$loop.Contains('ControlDouble*')){throw 'Check animation doubles'}
 $modified=$modified.Substring(0,$first)+$loop+$modified.Substring($last)
 $modified=$modified.Replace('if(observed==0&&!SendDance((ushort)m.Id))','if(observed==0&&!previewSend((ushort)m.Id))')
-$modified=$modified.Replace('ImGui.CollapsingHeader(', 'ObserveHeader(').Replace('),Available,hostExists,selected);','),testUnlock,hostExists,selected);')
+$modified=$modified.Replace('ImGui.CollapsingHeader(', 'ObserveHeader(')
 $modified=$modified.Replace('bool accepted=SendDance(216);','bool accepted=previewSend(216);')
 # Keep the real subscription and capture the callback to replay a delayed device error.
 $modified=$modified.Replace('device.PlaybackStopped+=(_,args)=>{','device.PlaybackStopped+=testStopped=(_,args)=>{')
@@ -59,10 +59,10 @@ $modified=$modified.Replace('File.GetAttributes(', 'Plugin.TestAttributes(').Rep
 # Test concurrent edits after flushing a temporary save or publishing a restore journal.
 $modified=$modified.Replace('if(File.ReadAllText(temp)!=text)', 'Plugin.SimulateSaveEdit(path,temp);if(File.ReadAllText(temp)!=text)').Replace('if(item.Existed&&Fingerprint(dest)!=Fingerprint(', 'Plugin.SimulateRestoreEdit(dest);if(item.Existed&&Fingerprint(dest)!=Fingerprint(')
 # Isolate clipboard writes and unlock checks from Windows and the live character.
-$modified=$modified.Replace('ImGui.SetClipboardText(', 'CopyTestCode(').Replace('Available(pendingPair.First.Id)&&pendingPair.Used.All(h=>Available(h.Id))','testUnlock(pendingPair.First.Id)&&pendingPair.Used.All(h=>testUnlock(h.Id))')
-$modified=$modified.Replace('bool draw=ImGui.Begin("Motif   /   Audience','bool draw=ObserveMini("Motif   /   Audience').Replace('bool draw=ImGui.Begin("Motif   /   Set player','bool draw=ObserveMini("Motif   /   Set player')
+$modified=$modified.Replace('ImGui.SetClipboardText(', 'CopyTestCode(').Replace('bool HostUnlocked(ushort id)=>Available(id);','bool HostUnlocked(ushort id)=>testUnlock(id);')
+$modified=$modified.Replace('bool draw=ImGui.Begin("Motif   /   Audience','bool draw=ObserveMini("Motif   /   Audience').Replace('bool draw=ImGui.Begin(playlistSound!=null?','bool draw=ObserveMini(playlistSound!=null?')
 $modified=$modified.Replace('ImGui.InputText("##stamp"+title,ref value,16,','ObserveStamp("##stamp"+title,ref value,16,')
-$modified=$modified.Replace('ImGui.InputTextWithHint(key,hint,ref query,120)','ObserveSearch(key,hint,ref query,120)').Replace('ImGui.InputTextWithHint("##findSets"', 'ObserveSearch("##findSets"')
+$modified=$modified.Replace('ImGui.InputTextWithHint("##designSearch"','ObserveSearch("##designSearch"').Replace('ImGui.InputTextWithHint("##gearSearch"','ObserveSearch("##gearSearch"').Replace('ImGui.InputTextWithHint(key,hint,ref query,120)','ObserveSearch(key,hint,ref query,120)').Replace('ImGui.InputTextWithHint("##findSets"', 'ObserveSearch("##findSets"')
 $modified=$modified.Replace('ImGui.InputFloat(label,ref value,0,0,"%.3f")','TrackControl("field:"+label,ImGui.InputFloat(label,ref value,0,0,"%.3f"))')
 foreach($inputCall in 'ImGui.InputInt("In (ms)",ref cutIn,0)','ImGui.InputInt("Out (ms)",ref cutOut,0)','ImGui.InputInt("Emote ID",ref mapId)','ImGui.InputText("Search options",ref search,200)'){
  $modified=$modified.Replace($inputCall,('TrackControl("field:'+$inputCall.Split('"')[1]+'",'+$inputCall+')'))
@@ -78,6 +78,17 @@ if(([regex]::Matches($body,'SimulatedClock\(')).Count -ne 2){throw 'Check phase 
 $modified=$modified.Substring(0,$a)+$body+$modified.Substring($b)
 # Exercise dispatch without accessing XIV or sending chat.
 $modified=$modified.Replace('FFXIVClientStructs.FFXIV.Client.UI.UIModule.Instance()', 'cueUI').Replace('new FFXIVClientStructs.FFXIV.Client.System.String.Utf8String(line)', 'new CueTextDouble(line)').Replace('!cue.Valid(run.Timeline.Length)||objects.LocalPlayer==null','!cue.Valid(run.Timeline.Length)||!cueActor')
+# Supply sheet rows, character identity and IPC endpoints on the offline Wardrobe fixture.
+$lo=$modified.IndexOf(' static bool FitsSlot(')
+$hi=$modified.IndexOf(' void OutfitOptions()', $lo)
+$ward=$modified.Substring($lo,$hi-$lo)
+$ward=$ward.Replace('sheets.GetExcelSheet<Lumina.Excel.Sheets.Item>()','fixtureGear').Replace('sheets.GetExcelSheet<Lumina.Excel.Sheets.Stain>()','fixtureStains').Replace('Lumina.Excel.Sheets.Item item','FixtureGear item').Replace('sheets==null','fixtureGear==null')
+$ward=$ward.Replace('textures==null','iconFixture==null').Replace('textures.GetFromGameIcon(new Dalamud.Interface.Textures.GameIconLookup(icon)).GetWrapOrDefault()','iconFixture(icon)')
+$ward=$ward.Replace('pi.GetIpcSubscriber<','fixtureApi.GetIpcSubscriber<')
+$modified=$modified.Substring(0,$lo)+$ward+$modified.Substring($hi)
+$modified=$modified.Replace('objects.LocalPlayer?.GameObjectId??0,restoreOutfit','fixtureActor?.Id??0,restoreOutfit').Replace('Finish(objects.LocalPlayer?.GameObjectId??0,ResetOutfit)','Finish(fixtureActor?.Id??0,ResetOutfit)').Replace('objects.LocalPlayer?.GameObjectId??0,CaptureOutfit','fixtureActor?.Id??0,CaptureOutfit')
+$modified=$modified.Replace('Available((ushort)id)&&!PerformanceBusy','testUnlock((ushort)id)&&!PerformanceBusy').Replace('libraryNotice=SendDance((ushort)id)?','libraryNotice=previewSend((ushort)id)?')
+
 [IO.File]::WriteAllText("$dir/Instrumented.cs",$modified)
 $cases=foreach($line in Get-Content check.ps1){
  if($line -match '\[Motif.Plugin\]::(\w+)\('){$Matches[1]}

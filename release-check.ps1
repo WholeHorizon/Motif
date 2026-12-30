@@ -12,7 +12,7 @@ $env:MOTIF_CHECK_ID=$id
 try {
  pwsh -NoProfile -File unit-tests.ps1 @extra
  if($LASTEXITCODE){throw 'Timing failed'}
- node --test Tests/test-changes.cjs Tests/repository.cjs
+ node --test .github/downloads.test.cjs Tests/test-changes.cjs Tests/repository.cjs
  if($LASTEXITCODE){throw 'Test update policy checks failed'}
  node --test --experimental-test-coverage '--test-coverage-include=**/relay/relay.cjs' --test-reporter=lcov Tests/relay.test.cjs > "$dir/relay.lcov"
  if($LASTEXITCODE){throw 'Relay failed'}
@@ -21,6 +21,8 @@ try {
  # Compile the shipping plugin and exercise the soundtrack with the bundled encoder.
  pwsh -NoProfile -File build.ps1
  if($LASTEXITCODE){throw 'Release plugin build failed'}
+ dotnet run --project Integration/Shipping -c Release
+ if($LASTEXITCODE){throw 'Shipping plugin Soundcheck checks failed'}
  Push-Location Experiments/Soundtrack
  try {
   pwsh -NoProfile -File build.ps1

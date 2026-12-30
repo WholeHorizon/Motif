@@ -6,6 +6,14 @@ const path = require('node:path');
 const {execFileSync, spawnSync} = require('node:child_process');
 const root = path.resolve(__dirname,'..');
 const read = name => fs.readFileSync(path.join(root,name),'utf8');
+test('Alpha Run Set and the guide offer only the two supported PlayerSync channels',()=>{
+  const panel=read('Experiments/Soundtrack/Panel.txt');
+  for(const text of [panel,read('Motif-Wiki.md'),read('Motif-Wiki.html')]){
+    for(const label of ['SFX / Enhanced','BGM / Jingle']) assert.ok(text.includes(label));
+    assert.doesNotMatch(text,/Labs \/ PlayerSync audio|Group sync test|Group choreography preview/i);
+  }
+  assert.ok(read('Motif-Wiki.md').includes('Settings > Mods > Advanced > Show Motif Live'));
+});
 test('manifest agrees with the assembly and public credit',()=>{
   const manifest=JSON.parse(read('Motif.json'));
   assert.equal(manifest.Author,'Cilian');
@@ -73,8 +81,8 @@ test('distribution plans isolate the Alpha and tester feeds without building', t
   };
   const old={InternalName:'Motif',AssemblyVersion:'0.7.4.7',
     IconUrl:'https://raw.githubusercontent.com/WholeHorizon/Motif-PreAlpha/main/icon.png'};
-  const base='https://github.com/WholeHorizon/Motif/releases/download/v0.8.7.0';
-  const candidate={...old,AssemblyVersion:'0.8.7.0',Changelog:'0.8.7 Alpha',IconUrl:base+'/icon.png'};
+  const base='https://github.com/WholeHorizon/Motif/releases/download/v0.12.1.0';
+  const candidate={...old,AssemblyVersion:'0.12.1.0',Changelog:'0.12.1.0 Alpha',IconUrl:'https://raw.githubusercontent.com/WholeHorizon/Motif/2c8a90790b4b3d03c47838ac95009f2e091f1ff1/icon.png'};
   const alpha=['-Channel','Alpha'];
   const preview=plan(old);
   assert.equal(preview.status,0,preview.stderr);
@@ -90,7 +98,7 @@ test('distribution plans isolate the Alpha and tester feeds without building', t
   const [feed]=JSON.parse(result.stdout);
   assert.equal(feed.RepoUrl,'https://github.com/WholeHorizon/Motif');
   for(const op of ['Install','Update','Testing'])
-    assert.equal(feed['DownloadLink'+op],base+'/Motif-0.8.7.0.zip');
+    assert.equal(feed['DownloadLink'+op],base+'/Motif-0.12.1.0.zip');
   assert.equal(fs.existsSync(path.join(dir,'dist')),false);
 });
 
@@ -100,6 +108,8 @@ test('Alpha metadata and user-facing version agree with the release preview',()=
   assert.equal(publicVersion('0.8.3.0'),'0.8.3');
   assert.equal(publicVersion('0.8.3.1'),'0.8.3.1');
   const version=publicVersion(manifest.AssemblyVersion);
+  assert.ok(manifest.Changelog.startsWith(manifest.AssemblyVersion+' Alpha'));
+  assert.ok(read('NOTICE.txt').includes('Motif-Source-v'+manifest.AssemblyVersion+'.zip'));
   assert.ok(read('Motif.cs').includes('By Cilian    /    Alpha    '));
   assert.ok(read('README.md').includes('Motif '+version+' Alpha'));
   for(const file of ['Motif-Wiki.md','Motif-Wiki.html']) assert.ok(read(file).includes(version+' · Alpha'));
@@ -149,4 +159,23 @@ test('the public notice points to matching source and both bundled licenses',()=
   const version=JSON.parse(read('Motif.json')).AssemblyVersion;
   assert.ok(notice.includes('Motif-Source-v'+version+'.zip'),'wrong source archive in NOTICE.txt');
   for(const name of ['NAudio-LICENSE.txt','OggVorbisEncoder-LICENSE.txt'])assert.ok(notice.includes(name));
+});
+
+test('manual and natural set endings cannot turn on autorun',()=>{
+  for(const file of ['Motif.cs','Experiments/Soundtrack/Panel.txt','Experiments/Soundtrack/PerformanceClock.cs']){
+    assert.equal(/\/(?:automove|autorun)\b(?!\s+off\b)/i.test(read(file)),false,file);
+  }
+});
+
+test('shipping verification runs after the production build and travels with source',()=>{
+  const gate=read('release-check.ps1');
+  assert.match(gate,/File build\.ps1[\s\S]+dotnet run --project Integration\/Shipping -c Release\s+if\(\$LASTEXITCODE\)\{throw/);
+  for(const file of ['Integration/Shipping/ShippingTests.cs','Integration/Shipping/Shipping.csproj','docs/maintainers/tools/Show-MotifSnapshot.ps1'])
+    assert.ok(read(file).trim() && read('package.ps1').includes("'"+file+"'"),file);
+  const dir='docs/maintainers/';
+  for(const file of fs.readdirSync(path.join(root,dir)).filter(x=>x.endsWith('.md'))){
+    assert.ok(read('package.ps1').includes("'"+dir+file+"'"),file);
+    for(const [,link] of read(dir+file).matchAll(/\]\(([^)]+)\)/g))
+      if(!link.startsWith('https:')) assert.ok(fs.existsSync(path.join(root,dir,link)),link);
+  }
 });

@@ -18,3 +18,9 @@ List affected components, unmeasured paths and any requested exception with miti
 - [ ] Reviewed warnings and relevant test results
 - [ ] Updated documentation and attribution where needed
 - [ ] Removed identifying details and secrets from evidence
+
+## Maintainer handoff
+
+- [ ] Link affected [lifecycle and decision notes](../docs/maintainers/README.md) or explain why behavior is unchanged.
+- [ ] Separate measured coverage, compiled DLL scenarios and paired observations.
+- [ ] Update the stabilization checklist and recovery evidence where relevant.

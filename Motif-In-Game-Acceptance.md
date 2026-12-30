@@ -1,5 +1,16 @@
 # Motif pre-Alpha | In-game acceptance
 
+## Emote Bypass compatibility
+
+- Test a locked movement with a registered game command and a compatible command handler. Confirm the command works manually. Turn compatibility on in Playback, prepare replacements, test individually, run Soundcheck and perform. Verify one command per locked request and compare assigned host IDs with local confirmations and a paired observer.
+- Confirm an unlocked spare wins when available. Disable compatibility and reprepare. Check locked spares stay out of the plan. With the handler unavailable, verify the manual test and Soundcheck report an unconfirmed request and never claim success.
+
+## Replacement animations with a paired observer
+
+- Use two different linked dances sharing an emote. Include Bomb Dance (#109) as a temporary host when available. Establish the observer's baseline with the same mod in Penumbra.
+- In Dance Only and again with a PlayerSync soundtrack, enable **Watch PlayerSync animation uploads** before preparing. Compare each Soundcheck emote with the observer's view during Soundcheck and the set. Record the actual host ID, route and activity. Repeat with cached files and observation off. No upload event alone proves a failure or success.
+- Restore after a stop and after a natural ending. Verify temporary copies disappear, original animations and music are unchanged, and observation stops.
+
 All checks start unverified. Record pass, fail or blocked for each row, along with the build, date, Windows playback device, installed sync plugins and any timing offset. Use a disposable profile and two consenting testers. Keep character names, paths, room codes and host keys out of shared screenshots.
 
 ## Set up a repeatable show
@@ -16,6 +27,11 @@ All checks start unverified. Record pass, fail or blocked for each row, along wi
 - [ ] Check Review at narrow and wide window sizes. Seeking should work without dragging blocks, keys or markers out of position.
 - [ ] Enable automatic Mini Player. Rehearse stays in Studio. Perform opens the Mini Player only after the first confirmed dance. Restore Studio without restarting the set.
 - [ ] Interrupt the dance with another emote. Verify the selected Stop, Pause, Free or Rejoin behavior in separate runs. Stop and restore between runs. Confirm temporary replacements disappear and speed returns to normal.
+- [ ] Start a PlayerSync countdown from the middle of a set and let XIV settle into a different standing pose. Check that the first movement starts once. Repeat from the beginning.
+- [ ] In Dance only and PlayerSync, let Pose and Flower Shower finish before a later movement. Verify the timeline continues and the next movement starts on time. Repeat with Stop during the idle gap and verify no further cues play.
+- [ ] With detailed cue logging enabled, repeat a transition from Pose into a looping dance. If XIV declines it, compare the retry events with the visible result. Check that switching to a different emote still interrupts the set.
+
+- [ ] After a blocked soundtrack cleanup, reopen Run Set. Check recovery, prepare and stop twice, and verify that existing sets, music and unrelated files are unchanged.
 
 ## Performer and listener
 

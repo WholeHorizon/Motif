@@ -8,7 +8,51 @@ using OggVorbisEncoder;
 using System.Threading;
 using System.Buffers.Binary;
 
+// Only offer known routes. Both cues must use the same selection even if
+// the UI resets while the audio worker is still encoding.
+sealed class SoundtrackRoute {
+    public readonly string Label,Hint;
+    public readonly byte Bus,Priority;
+    public bool Bgm=>Bus!=2;
+    public string Details=>$"{Label} / bus={Bus} priority={Priority}";
+    SoundtrackRoute(string label,byte bus,byte priority,string hint){
+        Label=label;Bus=bus;Priority=priority;Hint=hint;
+    }
+    public static readonly SoundtrackRoute Enhanced=new("SFX / Priority 220",2,220,
+        "Use XIV Sound Effects. Each listener controls their own volume.");
+    public static readonly SoundtrackRoute Jingle=new("BGM / Jingle",9,180,
+        "Use XIV Background Music. Other music may also play.");
+    public static SoundtrackRoute Preferred(bool useBgm)=>useBgm?Jingle:Enhanced;
+}
+
 static class SetBank {
+    // Layout of the two hash-checked Motif templates only.
+    internal static byte[] Route(byte[] template,SoundtrackRoute route){
+        const int sound=0x120;
+        if(template.Length<sound+32||!template.AsSpan().StartsWith("SEDBSSCF"u8)||
+           BinaryPrimitives.ReadInt32LittleEndian(template.AsSpan(0x50))!=sound||
+           template[sound]!=1||template[sound+1]!=2||template[sound+2]!=180)
+            throw new InvalidDataException("Unexpected soundtrack layout. Check your Motif installation.");
+        var copy=(byte[])template.Clone();
+        copy[sound+1]=route.Bus;
+        copy[sound+2]=route.Priority;
+        // Keep track offsets stable. Jingle drops the optional ducking
+        // descriptor on play. The stop bank has no ducking descriptor.
+        if(route.Bgm){
+            uint flags=BinaryPrimitives.ReadUInt32LittleEndian(copy.AsSpan(sound+4));
+            if(flags==0x400u&&copy[sound+16]==16&&copy[sound+17]==0&&copy[sound+18]==1&&copy[sound+19]==1){
+                copy.AsSpan(sound+4,4).Clear();
+                copy.AsSpan(sound+16,16).Clear();
+            }else if(flags!=0||template.Length==640)
+                throw new InvalidDataException("Unexpected soundtrack ducking layout.");
+        }
+        return copy;
+    }
+    internal static void RenderPair(Set set,string library,string folder,byte[] header,byte[] stop,SoundtrackRoute route,CancellationToken token){
+        Render(set,library,folder,Route(header,route),token);
+        token.ThrowIfCancellationRequested();
+        File.WriteAllBytes(Path.Combine(folder,"match.scd"),Route(stop,route));
+    }
     // Use the local mix at its original sample rate. Each run owns its codec state.
     internal static byte[] Encode(string wav,CancellationToken token){
         token.ThrowIfCancellationRequested();

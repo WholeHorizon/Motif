@@ -42,3 +42,7 @@ The Windows integration suite includes a complete playback of the shortest origi
 Click a source location in the coverage report to see its partially exercised lines. For example, 75% (3/4) means one of four outcomes remains. A hit on every line does not imply that every combination or error path ran. A closing brace can represent a return from a specific path in optimized code.
 
 Recheck the coverage denominator after any production change. Alpha uses the default release gate.
+
+## Shipping Soundcheck verification
+
+Run the root build.ps1 first, then run **dotnet run --project Integration/Shipping -c Release** from the repository root. The release check runs these steps in order. This additional gate exercises the compiled plugin without source substitutions. It requires the local Dalamud development assemblies and never starts a game. See [test boundaries](docs/maintainers/verification.md). The integration coverage percentage continues to describe only its instrumented scope.

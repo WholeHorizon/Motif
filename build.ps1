@@ -7,7 +7,7 @@ Add-Type -AssemblyName Microsoft.CodeAnalysis.CSharp
 $encoder="$pwd/OggVorbisEncoder.dll"
 if((Get-FileHash -LiteralPath $encoder).Hash -ne '5C3C602BED65FA22915D4D56FE62C3ED584DFAF48FD2C31B49519ED211F77FF1'){throw 'Unexpected Vorbis encoder'}
 $refs=[Collections.Generic.List[Microsoft.CodeAnalysis.MetadataReference]]::new()
-foreach($f in @("$r\netstandard.dll",$encoder)+@((Get-ChildItem NAudio*.dll).FullName)+@((Get-ChildItem "$r\System*.dll" -Exclude *.Native.dll).FullName)+@('Dalamud','Dalamud.Bindings.ImGui','FFXIVClientStructs','InteropGenerator.Runtime','Lumina','Lumina.Excel' | ForEach-Object {"$d\$_.dll"})){
+foreach($f in @("$r\netstandard.dll",$encoder)+@((Get-ChildItem NAudio*.dll).FullName)+@((Get-ChildItem "$r\System*.dll" -Exclude *.Native.dll).FullName)+@('Dalamud','Dalamud.Bindings.ImGui','FFXIVClientStructs','InteropGenerator.Runtime','Newtonsoft.Json','Lumina','Lumina.Excel' | ForEach-Object {"$d\$_.dll"})){
 try{$refs.Add([Microsoft.CodeAnalysis.MetadataReference]::CreateFromFile($f))}catch{}
 }
 $tree=[Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree]::ParseText([IO.File]::ReadAllText("$pwd\Motif.cs"))

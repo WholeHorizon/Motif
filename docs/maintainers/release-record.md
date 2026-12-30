@@ -1,0 +1,43 @@
+# Release evidence record
+
+[Guide](README.md) · Copy once per candidate. Use pass, fail, blocked or untested. Attach the evidence behind each pass.
+
+## 0.12.1.0 candidate · 30 December 2026
+
+The local stabilization/0.12.1 branch contains merge 454cf9d with parents 444cd2d and 1a992c8. GitHub branch checks matched main, test-012010 and alpha-feed to the baseline IDs below. The only merge conflict was README.md. The result retains the dashboard, artwork and Alpha guide. Recheck main before merging. Leave alpha-feed separate.
+
+Both deadline faults were detected in disposable builds. Removing only the pack refresh failed the pack completion deadline assertion. Removing only the slot refresh failed the slot assertion. The original Windows run exposed a mixed-line-ending license fixture. The revised test normalizes line endings and still compares the full trimmed license text.
+
+**Automated result for e41832c** · Windows release-check.ps1 -Offline passed using restored dependencies. No coverage exceptions. Repository and policy tests passed 23/23. The separate soundtrack suite passed. Its build emitted five nullable warnings in PerformanceClock.cs, CountdownChecks.cs and PreparationChecks.cs plus CS0649 in extracted Playback.g.cs. These inputs were unchanged from the baseline. Review nullable annotations before extending group start behavior. VSTest also reported an artifact directory fallback. Coverage reports were present and validated.
+
+| Suite | Passed | Measured lines | Measured branches |
+|---|---:|---:|---:|
+| Timing | 32 | 53/53 | 74/74 |
+| Instrumented Windows integration | 907 | 7,863/7,863 | 11,854/11,854 |
+| Relay | 9/9 functions covered | 94/94 | 144/144 |
+| Compiled DLL Soundcheck | 16 scenarios | Unmeasured | Unmeasured |
+
+No release tag, upload or feed change. Native emote handling, remote rendering and restoration after real redraw require live acceptance. No saved-data changes. If the refactor regresses performance, revert the candidate through review and retest with a fresh version. Keep the 0.12.0.10 release available.
+
+## Example from the 30 December 2026 static review
+
+| Item | Evidence |
+|---|---|
+| Source | v0.12.0.10 resolves locally to 1a992c86bba9b7d81bfc11433fdc98fb642abb63. Clean test-012010 checkout. |
+| Distribution | Cached origin/alpha-feed at deebc8268dfbd96006d70ae443104624df78ad3b lists 0.12.0.10 in repo.json. Its root Motif.json says 0.8.0.0. |
+| Development | Cached origin/main at 444cd2d has manifest 0.8.7.0. Four commits unique to main and 24 unique to the reviewed source. Inspect both histories before merging. |
+| Local checks | Source tag and manifest match. Snapshot tool exercised. No remote refresh, downloaded binary comparison, release suite or in-game certification in this review. |
+
+## Candidate record
+
+- Version / channel / date / owner / reviewer
+- Source branch / commit / tag target / clean status / comparison with main
+- Manifest / assembly / package.ps1 Alpha guard and release URL / feed version and commit
+- Built ZIP digest / downloaded ZIP digest / retained source / prior known-good release
+- User-visible change / changed lifecycle states / saved-data implications / updated decisions
+- Timing lines and branches / integration lines and branches / relay lines, branches and functions / soundtrack suite / build log
+- Unmeasured paths / specific risk / mitigation / follow-up owner
+- Performer check / paired observer movement / paired observer audio / interruption and restoration
+- Release decision / outstanding blockers / rollback trigger / recovery evidence
+
+Follow RELEASING.md for rollback. Preserve the known-good package and source. Revert through review with a fresh version and repeat checks. Verify saved routines and music on disposable copies before recommending a downgrade.

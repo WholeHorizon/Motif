@@ -10,29 +10,87 @@ public sealed partial class Plugin {
     RunExperience experience;
     int finishedDance;
     ulong finishedActor;
-    unsafe void NoteFinish(Sequence run){
-        if(run==null||!RunChoices.NeedsFinish(run.Rehearsal,run.Expected,live))return;
-        finishedDance=live;
+    DanceEnding pendingEnding;
+    static unsafe bool Dancing(Character* actor)=>actor->Mode==CharacterModes.EmoteLoop||
+        actor->Mode==CharacterModes.Normal&&actor->EmoteController.IsInEmoteLoop();
+    unsafe void NoteFinish(Sequence run,bool natural=false){
+        if(run==null||!RunChoices.NeedsFinish(run.Rehearsal,run.Expected,live)||LaunchIdle(live))return;
         var player=objects.LocalPlayer;
-        finishedActor=player?.GameObjectId??0;
-        if(player==null||player.Address==0||LaunchIdle(live))return;
-        // Natural completion only, on the framework thread, before any
-        // redraw. Never retry against a different actor or a later emote.
+        if(player==null||player.Address==0)return;
         var actor=(Character*)player.Address;
-        if(!RunChoices.CanReturn(run.RunActor,finishedActor,run.LastSent,run.Expected,
-            actor->EmoteController.EmoteId,!run.Waiting&&!run.Suspended&&!run.Stopped,
-            actor->Mode==CharacterModes.EmoteLoop))return;
+        if(!RunChoices.CanReturn(run.RunActor,player.GameObjectId,run.LastSent,run.Expected,
+            actor->EmoteController.EmoteId,!run.Suspended&&!run.Stopped,Dancing(actor))){
+            Diagnostic("Movement",$"End dance skipped / expected={run.Expected} sent={run.LastSent} current={actor->EmoteController.EmoteId} mode={actor->Mode}",true);return;
+        }
         run.LastSent=0;
-        try{actor->SetMode(CharacterModes.Normal,0);}
-        catch(Exception){message="Move a step in XIV to end the dance.";}
+        finishedDance=live;
+        finishedActor=player.GameObjectId;
+        var ending=new DanceEnding(finishedActor,live,natural);
+        if(soundClock.State==PerformanceClock.Stage.Performing&&ReferenceEquals(run,soundPlan)){
+            pendingEnding=ending;
+            return;
+        }
+        FinishDance(actor,ending);
+    }
+    unsafe void FinishAfterSound(long now,bool unloading){
+        var ending=pendingEnding;
+        if(ending==null)return;
+        var player=objects.LocalPlayer;
+        if(unloading||player==null||player.Address==0){pendingEnding=null;return;}
+        var actor=(Character*)player.Address;
+        var decision=ending.Check(player.GameObjectId,actor->EmoteController.EmoteId,Dancing(actor),
+            hearing||sequence!=null||playing!=null||danceCheck.Active,now,soundClock);
+        if(decision==DanceEnding.Decision.Wait)return;
+        pendingEnding=null;
+        if(decision==DanceEnding.Decision.Finish)FinishDance(actor,ending);
+        else Diagnostic("Movement",$"End dance discarded / natural={ending.Natural} emote={ending.Dance} current={actor->EmoteController.EmoteId} {ending.StopTiming(now)}");
+    }
+    const FFXIVClientStructs.FFXIV.Client.Game.Control.EmoteController.PoseType StandingIdle=
+        FFXIVClientStructs.FFXIV.Client.Game.Control.EmoteController.PoseType.Idle;
+    static unsafe byte? StandingPose(){
+        var state=FFXIVClientStructs.FFXIV.Client.Game.UI.PlayerState.Instance();
+        return state==null?null:state->CurrentPose(StandingIdle);
+    }
+    unsafe void FinishDance(Character* actor,DanceEnding ending){
+        // Request the existing standing pose through XIV before resorting
+        // to local cleanup. No movement input or cycling pose preferences.
+        string detail=$"natural={ending.Natural} emote={ending.Dance}";
+        try{
+            var pose=StandingPose();
+            ushort target=DanceEnding.IdleEmote(pose??0);
+            long now=Environment.TickCount64;
+            var result=TryEmote(target,true);
+            detail+=$" pose={pose?.ToString()??"unknown"} target={target} {ending.StopTiming(now)} result={result} deferred={ending.IdleDeferrals}";
+            // /smirk can leave CanExecuteEmote false past the first check.
+            // No emote was sent. Keep the loop so the next tick can revalidate ownership.
+            if(result==EmoteResult.CanExecuteDenied&&ending.DeferIdle(now,soundClock)){
+                pendingEnding=ending;
+                if(ending.IdleDeferrals==1)Diagnostic("Movement",$"Waiting for standing pose / {detail}");
+                return;
+            }
+            if(result==EmoteResult.Accepted){
+                Diagnostic("Movement",$"Standing emote accepted / {detail}");
+                return;
+            }
+            if(actor->EmoteController.EmoteId!=ending.Dance||!Dancing(actor)){
+                Diagnostic("Movement",$"Idle request / {detail} loop changed");
+                return;
+            }
+            actor->SetMode(CharacterModes.Normal,0);
+            if(pose is byte index&&(index==0||target!=0))actor->EmoteController.SetPose(StandingIdle,index);
+            Diagnostic("Movement",$"Standing pose requested / {detail} local fallback");
+        }catch(Exception){
+            message="Cancel the final dance in XIV.";
+            Diagnostic("Movement",$"Idle request failed / {detail} {message}",true);
+        }
     }
     void FinishNotice(){
-        if(finishedDance==0||finishedActor==0||hearing||objects.LocalPlayer?.GameObjectId!=finishedActor)return;
+        if(pendingEnding!=null||finishedDance==0||finishedActor==0||hearing||objects.LocalPlayer?.GameObjectId!=finishedActor)return;
         if(live!=finishedDance){
             if(soundPrep?.Busy!=true&&labPhase==0)finishedDance=0;
             return;
         }
-        Tint("Set complete   /   Dance still active",Amber);
+        Tint("Playback ended   /   Dance still active",Amber);
         ImGui.TextWrapped("Move a step in XIV to end the final dance. Redrawing restores your settings and can leave an emote looping.");
         if(Btn("Dismiss"))finishedDance=0;
         ImGui.Separator();
@@ -41,54 +99,52 @@ public sealed partial class Plugin {
     void PickRun(RunExperience mode){
         if(!RunChoices.Allowed(mode,work.Audio.Length>0,soundPrep?.Busy==true||soundClock.Active||PairMode||labPhase!=0))return;
         EndCast();
-        cueConsent=false;experience=mode;compatChoice=true;compatConsent=soundConsent=false;
+        nextRoute=null;
+        ResetCheck();cueConsent=false;experience=mode;compatChoice=true;compatConsent=soundConsent=false;
+        planOnReady=false;
+        autoPriority=true;
         trySilentCue=soundExpanded=mode==RunExperience.WithMusic;
-        soundError=packNotice="";musicMode=1;
+        failedLink=null;replacementError=soundError=packNotice="";musicMode=1;
     }
     bool RunChoicePanel(){
         if(soundPrep?.Busy==true||soundClock.Active)return SoundtrackPanel();
-        if(experience==RunExperience.Choose){
-            Title("How are you performing?",1.3f);
-            Tint(Fit(workName??"",W-8*s),Violet);
-            ImGui.TextWrapped("When the set finishes, Motif tries to return your final dance to idle.");
-            Gap();
-            if(MainButton("Dance only",245))PickRun(RunExperience.DanceOnly);
-            ImGui.TextWrapped("Use your choreography with a live DJ or external music. Motif skips the set soundtrack and keeps your timing.");
-            Gap();
-            bool music=work.Audio.Length>0;
-            ImGui.BeginDisabled(!music);
-            bool choose=MainButton("Dance + music",245);
-            ImGui.EndDisabled();
-            if(choose&&music)PickRun(RunExperience.WithMusic);
-            ImGui.TextWrapped(music?"Play the set soundtrack with your dances. Choose PlayerSync, local audio or Motif Live.":"Add a track to this set to perform with music.");
-            if(!music&&Btn("More options including Motif Live"))PickRun(RunExperience.Classic);
-            return true;
+        if(CheckProgress())return true;
+        bool music=work.Audio.Length>0;
+        Tint(Fit(workName??"",W-8*s),Violet);
+        if(music){
+            if(ToolTab("PlayerSync",experience==RunExperience.WithMusic,148*s)&&experience!=RunExperience.WithMusic)
+                PickRun(RunExperience.WithMusic);
+            FocusItem("music");
+            JoinRow(135);
         }
-        if(experience==RunExperience.WithMusic||DanceRun)StageOptions();
-        if(Btn("Change performance type")){PickRun(RunExperience.Choose);return true;}
+        if(ToolTab("Dance only",DanceRun,130*s)&&!DanceRun)PickRun(RunExperience.DanceOnly);
+        FocusItem("only");
+        if(music){
+            JoinRow(120);
+            if(Btn("Practice")){PickRun(RunExperience.Classic);ChooseRunMode(0);return true;}
+            Explain("Practice with local music. Only you hear the soundtrack.");
+        }
+        JoinRow(190);
+        if(Btn(prefs.ShowMotifLive?"Local or Motif Live":"Local options"))PickRun(RunExperience.Classic);
         Gap();
-        if(experience==RunExperience.WithMusic){
-            if(MainButton("Practice with local music")){PickRun(RunExperience.Classic);ChooseRunMode(0);return true;}
-            ImGui.TextWrapped("Use the Studio bar to jump through music and dances together. Only you hear the set music.");
-            if(Btn("Use local audio or Motif Live")){PickRun(RunExperience.Classic);return true;}
-            return SoundtrackPanel();
-        }
-        if(work.Audio.Length>0&&experience==RunExperience.Classic&&Btn("Use PlayerSync soundtrack")){PickRun(RunExperience.WithMusic);return true;}
+        if(experience==RunExperience.WithMusic)return SoundtrackPanel();
         return false;
     }
     void DanceSharing(){
-        Tint("Dance only   /   Set music skipped",Mint);
-        ImGui.TextWrapped("Bundled dance sounds may still play. Check the pack settings before starting.");
+        StageOptions();
+        Tint("Sharing",Mint);FocusItem("sharing");
+        Explain("The set soundtrack is off. Dance mods can still play their own music.");
         ImGui.Checkbox("Compatible Sync for pose and speed",ref compatChoice);
         if(compatChoice){
             ImGui.TextWrapped("Requires Simple Heels and LivePose at normal speed.");
-            ImGui.Checkbox("Allow full pose sharing with all connected pairs",ref compatConsent);
+            PoseSharingOption();
         }else compatConsent=false;
     }
-    string soundError="";
+    string soundError="",replacementError="";
     Routine soundDraft;
     int soundFrom;
-    bool autoCheck=true;
+    bool autoCheck;
+    bool autoPriority=true,planOnReady;
     int checkSeconds=DanceCheck.DefaultSeconds;
     string durationWarning="";
     void RememberDuration(){
@@ -124,28 +180,210 @@ public sealed partial class Plugin {
         Tint($"{hosts} {(hosts==1?"dance":"dances")}   /   {total/60}:{total%60:00} plus loading time",Mint);
         ImGui.TextWrapped("Dances are visible in game. Pack sounds may play. Cancel the last dance in XIV.");
     }
-    readonly DanceCheck danceCheck=new();
+    readonly DanceCheck danceCheck=new(CanFinishStanding);
     Host CheckHost(int i)=>i==0?pendingPair.First:pendingPair.Used[i-1];
 
-    // Called after the current frame's live emote and Penumbra verification.
-    void TickDanceCheck(){
-        if(!danceCheck.Active)return;
-        if(!UsingSoundSlots||!labConsent||!visible||!runSetup||page!=10||
-           !SamePerformer()||soundPrep?.Ready!=true||soundClock.Active||
-           hearing||playing!=null||broadcast||scan!=null||!ReferenceEquals(soundDraft,work)){
-            danceCheck.Stop("Soundcheck interrupted. Verify slots before testing again.");
+    Move[] checkList=[];
+    Routine checkDraft;
+    SlotPlan checkRoute;
+    Sequence checkPack;
+    ulong checkActor;
+    bool checkMusic,checkExpanded;
+    bool watchDances;
+    System.Threading.CancellationTokenSource danceObservation;
+    (int Id,string Route,UploadWatch Watch)[] animationRows=[];
+    (UploadWatch.Phase State,int Attempts)[] lastAnimations=[];
+    void StopAnimationWatch(){
+        ReportAnimations();
+        danceObservation?.Cancel();
+        danceObservation?.Dispose();
+        danceObservation=null;
+        animationRows=[];
+        lastAnimations=[];
+    }
+    void StartAnimationWatch(string path){
+        StopAnimationWatch();
+        if(!PairMode)return;
+        var files=new System.Collections.Generic.List<(int Id,string Route,string File)>();
+        for(int i=0;i<pendingPair.Items.Length;i++){
+            var host=CheckHost(i);
+            Diagnostic("Replacement",$"Slot {i+1} source emote {pendingPair.Sources[i].Id} assigned host {host.Id}");
+            files.Add((host.Id,i==0?"direct":UsingSoundSlots?"soundtrack copy":"dance copy",
+                (i==0?slotA:slotB)[Dest(path,host)]));
+        }
+        foreach(var item in nativeItems)files.Add((EffectiveId(item),"linked",item.Source.File));
+        foreach(var f in files)Diagnostic("Animation",$"Emote {f.Id} / {f.Route}");
+        if(!watchDances){Diagnostic("Animation","Upload monitoring off");return;}
+        danceObservation=new();
+        var watches=UploadWatch.Animations(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"XIVLauncher","dalamud.log"),
+            files.Select(f=>f.File).ToArray(),danceObservation.Token);
+        animationRows=files.Select((f,i)=>(f.Id,f.Route,watches[i])).ToArray();
+        lastAnimations=new (UploadWatch.Phase,int)[files.Count];
+        Diagnostic("Animation",$"Watching {files.Count} animation mappings. Audience unconfirmed.");
+    }
+    void ReportAnimations(){
+        for(int i=0;i<animationRows.Length;i++){
+            var (id,route,w)=animationRows[i];
+            var state=(w.State,w.Attempts);
+            if(lastAnimations[i]==state)continue;
+            lastAnimations[i]=state;
+            Diagnostic("Animation",$"Emote {id} / {route} / {w.Activity} / attempts {w.Attempts}",w.State==UploadWatch.Phase.Unavailable);
+        }
+    }
+    void AnimationStatus(){
+        if(animationRows.Length==0){
+            if(danceCheck.Status.Length>0)ImGui.TextWrapped("Local check only. Ask a listener to confirm the dances.");
             return;
         }
-        if(labPhase is 10 or 11)return;
-        if(labPhase!=12||!slotReady){danceCheck.Stop("Slots unavailable.");return;}
-        long now=Environment.TickCount64;
+        int seen=animationRows.Count(row=>row.Watch.Attempts>0);
+        int missing=animationRows.Count(row=>row.Watch.State==UploadWatch.Phase.Unavailable);
+        Tint($"Animation uploads observed for {seen} of {animationRows.Length} mappings. Audience unconfirmed.",Mint);
+        if(missing>0)Tint($"Observation unavailable for {missing} mappings.",Amber);
+        if(!ImGui.CollapsingHeader("Animation transfer details"))return;
+        ImGui.TextWrapped("Cached dances may have no new upload. Ask a listener to confirm each replacement.");
+        foreach(var row in animationRows)Text($"Emote {row.Id}   /   {row.Route}   /   {row.Watch.Activity}");
+    }
+    void PrepareCheckedSlots(bool music){
+        ImGui.Checkbox("Watch PlayerSync animation uploads",ref watchDances);
+        if(watchDances)ImGui.TextWrapped("Checks new local Dalamud log entries for prepared dances until restoration. Reports emote IDs and activity only.");
+        ImGui.Checkbox("Soundcheck all remaining dances after redraw",ref autoCheck);
+        Move[] dances=[];
+        if(autoCheck){
+            try{dances=RemainingDances(pendingPair.Routed,pairFrom);}
+            catch(Exception e){RunWarning(e.Message);return;}
+            if(ImGui.CollapsingHeader("Soundcheck duration   /   "+checkSeconds+"s per dance###checkDuration"))CheckLength(dances.Length);
+            else Tint($"{dances.Length} dances   /   {checkSeconds}s each   /   Visible in game. Pack sounds may play.",Amber);
+        }
+        ImGui.Checkbox("This collection is dedicated to my character",ref labConsent);
+        if(!PrepIdle(live))Tint(StandFirst,Amber);
+        ImGui.BeginDisabled(!labConsent||!PrepIdle(live));
+        bool prepare=MainButton(autoCheck?"Prepare slots and soundcheck":"Prepare slots and redraw");
+        ImGui.EndDisabled();
+        if(!prepare||!labConsent||!PrepIdle(live))return;
+        ResetCheck();
+        PrepareSlots(Environment.TickCount64);
+        if(autoCheck&&(!music||UsingSoundSlots)&&labPhase==10&&lab.Applied)ArmCheck(dances,music);
+    }
+    void ValidateCheckRequest(long now){
+        if(checkMusic&&penApi.Context().Id!=soundCollection)throw new IOException("Collection changed.");
+        if(checkRoute!=null){
+            if(checkMusic)CheckSoundSlots(now,false,true);
+            else{
+                CheckContext();
+                if(!ReadyHosts()||!lab.Matches(slotA)||!lab.Matches(slotB)||!MusicReady(now,10))
+                    throw new IOException("Dance settings changed.");
+            }
+        }
+    }
+    void ResetCheck(){
+        hostTestNotice="";
+        soundClock.ClearHostTest();
+        danceCheck.Stop("");
+        checkDraft=null;checkRoute=null;checkPack=null;checkActor=0;
+        checkList=[];checkMusic=checkExpanded=false;
+    }
+    Move[] RemainingDances(Routine draft,int from){
+        var moves=new Sequence(draft,from,false,intervention,live,allowRanges).Cues;
+        Standards();
+        return DanceCheck.Unique(moves,m=>m.Id,id=>standardIndex.TryGetValue(id,out var e)&&Facial(e));
+    }
+    void ArmCheck(Move[] dances,bool music){
+        if(dances.Length==0||danceCheck.Active)return;
+        BeginDanceCheck(dances,music,objects.LocalPlayer?.GameObjectId??0,Environment.TickCount64);
+    }
+    void BeginDanceCheck(Move[] dances,bool music,ulong actor,long now){
+        checkActor=actor;
+        if(checkActor==0){danceCheck.Stop("Wait for your character to return.");return;}
+        checkList=dances;checkMusic=music;checkDraft=work;checkRoute=pendingPair;
+        checkPack=labPhase==22?preparedRun:null;
+        checkExpanded=false;
+        danceCheck.Arm(dances.Length,checkSeconds);
+        Diagnostic("Soundcheck",$"Armed {dances.Length} dances at {checkSeconds}s each");
+        long budget=now+PreparedWindowMs+danceCheck.ExtraTimeMs;
+        if(checkRoute!=null)slotLimit=Math.Max(slotLimit,budget);
+        if(checkPack!=null)labDue=Math.Max(labDue,budget);
+    }
+    bool CheckProgress(){
+        if(!danceCheck.Active)return false;
+        AnimationStatus();
+        var m=checkList[danceCheck.Index];
+        long stamp=Environment.TickCount64;
+        int left=danceCheck.RemainingSeconds(stamp);
+        Tint($"Soundcheck   /   {danceCheck.Index+1} of {checkList.Length}",Mint);
+        Text(Fit(DanceLabel(m).Title,W-8*s));
+        ImGui.ProgressBar(danceCheck.Progress(stamp),new System.Numerics.Vector2(-1,14*s),"");
+        ImGui.TextWrapped((labPhase is 10 or 11?"Waiting for redraw":danceCheck.Status)+(left>0?$"   /   {left}s left":""));
+        if(Btn("Stop soundcheck")){Diagnostic("Soundcheck","Stopped by user");danceCheck.Stop("Stopped. Cancel any active dance in XIV.");}
+        return true;
+    }
+    bool OfferCheck(Routine draft,int from,bool music){
+        if(CheckProgress())return true;
+        AnimationStatus();
+        if(danceCheck.Status.Length>0)ImGui.TextWrapped(danceCheck.Status.Replace("%","%%"));
+        if(Btn(checkExpanded?"Hide soundcheck":"Soundcheck dances"))checkExpanded=!checkExpanded;
+        Explain("Play each remaining dance once so pairs can load it before the show.");
+        if(!checkExpanded)return false;
         try{
-            var host=CheckHost(danceCheck.Index);
-            danceCheck.Tick(now,live,LaunchIdle(live),host.Id,id=>{
-                CheckSoundSlots(now,false,true);
-                return soundClock.CheckDance(now,danceCheck.Index>0||LaunchIdle(live),id,requestSlot,danceCheck.Index>0);
+            var dances=RemainingDances(draft,from);
+            if(dances.Length==0){Tint("No remaining dances to check.");return false;}
+            CheckLength(dances.Length);
+            if(ImGui.CollapsingHeader("Dances in order"))foreach(var m in dances)Text(Fit(Stamp(m.At)+"   "+DanceLabel(m).Title,W-8*s));
+            ImGui.TextWrapped("Runs in order without the set soundtrack or chat cues. Ask a listener to confirm downloads.");
+            bool idle=LaunchIdle(live)&&!soundClock.Checking(Environment.TickCount64)&&!hearing&&playing==null&&scan==null;
+            if(!idle)Tint("Finish loading and stand idle to begin.",Amber);
+            ImGui.BeginDisabled(!idle);
+            bool test=MainButton("Start soundcheck");
+            ImGui.EndDisabled();
+            if(test&&idle)ArmCheck(dances,music);
+        }catch(Exception e){RunWarning(e.Message);}
+        return true;
+    }
+    // Called after observing XIV and verifying temporary settings on this frame.
+    string hostTestNotice="";
+    void TickDanceCheck(){
+        ReportAnimations();
+        if(soundClock.ObserveHost(Environment.TickCount64,live) is { } result){
+            var detail=$"Emote {result.Id} "+(result.Confirmed?"confirmed locally.":"unconfirmed. Check the command and return to idle.");
+            if(result.Confirmed)hostTestNotice=detail;
+            else soundError=detail;
+            Diagnostic("Individual dance",detail,!result.Confirmed);
+        }
+        if(!danceCheck.Active)return;
+        AdvanceDanceCheck(Environment.TickCount64,objects.LocalPlayer?.GameObjectId,ValidateCheckRequest,SendCheckedMovement);
+    }
+    bool SendCheckedMovement(ushort id)=>RequestMovement(id,true);
+    void AdvanceDanceCheck(long now,ulong? actor,Action<long> validate,Func<ushort,bool> send){
+        if(!danceCheck.Active)return;
+        if(!visible||page!=10||!ReferenceEquals(work,checkDraft)||hearing||playing!=null||
+           soundClock.Active||broadcast||scan!=null||backupJob!=null||reloadNeeded||
+           actor!=checkActor||!ReferenceEquals(pendingPair,checkRoute)||
+           (checkMusic&&(!runSetup||!SamePerformer()||soundPrep?.Ready!=true||!ReferenceEquals(soundDraft,work)))||
+           (checkRoute==null&&(checkPack==null?(!runSetup||labPhase!=0):labPhase!=22||preparedRun!=checkPack))||
+           (checkRoute!=null&&(!labConsent||pairLive||!lab.Applied||now>=slotLimit))){
+            Diagnostic("Soundcheck","Interrupted",true);danceCheck.Stop("Soundcheck interrupted. Check your setup and try again.");return;
+        }
+        if(checkRoute!=null){
+            if(labPhase is 10 or 11)return;
+            if(labPhase!=12||!slotReady){Diagnostic("Soundcheck","Slots unavailable",true);danceCheck.Stop("Slots unavailable.");return;}
+        }
+        try{
+            int previousIndex=danceCheck.Index;
+            var dance=checkList[previousIndex];
+            danceCheck.Tick(now,live,LaunchIdle(live),(ushort)dance.Id,id=>{
+                validate(now);
+                Diagnostic("Soundcheck",$"Request {danceCheck.Index+1} emote {id}");
+                return soundClock.CheckDance(now,danceCheck.Index>0||LaunchIdle(live),id,send,danceCheck.Index>0);
             });
+            if(danceCheck.Index>previousIndex){
+                var row=animationRows.FirstOrDefault(r=>r.Id==dance.Id);
+                Diagnostic("Soundcheck",$"Emote {dance.Id} checked locally / {row.Watch?.Activity??"No upload data"} / audience unconfirmed");
+            }
         }catch(Exception e){danceCheck.Stop("Soundcheck stopped. "+e.Message);}
+        if(!danceCheck.Active&&danceCheck.Index==checkList.Length){
+            if(checkRoute!=null)slotLimit=now+PreparedWindowMs;
+            if(checkPack!=null)labDue=now+PreparedWindowMs;
+        }
+        if(!danceCheck.Active)Diagnostic("Soundcheck",danceCheck.Index>=checkList.Length?"Completed locally":$"Emote {checkList[danceCheck.Index].Id} stopped before confirmation or hold completed",danceCheck.Index<checkList.Length);
     }
     Guid soundCollection;
     bool soundConsent,soundExpanded,observeUploads,trySilentCue;
@@ -164,6 +402,31 @@ public sealed partial class Plugin {
         [Dalamud.IoC.PluginService]
         public Dalamud.Plugin.Services.IGameConfig Config{get;set;}
     }
+    SoundtrackRoute nextRoute,preparedRoute=SoundtrackRoute.Enhanced;
+    void RememberRoute(){
+        bool choice=preparedRoute.Bgm;
+        if(choice==prefs.PlayerSyncBgm)return;
+        prefs.PlayerSyncBgm=choice;
+        try{
+            if(!prefsLocked){SavePrefs();return;}
+        }catch(Exception){}
+        message="Audio choice saved for this session only. Check preferences in Settings.";
+        Diagnostic("PlayerSync",message,true);
+    }
+    SoundtrackRoute AudioOptions(bool busy){
+        if(busy){
+            Tint("Soundtrack audio   /   "+preparedRoute.Label,Mint);FocusItem("effects");
+            return preparedRoute;
+        }
+        var selected=nextRoute??SoundtrackRoute.Preferred(prefs.PlayerSyncBgm);
+        Accent("Soundtrack audio");FocusItem("effects");
+        float width=Math.Min(174*s,(W-ImGui.GetStyle().ItemSpacing.X)/2);
+        if(ToolTab("SFX / Enhanced",selected==SoundtrackRoute.Enhanced,width))selected=nextRoute=SoundtrackRoute.Enhanced;
+        Same();
+        if(ToolTab("BGM / Jingle",selected==SoundtrackRoute.Jingle,width))selected=nextRoute=SoundtrackRoute.Jingle;
+        ImGui.TextWrapped(selected.Hint);
+        return selected;
+    }
     EffectsVolume effectsVolume;
     bool effectsFailed;
     void InitEffects(){
@@ -176,7 +439,14 @@ public sealed partial class Plugin {
         }catch{effectsVolume=null;}
     }
     void DrawEffects(bool compact){
-        if(!compact)ImGui.TextWrapped("PlayerSync music uses XIV Sound Effects. Each listener controls their own volume. You can mute BGM separately to remove background music.");
+        if(compact&&soundPrep?.Busy==true){
+            Tint(preparedRoute.Label,Mint);
+            if(preparedRoute.Bgm){
+                ImGui.TextWrapped("Check XIV Background Music on both clients. Zone music may also play.");
+                return;
+            }
+        }
+        if(!compact)ImGui.TextWrapped("Enhanced SFX uses XIV Sound Effects. Jingle uses Background Music. Each listener controls their own volume.");
         if(effectsVolume?.Read() is not int level){
             ImGui.TextWrapped("Adjust Sound Effects in XIV System Configuration > Sound Settings.");return;
         }
@@ -188,13 +458,21 @@ public sealed partial class Plugin {
         if(effectsFailed)Tint("Adjust Sound Effects in XIV Sound Settings.",Amber);
         else if(level==0)Tint("Sound Effects volume is zero.",Amber);
     }
+    void ObserveRedraw(nint _,int index){
+        if(soundClock.LocalRedraw(index))
+            Diagnostic("PlayerSync",soundClock.RedrawMessage,true,head);
+    }
+    void StopObservingRedraw()=>pi.GetIpcSubscriber<nint,int,object>("Penumbra.GameObjectRedrawn").Unsubscribe(ObserveRedraw);
     void InitSoundtrack(){
+        try{pi.GetIpcSubscriber<nint,int,object>("Penumbra.GameObjectRedrawn").Subscribe(ObserveRedraw);}
+        catch{Diagnostic("PlayerSync","Redraw notifications unavailable",true);}
         checkSeconds=DanceCheck.SavedSeconds(prefs.SoundcheckSeconds);
         InitEffects();
         try{
             soundPrep=new(Path.Combine(Path.GetDirectoryName(home),"SoundtrackLab"),
                 ()=>penApi.Context().Id,penApi.Add,penApi.Remove,penApi.Resolve,()=>redrawPlayer(),()=>penApi.Context().Folder);
             soundPrep.SlotsPending=()=>lab.Applied||File.Exists(Path.Combine(Path.GetDirectoryName(home),"motif-lab-recovery.json"));
+            soundPrep.Report=(text,warning)=>Diagnostic("PlayerSync",text,warning);
             soundPrep.Recover();
         }catch(Exception e){soundError=e.Message;soundPrep=null;}
     }
@@ -203,27 +481,68 @@ public sealed partial class Plugin {
     bool delayedSound,soundPose;
     ushort stopFace;
     bool SamePerformer()=>soundActor!=0&&objects.LocalPlayer?.GameObjectId==soundActor;
+    bool TryStopCue(){
+        try{
+            if(!SamePerformer())return false;
+            var ending=pendingEnding;
+            if(ending==null)return SendDance(stopFace);
+            // Re-read on each retry. Never retain a native pointer or use
+            // this sample to choose the pose at the actual ending.
+            byte? pose=null;
+            try{pose=StandingPose();}catch(Exception){Diagnostic("Movement","Idle pose sample failed",true);}
+            ushort target=DanceEnding.IdleEmote(pose??0);
+            ending.RecordStop(Environment.TickCount64);
+            var sample=SendSoundStop(stopFace,target);
+            Diagnostic("Movement",$"Idle check / natural={ending.Natural} emote={ending.Dance} pose={pose?.ToString()??"unknown"} target={target} stopAttempt={ending.StopAttempts} before={sample.Before} /smirk={sample.Cue} after={sample.After}");
+            return sample.Cue==EmoteResult.Accepted;
+        }
+        catch{Diagnostic("PlayerSync","Stop cue request failed",true);return false;}
+    }
     void StopPerformance(){
+        Diagnostic("PlayerSync","Soundtrack stop requested");
         try{
             if(!soundClock.Stop(Environment.TickCount64,
                 ()=>{if(SamePerformer())redrawPlayer();},
-                ()=>SamePerformer()&&SendDance(stopFace)))
-                message="Stop cue declined. Use /smirk immediately if music continues.";
+                TryStopCue))
+                Diagnostic("PlayerSync","Stop cue declined, retry pending",true);
         }catch{message="Could not stop the soundtrack. Check playback and use /smirk.";}
         // Give /smirk time to resolve before removing dance redirects and redrawing.
         if(UsingSoundSlots&&pairLive){pairLive=false;labPhase=12;triggerBee=false;}
-        EndBridge();soundPlan=null;
+        EndBridge();
+    }
+    (UploadWatch.Phase State,int Attempts)? lastTransfer;
+    void TraceTransfer(string checkpoint=""){
+        if(soundPrep?.Watch is not {} watch)return;
+        var current=(watch.State,watch.Attempts);
+        if(checkpoint==""&&lastTransfer==current)return;
+        lastTransfer=current;
+        Diagnostic("PlayerSync",checkpoint+watch.Summary,current.State==UploadWatch.Phase.Unavailable);
     }
     void CloseSoundtrack(bool wait=false){
+        nextRoute=null;
+        if(soundDraft!=null)TraceTransfer("Closing / ");
         if(soundClock.Active){
             StopPerformance();
             if(hearing)EndSetAudio();
         }
-        if(soundClock.State==PerformanceClock.Stage.Restoring&&!soundClock.Finish(Environment.TickCount64,wait))return;
+        if(soundClock.State==PerformanceClock.Stage.Restoring){
+            long now=Environment.TickCount64;
+            var result=soundClock.RetryStop(now,!wait&&SamePerformer(),TryStopCue);
+            if(result==PerformanceClock.StopResult.Accepted)
+                Diagnostic("PlayerSync","Stop retry accepted");
+            if(result is PerformanceClock.StopResult.Exhausted or PerformanceClock.StopResult.Cancelled){
+                Diagnostic("PlayerSync","Stop retries ended / "+result,true);
+                message="Soundtrack stop unconfirmed. Use /smirk if music continues.";
+            }
+            FinishAfterSound(now,wait);
+            if(!soundClock.Finish(now,wait))return;
+            FinishOutfit(soundPlan);
+        }
         bool restoreSlots=UsingSoundSlots;
-        danceCheck.Stop("");
+        ResetCheck();
         soundSlots.Clear();
         if(restoreSlots)RestoreLab("Emote Replacements ended.");
+        planOnReady=false;
         delayedSound=soundPose=trySilentCue=false;soundConsent=soundExpanded=false;soundCollection=Guid.Empty;soundActor=0;
         if(reopenSoundSetup&&runSetup&&visible&&page==10&&ReferenceEquals(work,soundDraft)&&soundSeek.Target is int at){
             head=at;
@@ -231,6 +550,7 @@ public sealed partial class Plugin {
         }
         reopenSoundSetup=seekingSet=false;
         soundSeek.Clear();
+        if(playlistSound!=null)ResetPlaylistTransport();
         soundDraft=null;soundPlan=null;
         if(soundPrep?.Busy==true)soundPrep.Stop("Soundtrack restored.",wait);
     }
@@ -240,11 +560,14 @@ public sealed partial class Plugin {
             if(soundClock.State==PerformanceClock.Stage.Restoring){CloseSoundtrack();return;}
             if(UsingSoundSlots&&labPhase==11&&visible&&runSetup&&page==10&&objects.LocalPlayer==null&&
                 Environment.TickCount64<labDue)return;
-            if(!visible||!runSetup||page!=10||objects.LocalPlayer==null||reloadNeeded||backupJob!=null){
+            bool activePage=playlistSound!=null?page==8:runSetup&&page==10;
+            if(!visible||!activePage||objects.LocalPlayer==null||reloadNeeded||backupJob!=null){
+                if(playlistSound!=null)ResetPlaylistTransport();
+                playlistSound=null;
                 if(soundDraft!=null||soundExpanded)CloseSoundtrack();
             }
             if(soundClock.State==PerformanceClock.Stage.Restoring)return;
-            bool valid=soundDraft!=null&&ReferenceEquals(soundDraft,work)&&SamePerformer()&&
+            bool valid=soundDraft!=null&&ReferenceEquals(soundDraft,playlistSound??work)&&SamePerformer()&&
                 (!hearing||sequence!=null&&sequence==soundPlan)&&!broadcast&&soundSlots.Valid(pendingPair,labPhase,pairLive);
             if(soundSlots.Bound&&!valid){
                 message=string.IsNullOrWhiteSpace(feedback)?"Emote Replacements became unavailable.":feedback;
@@ -252,13 +575,29 @@ public sealed partial class Plugin {
             }
             long now=Environment.TickCount64;
             if(soundClock.Active&&(!valid||playing!=null||soundPlan==null||
-                soundClock.State==PerformanceClock.Stage.Counting&&!LaunchIdle(live))){
-                message="Soundtrack run interrupted.";CloseSoundtrack();return;
+                (soundClock.State is PerformanceClock.Stage.Counting or PerformanceClock.Stage.Dressing)&&!LaunchIdle(live))){
+                Diagnostic("PlayerSync","Run interrupted",true);message="Soundtrack run interrupted.";CloseSoundtrack();return;
             }
-            if(soundPrep.Busy)soundPrep.Tick(now,valid,PrepIdle(live)&&scan==null);
+            if(soundPrep.Busy){
+                bool ready=soundPrep.Ready;
+                soundPrep.Tick(now,valid,PrepIdle(live)&&scan==null);
+                if(ready!=soundPrep.Ready){
+                    if(soundPrep.Ready)RememberRoute();
+                    Diagnostic("PlayerSync",soundPrep.Ready?"Soundtrack ready locally":"Local readiness lost",!soundPrep.Ready);
+                }
+            }
+            TraceTransfer();
             if(soundSlots.Bound&&!soundPrep.Ready){message=soundPrep.Status;CloseSoundtrack();return;}
             if(!soundClock.Active)return;
             if(!soundPrep.Ready){message="Soundtrack paths lost. "+soundPrep.Status;CloseSoundtrack();return;}
+            if(soundClock.State==PerformanceClock.Stage.Dressing){
+                if(!soundClock.Dressed(now,TryPreloadBeam)){
+                    Diagnostic("PlayerSync","Start declined after wardrobe",true);
+                    message="XIV declined /beam after Wardrobe. Return to idle and try again.";CloseSoundtrack();return;
+                }
+                if(soundClock.State==PerformanceClock.Stage.Counting)Diagnostic("PlayerSync","Start cue accepted after wardrobe, countdown started",false,soundFrom);
+                return;
+            }
             if(soundClock.StartDue(now)){
                 if(now-soundClock.Deadline>500||soundPose&&!CanBridge()){
                     message="Start missed or pose unavailable. Prepare again.";CloseSoundtrack();return;
@@ -271,7 +610,8 @@ public sealed partial class Plugin {
                 StartSilence(soundFrom);silentSince=soundClock.Deadline;
                 sequence=soundPlan;sequence.OpenMini=prefs.AutoMini;
                 if(soundPose){sequence.Compatible=true;bridge=new Bridge{Actor=soundActor};compatNote="";}
-                AttachTrace(sequence,soundFrom);
+                TraceTransfer("At start / ");
+                Diagnostic("PlayerSync",$"Shared timeline started | countdown={soundClock.Seconds}s lateness={now-soundClock.Deadline}ms / {preparedRoute.Details}",false,soundFrom);AttachTrace(sequence,soundFrom);
             }
         }catch(Exception e){message=soundError=e.Message;CloseSoundtrack();}
     }
@@ -292,15 +632,28 @@ public sealed partial class Plugin {
                 Expressions=m.Expressions.Where(e=>!Reserved(e.EmoteId)).ToArray()}).ToArray()};
             var plan=new Sequence(copy,soundFrom,false,Intervention.Stop,live,allowRanges);
             if(plan.Cues.Length==0)throw new InvalidOperationException("Add a movement before performing.");
-            if(!soundClock.Begin(Environment.TickCount64,TryPreloadBeam))throw new InvalidOperationException("XIV declined /beam. Return to idle and try again.");
+            ArmOutfit(plan,soundFrom);
+            try{
+                if(PrimeWardrobe(plan,soundFrom)){
+                    if(!soundClock.Dress(Environment.TickCount64))throw new InvalidOperationException("Wait for Soundcheck to finish.");
+                    Diagnostic("PlayerSync","Starting wardrobe applied before shared audio",false,soundFrom);
+                }else{
+                    if(!soundClock.Begin(Environment.TickCount64,TryPreloadBeam))throw new InvalidOperationException("XIV declined /beam. Return to idle and try again.");
+                    Diagnostic("PlayerSync","Start cue accepted, countdown started",false,soundFrom);
+                }
+            }catch{
+                FinishOutfit(plan);
+                if(plan.Stage.Outfit?.Failed==true)throw new InvalidOperationException("Starting outfit failed. Check the Glamourer design and appearance lock.");
+                throw;
+            }
             plan.SlotStartup=soundSlots.Bound;
             plan.Stage.Armed=cueConsent;cueConsent=false;soundPlan=plan;stopFace=(ushort)smirk;soundPose=compatChoice;
             soundError="";compatConsent=false;head=soundFrom;seekingSet=false;speedEdit=false;
         }catch(Exception ex){soundError=ex.Message;}
     }
     void CheckSoundSlots(long now,bool counting,bool checking=false){
-        bool consent=checking?danceCheck.Active&&autoCheck&&labConsent:triggerBee;
-        if(!soundSlots.CanStart(pendingPair,labPhase,slotReady,consent,now,slotLimit,counting)||
+        bool consent=checking?danceCheck.Active&&labConsent:triggerBee;
+        if(!soundSlots.CanStart(pendingPair,labPhase,slotReady,consent,now,slotLimit,counting,soundClock.DelayMs)||
            testCollection!=soundCollection||!lab.Applied||pairFrom!=soundFrom||pairLive)
             throw new IOException("Check your character and prepare the replacements again.");
         CheckContext();
@@ -308,23 +661,52 @@ public sealed partial class Plugin {
         if(!ReadyHosts()||!slotsVerifiedA||!slotsVerifiedB||!lab.Matches(slotA)||!lab.Matches(slotB)||
            !MusicReady(now,10))throw new IOException("An emote or animation changed. Prepare the replacements again.");
     }
+    static bool NeedsSeparateEmotes(Routine set)=>set.Moves.Where(m=>Native(m.Id)!=null)
+        .GroupBy(m=>m.Id).Any(g=>g.Select(m=>m.SourceKey).Distinct().Count()>1);
     bool ReplacementOptions(){
         if(!soundSlots.Bound){
-            ImGui.TextWrapped("Use Emote Replacements if dances share an emote or need temporary priority.");
-            if(MainButton("Emote Replacements")){
-                soundError="";
+            bool needsSlots=NeedsSeparateEmotes(work);
+            bool plan=false;
+            if(planOnReady){
+                if(!SamePerformer()||!ReferenceEquals(work,soundDraft)||hearing||playing!=null||scan!=null){
+                    RunWarning(scan!=null?"Rescanning the Movement Library. Motif will retry when the scan finishes.":"Finish playback and return to the prepared set.");
+                    return false;
+                }
+                planOnReady=false;
                 CheckDances();
+                plan=RunChoices.PlanReplacements(needsSlots,priorityIds.Count>0,autoPriority);
+            }
+            if(replacementError.Length==0&&!needsSlots&&priorityIds.Count==0&&!ImGui.CollapsingHeader("Resolve dance conflicts or change priorities"))return true;
+            if(!needsSlots&&priorityIds.Count>0)Tint($"{priorityIds.Count} emote(s) may play another dance. Check priorities.",Amber);
+            bool retry=replacementError.Length>0;
+            if(retry){
+                RunWarning(replacementError);
+                if(failedLink!=null){
+                    if(Btn("Rescan Movement Library")){
+                        Scan();
+                        if(scan!=null){planOnReady=true;return false;}
+                        replacementError=message;
+                    }
+                    JoinRow(300);
+                    if(Btn("Restore soundtrack and edit block")){EditFailedLink();return false;}
+                }
+            }else if(needsSlots)RunWarning("Different dances share an emote. Prepare replacements to continue.");
+            else ImGui.TextWrapped("Use Emote Replacements to change temporary priorities.");
+            if(plan||MainButton(retry?"Retry Emote Replacements":"Emote Replacements")){
+                soundError="";
+                ResetCheck();if(!plan)CheckDances();
                 OpenPair(soundFrom,priorityIds);
-                if(PairMode)soundSlots.Bind(pendingPair);
-                else soundError=feedback;
+                if(PairMode){
+                    replacementError="";
+                    soundSlots.Bind(pendingPair);
+                }else{
+                    replacementError=feedback;
+                    Diagnostic("Emote Replacements","Preparation failed. Check linked dances and temporary slots.",true);
+                }
                 return false;
             }
             Explain("Give dances that share an emote their own temporary slots. Also prepare linked dances that need priority.");
-            bool conflicts=work.Moves.Where(m=>Native(m.Id)!=null).GroupBy(m=>m.Id)
-                .Any(g=>g.Select(m=>m.SourceKey).Distinct().Count()>1);
-            if(conflicts)ImGui.TextWrapped("Different dances share an emote. Prepare Emote Replacements before performing.");
-            if(conflicts&&soundError.Length>0)ImGui.TextWrapped(soundError.Replace("%","%%"));
-            return !conflicts;
+            return !needsSlots;
         }
         if(!UsingSoundSlots)return false;
         bool details=ImGui.CollapsingHeader($"Dance assignments ({pendingPair.Items.Length})###danceAssignments");
@@ -339,54 +721,30 @@ public sealed partial class Plugin {
         if(labPhase==0){
             if(!PairChecked||details){
             PairRow("Movement files",testCollection==Guid.Empty?labInfo:"","Checked");
-            PairRow("Emotes",pairHosts,"Hosts unlocked and paths found");
+            PairRow("Emotes",pairHosts,"Eligible hosts and paths found");
             PairRow("Music",pairMusic,"Local tracks found");
             PairRow("Timeline",pairTiming,"Starting at "+Stamp(soundFrom));
             if(Btn("Recheck"))VerifyPair();
             }
             if(!PairChecked)return false;
-            if(testCollection!=soundCollection){Tint("Collection changed. Restore and prepare again.",Amber);return false;}
+            if(testCollection!=soundCollection){RunWarning("Collection changed. Restore and prepare again.");return false;}
             Tint(Fit("Collection   /   "+collectionName,W-5*s),Amber);
             bool silence=musicMode==1;
             if(ImGui.Checkbox("Silence recognized bundled music",ref silence))musicMode=silence?1:0;
             foreach(var pack in manualAudio)ImGui.TextWrapped(("Check bundled audio manually in "+pack).Replace("%","%%"));
             ImGui.TextWrapped("Temporary settings affect everyone using this collection. Preparation redraws your character.");
-            ImGui.Checkbox("Automatically test replacement dances after redraw",ref autoCheck);
-            if(autoCheck)CheckLength(pendingPair.Items.Length);
-            ImGui.Checkbox("This collection is dedicated to my character",ref labConsent);
-            if(!PrepIdle(live))Tint(StandFirst,Amber);
-            ImGui.BeginDisabled(!labConsent||!PrepIdle(live));
-            bool prepare=MainButton(autoCheck?"Prepare slots and soundcheck":"Prepare slots and redraw");
-            ImGui.EndDisabled();
-            if(prepare&&labConsent&&PrepIdle(live)){
-                danceCheck.Stop("");
-                PrepareSlots(Environment.TickCount64);
-                if(autoCheck&&UsingSoundSlots&&labPhase==10&&lab.Applied){
-                    danceCheck.Arm(pendingPair.Items.Length,checkSeconds);
-                    slotLimit+=danceCheck.ExtraTimeMs;
-                }
-            }
+            PrepareCheckedSlots(true);
             return false;
         }
         if(!slotReady&&!string.IsNullOrEmpty(labInfo))ImGui.TextWrapped(labInfo.Replace("%","%%"));
         long left=slotLimit-Environment.TickCount64;
         if(details||left<30000)Tint($"Preparation expires in {Math.Max(0,left)/1000}s",Amber);
-        if(danceCheck.Active){
-            var host=CheckHost(danceCheck.Index);
-            Tint($"SOUNDCHECK   /   {host.Name}   /   #{host.Id}",Mint);
-            Text(Fit(BeeLabel(pendingPair.Items[danceCheck.Index]),W-8*s));
-            long stamp=Environment.TickCount64;
-            int remaining=danceCheck.RemainingSeconds(stamp);
-            ImGui.ProgressBar(danceCheck.Progress(stamp),new System.Numerics.Vector2(-1,14*s),"");
-            ImGui.TextWrapped(danceCheck.Status+(remaining>0?$"   /   {remaining}s left":""));
-            if(Btn("Stop soundcheck"))danceCheck.Stop("Stopped. Cancel any active dance in XIV.");
-            return false;
-        }
-        if(danceCheck.Status.Length>0)ImGui.TextWrapped(danceCheck.Status.Replace("%","%%"));
         if(labPhase!=12||!slotReady)return false;
-        if(left<=PerformanceClock.DelayMs+500){Tint("Restore and prepare again for a full countdown.",Amber);return false;}
+        if(left<=soundClock.DelayMs+500){RunWarning("Restore and prepare again for a full countdown.");return false;}
+        if(OfferCheck(pendingPair.Routed,soundFrom,true))return false;
         ImGui.Checkbox("My character is visible. Use these emotes in game",ref triggerBee);
         if(triggerBee&&ImGui.CollapsingHeader("Test individual dances")){
+            if(hostTestNotice.Length>0)Tint(hostTestNotice,Mint);
             ImGui.TextWrapped("Manual tests are optional. Confirm the dances with your listener and return to idle before starting.");
             for(int i=0;i<pendingPair.Items.Length;i++){
                 var host=CheckHost(i);
@@ -396,9 +754,10 @@ public sealed partial class Plugin {
                 ImGui.EndDisabled();
                 Same();Text(Fit(BeeLabel(pendingPair.Items[i]),W*.47f));
                 if(!test)continue;
+                hostTestNotice="";
                 try{
                     CheckSoundSlots(now,false);
-                    if(!soundPrep.Ready||!SamePerformer()||!soundClock.CheckDance(now,LaunchIdle(live),host.Id,requestSlot))
+                    if(!soundPrep.Ready||!SamePerformer()||!soundClock.TestHost(now,LaunchIdle(live),host.Id,id=>RequestMovement(id,true)))
                         soundError="Dance declined. Stand idle and try again.";
                     else soundError="";
                 }catch(Exception e){soundError=e.Message;}
@@ -408,26 +767,45 @@ public sealed partial class Plugin {
     }
     void PerformanceOptions(){
         Gap();
+        if(CheckProgress())return;
         if(!ReplacementOptions())return;
-        if(!soundSlots.Bound)ImGui.TextWrapped("Using active mods. Check bundled music before starting.");
-        Tint("3   /   Perform",Mint);
+        if(!soundSlots.Bound){
+            Tint("Using active mods. Bundled dance sounds may play.",Muted);
+            if(OfferCheck(work,soundFrom,true))return;
+        }
+        ImGui.Separator();
+        Tint("Ready to perform   /   "+Stamp(soundFrom),Mint);
         ImGui.TextWrapped("Confirm your listener has finished downloading. Stand idle for the countdown.");
         ImGui.TextWrapped("This run skips /beam and /smirk expressions and stops on interruption.");
         ImGui.Checkbox("Compatible Sync for pose and speed",ref compatChoice);
-        Explain(ModeTips[1]);
+        Explain(ModeTips[1]+"\nStart at normal speed. Paired audio works independently.");
         if(compatChoice){
-            ImGui.Checkbox("Allow full pose sharing with all connected pairs",ref compatConsent);
-            Explain("Requires Simple Heels and LivePose at normal speed. Paired audio works independently.");
+            PoseSharingOption();
         }else compatConsent=false;
         StageOptions();
         AutoMiniOption();
         bool idle=LaunchIdle(live)&&!soundClock.Checking(Environment.TickCount64);
         if(!idle)Tint(LaunchIdle(live)?"Waiting for the last emote request.":StandFirst,Amber);
         ImGui.BeginDisabled(!idle||compatChoice&&!compatConsent);
-        bool start=MainButton("Perform with 6-second countdown");
+        bool start=MainButton($"Perform with {soundClock.Seconds}-second countdown");
         ImGui.EndDisabled();
         if(start)BeginPerformance();
-        if(soundError.Length>0)ImGui.TextWrapped(soundError.Replace("%","%%"));
+        if(soundError.Length>0)RunWarning(soundError);
+    }
+    bool SendPlaylistCue(bool play){
+        try{
+            if(!SamePerformer()||soundPrep?.Ready!=true||!ReferenceEquals(soundDraft,playlistSound)||
+               penApi.Context().Id!=soundCollection)return false;
+            if(play&&soundPrep.Watch?.State==UploadWatch.Phase.Sending)return false;
+            string command=play?"/beam":"/smirk";
+            int id=Standards().FirstOrDefault(x=>x.Command==command)?.Id??0;
+            return id is >0 and <=65535&&SendDance((ushort)id);
+        }catch(Exception){return false;}
+    }
+    void PlaylistControls(){
+        if(soundPrep.Watch?.State==UploadWatch.Phase.Sending)Tint("Uploading. Wait before playing.",Amber);
+        else Tint("Check listener downloads before playing.",Mint);
+        PlaylistTransport(Environment.TickCount64,SendPlaylistCue);
     }
     void MiniEffects()=>DrawEffects(true);
     readonly SoundtrackSeek soundSeek=new();
@@ -435,6 +813,11 @@ public sealed partial class Plugin {
     void SoundControls(){
         if(sequence==null)return;
         SetStatus(sequence);
+        if(sequence.Suspended&&!sequence.Stopped){
+            if(MainButton("Resume cues"))ResumeSetCues(sequence);
+            Explain("Retry the dance at the current playhead. The shared soundtrack keeps playing.");
+            Same();
+        }
         if(MainButton("Stop performance")){StopMini();return;}
         Same();
         if(Btn("Mini Player"))MinimizeSet();
@@ -455,10 +838,16 @@ public sealed partial class Plugin {
     }
     bool ShowPerformance(){
         if(soundClock.State==PerformanceClock.Stage.Restoring){Tint("Stopping and restoring soundtrack...",Mint);return true;}
+        if(soundClock.State==PerformanceClock.Stage.Dressing){
+            Title("Applying starting outfit...",1.4f);
+            ImGui.TextWrapped($"Stay idle. The {soundClock.Seconds}-second countdown follows this outfit change.");
+            if(MainButton("Cancel start"))CloseSoundtrack();
+            return true;
+        }
         if(soundClock.State==PerformanceClock.Stage.Counting){
             int ms=soundClock.Remaining(Environment.TickCount64);
             Title("Starting in "+Math.Max(1,(ms+999)/1000),1.8f);
-            ImGui.ProgressBar(1f-ms/6000f,new System.Numerics.Vector2(-1,12*s),"");
+            ImGui.ProgressBar(1f-ms/(float)soundClock.DelayMs,new System.Numerics.Vector2(-1,12*s),"");
             ImGui.TextWrapped("Stay idle. Music and movement timing start automatically.");
             if(MainButton("Cancel countdown"))CloseSoundtrack();
             return true;
@@ -470,20 +859,33 @@ public sealed partial class Plugin {
         return true;
     }
     bool SoundtrackPanel(){
-        if(!runSetup||work==null||work.Audio.Length==0)return false;
-        if(ShowPerformance())return true;
+        bool playlist=playlistSound!=null;
+        var sourceSet=playlistSound??work;
+        if((!playlist&&!runSetup)||sourceSet==null||sourceSet.Audio.Length==0)return false;
+        if(ShowPerformance()||CheckProgress())return true;
         bool busy=soundPrep?.Busy==true;
-        if(!busy&&!soundExpanded){PickRun(RunExperience.Choose);return true;}
+        if(!playlist&&!busy&&!soundExpanded)PickRun(RunChoices.DefaultMode(work.Audio.Length>0));
         bool ready=busy&&soundPrep.Ready;
-        Title(!ready?"1   /   Prepare soundtrack":!delayedSound?"Soundtrack ready":danceCheck.Active?"2   /   Soundcheck":slotReady&&soundSlots.Bound?"2   /   Confirm dances":"2   /   Set up dances",1.12f);
-        int selected=head>=work.Length?0:head;
-        Tint("Soundtrack start   /   "+Stamp(busy?soundFrom:selected),Mint);
-        if(ImGui.CollapsingHeader("Sound Effects volume"))DrawEffects(false);
-        else if(effectsVolume?.Read()==0)Tint("Sound Effects volume is zero.",Amber);
+        if(playlist)Title(ready?"Soundtrack ready":"Prepare playlist",1.12f);else if(!ready||delayedSound)Title(ready?"Check and perform":"Prepare with PlayerSync",1.12f);else Title("Soundtrack ready",1.12f);
+        int selected=playlist||head>=sourceSet.Length?0:head;
+        int startAt=busy?soundFrom:selected;
+        Tint("Soundtrack start   /   "+Stamp(startAt),Mint);FocusItem("runStart");
+        if(!playlist){
+            if(RunStartButton(startAt)){
+                if(busy)CloseSoundtrack();
+                return true;
+            }
+            if(busy&&startAt>0)ImGui.TextWrapped("Returning to start clears this soundtrack. Prepare again from 00:00.");
+        }
+        var route=AudioOptions(busy);
+        bool volumeOpen=!route.Bgm&&ImGui.CollapsingHeader("Sound Effects volume");
+        if(volumeOpen)DrawEffects(false);
+        else if(!route.Bgm&&effectsVolume?.Read()==0)Tint("Sound Effects volume is zero.",Amber);
         if(busy){
-            if(!soundPrep.Ready)ImGui.TextWrapped(soundPrep.Status.Replace("%","%%"));
+            if(soundPrep.CleanupBlocked)RunWarning(soundPrep.Status);
+            else if(!soundPrep.Ready)ImGui.TextWrapped(soundPrep.Status.Replace("%","%%"));
             else{
-                Tint("Soundtrack ready on this PC. Listener downloads unconfirmed.",Mint);
+                Tint("Soundtrack ready on this PC. Listener downloads unconfirmed.",Mint);FocusItem("transfers");
                 if(soundPrep.Watch?.State==UploadWatch.Phase.Sending)Tint("Uploading soundtrack. Wait before starting.",Amber);
                 if(ImGui.CollapsingHeader("PlayerSync transfer details")){
                 long elapsed=Math.Max(0,Environment.TickCount64-soundPrep.ReadySince)/1000;
@@ -505,60 +907,81 @@ public sealed partial class Plugin {
                 }
             }
             if(soundPrep.Ready&&delayedSound){PerformanceOptions();if(soundClock.Active)return true;}
-            if(soundPrep.Ready&&!delayedSound)ImGui.TextWrapped("Stop with /smirk before restoring. Closing Run Set removes the temporary files but cannot stop a sound already playing.");
-            if(soundPrep.Ready&&!soundSlots.Bound&&PrepIdle(live)&&Btn("Redraw again")){
+            if(playlist&&ready)PlaylistControls();
+            else if(soundPrep.Ready&&!delayedSound)ImGui.TextWrapped("Start with /beam and stop with /smirk before restoring. Leaving this screen removes the temporary files but cannot stop a sound already playing.");
+            if(soundPrep.Ready&&!soundSlots.Bound&&!danceCheck.Active&&PrepIdle(live)&&ImGui.CollapsingHeader("Troubleshooting")&&Btn("Redraw again")){
                 try{redrawPlayer();}catch(Exception){CloseSoundtrack();soundError="Redraw failed. Prepare again.";}
                 return true;
             }
             Gap();
+            if(soundPrep.CleanupBlocked){
+                if(Btn("Retry cleanup now"))soundPrep.RetryCleanup();
+                if(soundPrep.CleanupBlocked)ImGui.TextWrapped("If this persists, copy diagnostics, save your set and restart XIV. Motif will retry cleanup on startup.");
+                return true;
+            }
             if(Btn(soundSlots.Bound?"Restore dances and soundtrack":soundPrep.Ready?"Restore soundtrack":"Cancel preparation"))CloseSoundtrack();
             return true;
         }
-        ImGui.TextWrapped("Motif prepares the soundtrack locally from the selected playhead. Motif redraws your character and reserves /beam and /smirk. Disable earlier audio test packs first.");
+        ImGui.TextWrapped("Prepare from the selected start. Motif reserves /beam and /smirk for music.");FocusItem("prepareMusic");
         ImGui.TextWrapped("PlayerSync pairs may receive the entire audio file. Only share music you have permission to distribute.");
-        if(soundError.Length>0)ImGui.TextWrapped(soundError.Replace("%","%%"));
+        if(soundError.Length>0)RunWarning(soundError);
         if(soundPrep==null)return true;
         if(soundPrep.Status.Length>0)ImGui.TextWrapped(soundPrep.Status.Replace("%","%%"));
         try{
             var ctx=penApi.Context();
             var actor=objects.LocalPlayer?.GameObjectId??0;
             if(ctx.Id!=soundCollection||actor!=soundActor){soundConsent=false;soundCollection=ctx.Id;soundActor=actor;}
-            ImGui.TextWrapped(("Collection: "+ctx.Name+" / "+Stamp(work.MusicEnd)).Replace("%","%%"));
-            string reason=PackBlocker();
-            if(selected<0||work.MusicEnd-selected<100)reason="Choose a position with at least 100 ms of music remaining.";
-            if(actor==0||hearing||playing!=null||broadcast||PairMode)reason="Stop playback and sharing before preparing.";
-            if(reason!=null){soundConsent=false;ImGui.TextWrapped(reason.Replace("%","%%"));}
+            ImGui.TextWrapped(("Collection: "+ctx.Name+" / "+Stamp(sourceSet.MusicEnd)).Replace("%","%%"));
+            var reason=SoundtrackBlockers(actor,selected,sourceSet.MusicEnd,PackBlocker());
+            if(reason.Length!=0){soundConsent=false;SoundtrackWarning(reason);}
             else{
-                ImGui.Checkbox("Enable PlayerSync performance and six-second countdown",ref trySilentCue);
-                if(trySilentCue)ImGui.TextWrapped("Preparation sends /beam once and redraws you after two seconds. You or a listener may hear music, so prepare before the show. Check transfers before starting the six-second countdown.");
-                else ImGui.TextWrapped("Soundtrack only. Enable the countdown above to prepare dances and perform the set.");
+                if(ImGui.CollapsingHeader("Advanced soundtrack options")){
+                if(!playlist){
+                    ImGui.Checkbox("Enable PlayerSync performance and countdown",ref trySilentCue);
+                    if(trySilentCue)ImGui.Checkbox("Plan replacements for priority conflicts",ref autoPriority);
+                }
                 ImGui.Checkbox("Watch PlayerSync uploads for this soundtrack",ref observeUploads);
-                if(observeUploads)ImGui.TextWrapped("Checks new Dalamud log entries locally for local character rebuilds and this audio file while prepared. No log is saved or sent.");
+                }
+                if(trySilentCue){
+                    CountdownOptions();
+                    if(!playlist)Tint(NeedsSeparateEmotes(work)?"Emote Replacements   /   Required for shared emotes":
+                        autoPriority?"Emote Replacements   /   Automatic for conflicts":"Emote Replacements   /   Manual for priority conflicts",Mint);
+                }
+                if(trySilentCue)ImGui.TextWrapped("Preparation sends /beam once and redraws you after two seconds. You or a listener may hear music, so prepare before the show. Check transfers before starting the countdown.");
+                else if(!playlist)ImGui.TextWrapped("Soundtrack only. Enable the countdown above to prepare dances and perform the set.");
+                if(observeUploads)ImGui.TextWrapped("Checks new Dalamud log entries locally for local character rebuilds and this audio file while prepared. Diagnostics include counts and timing only. Listener playback is unconfirmed.");
                 ImGui.Checkbox("This collection is dedicated to me and I agree to share this audio",ref soundConsent);
                 ImGui.BeginDisabled(!soundConsent);
-                bool prepare=MainButton("Prepare soundtrack");
+                bool prepare=MainButton("Prepare soundtrack");FocusItem("prepareMusic");
                 ImGui.EndDisabled();
                 if(prepare&&soundConsent){
                     soundConsent=false;soundError="";
                     soundFrom=selected;
-                    var snapshot=new global::Set(work.Id,work.Audio.Select(c=>new global::Clip(
+                    var snapshot=new global::Set(sourceSet.Id,sourceSet.Audio.Select(c=>new global::Clip(
                         new global::Song(c.Song.RelativeFile),c.Ms,c.InMs,c.SourceMs,c.FadeIn,c.FadeOut)).ToArray(),soundFrom);
                     bool preload=delayedSound=trySilentCue;
+                    soundClock.Configure(CountdownSeconds);
+                    lastTransfer=null;
+                    ushort cueFrame=soundClock.CueFrame;
                     trySilentCue=false;
                     string library=home;
-                    soundDraft=work;
+                    soundDraft=sourceSet;
+                    Diagnostic("PlayerSync",observeUploads?"Upload monitoring requested":"Upload monitoring off",false,soundFrom);
+                    Diagnostic("PlayerSync",preload?$"Preparing soundtrack with {soundClock.Seconds}s countdown":"Soundtrack preparation requested",false,soundFrom);
+                    var selectedRoute=preparedRoute=route;
+                    nextRoute=null;
+                    Diagnostic("PlayerSync","Soundtrack requested / "+selectedRoute.Details,false,soundFrom);
                     soundPrep.Start(ctx.Id,(folder,ct)=>{
-                        SetBank.Render(snapshot,library,folder,SoundAssets.Header,ct);
+                        SetBank.RenderPair(snapshot,library,folder,SoundAssets.Header,SoundAssets.Stop,selectedRoute,ct);
                         ct.ThrowIfCancellationRequested();
-                        File.WriteAllBytes(Path.Combine(folder,"beam.tmb"),preload?PreloadCue.Build(SoundAssets.Beam):SoundAssets.Beam);
+                        File.WriteAllBytes(Path.Combine(folder,"beam.tmb"),preload?PreloadCue.Build(SoundAssets.Beam,cueFrame):SoundAssets.Beam);
                         File.WriteAllBytes(Path.Combine(folder,"smirk.tmb"),SoundAssets.Smirk);
-
-                        File.WriteAllBytes(Path.Combine(folder,"match.scd"),SoundAssets.Stop);
                     },observeUploads?Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"XIVLauncher","dalamud.log"):null,preload?TryPreloadBeam:null);
+                    planOnReady=!playlist&&preload;
                     return true;
                 }
             }
-        }catch(Exception e){soundConsent=false;ImGui.TextWrapped(e.Message.Replace("%","%%"));}
+        }catch(Exception e){soundConsent=false;RunWarning(e.Message);}
         ImGui.Separator();return true;
     }
 }

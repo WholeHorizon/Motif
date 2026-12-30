@@ -6,7 +6,14 @@ Baseline v0.12.0.10 · 30 December 2026 · [Audit](README.md) · [Evidence](veri
 
 Working notes for the release author. Live observations are tracked separately from automated checks.
 
-### 0.12.4 | Development
+### 0.12.5 | Development
+
+- **Group countdowns.** The first poll can have no prior state. A full room still needs a waiting response before accepting a countdown.
+- **Upload diagnostics.** Tests distinguish an unavailable log from a missing monitor. Preparation can continue without a log.
+- **Playback errors.** The plugin and standalone tests now share the stop handler. A late device error belongs to the original track. A normal stop preserves any existing error.
+- **Build checks.** Soundtrack compiler warnings now fail the build. No warnings were suppressed.
+
+### 0.12.4 | Alpha live testing
 
 - **Service adapters.** Production and test builds share playback, ownership and recovery decisions. Typed bindings select game services or fixtures for timeline slots, clocks, chat, emotes, wardrobe, dialogs, clipboard and audio devices.
 - **Smoke tests.** The runner compiles its harness separately and leaves the production DLL alone. The shipping check verifies the native timeline type and checks for leaked test fields.
@@ -50,7 +57,7 @@ Working notes for the release author. Live observations are tracked separately f
 
 - [x] 0.12.2 tests cover pack and slot expiry at the exact boundary, failed restoration, and automatic retry. See [evidence](release-record.md).
 
-- [ ] Triage five nullable warnings and one extracted playback field warning in the soundtrack project.
+- [x] 0.12.5 · Triage five nullable warnings and one extracted playback field warning in the soundtrack project.
 - [x] 0.12.2 · Characterized both preparation routes and extracted phase and deadline management.
 - [x] 0.12.3 · Retain per-host evidence beyond 250 events. Keep remote results unknown without an observer.
 - [x] 0.12.4 · Replace fragile source substitutions incrementally. Start with service adapters and expected anchor counts.

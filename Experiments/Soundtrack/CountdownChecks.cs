@@ -9,6 +9,10 @@ static class CountdownChecks {
         Check(RunChoices.PlanReplacements(true,false,false));
         Check(RunChoices.PlanReplacements(false,true,true));
         Check(!RunChoices.PlanReplacements(false,true,false));
+        // A full room still needs an observed waiting state before a countdown.
+        var full=GroupStart.Read("2 2 -1",0,100,null);
+        Check(full.Ready==2&&full.Deadline==0);
+        Check(GroupStart.Read("2 2 500",100,200,full).Deadline==650);
         var waiting=GroupStart.Read("1 2 -1",10,20,null);
         var start=GroupStart.Read("2 2 6000",100,200,waiting);
         Check(waiting.Deadline==0&&start.Deadline==6150);

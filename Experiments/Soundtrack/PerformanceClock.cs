@@ -4,16 +4,17 @@ using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 
+#nullable enable
 sealed class GroupStart {
     public sealed record State(int Ready,int Total,long Deadline,long Received);
-    public volatile State Latest;
+    public volatile State? Latest;
     public volatile string Code="",Error="";
     public readonly bool Leader;
     volatile bool kick,cancel,complete;
     public bool Requested{get;private set;}
     public void Start(){if(!Requested){Requested=true;kick=true;}}
     public void Leave(bool started){complete=started;cancel=true;}
-    public static State Read(string body,long sent,long received,State prior){
+    public static State Read(string body,long sent,long received,State? prior){
         var parts=body.Split(' ');
         if(parts.Length!=3||!int.TryParse(parts[0],out int ready)||!int.TryParse(parts[1],out int count)||
            !int.TryParse(parts[2],out int left)||count<2||count>10||ready<1||ready>count||
@@ -64,6 +65,7 @@ sealed class GroupStart {
     }
 }
 
+#nullable restore
 // XIV owns the soundtrack. Only the movement clock starts at the deadline.
 // Use the original deadline even when a framework tick arrives slightly late.
 enum RunExperience { DanceOnly, WithMusic, Classic }

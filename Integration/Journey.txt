@@ -3381,6 +3381,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.live=216;var run=new Sequence(r,0,false,Intervention.Pause,0);run.Step(1000,0,1,_=>true);Check(p.PlayRange(run,m,0)=="Waiting for dance");return;}
  if(mode=="staleDevice"){
  p.PlayFile(a);var old=p.testStopped;var score=p.score;p.PlayFile(b);
+ p.testStopped(null,new StoppedEventArgs(null));Check(p.score.Error==null);
  old(null,new StoppedEventArgs(new IOException("old device")));Check(score.Error=="old device"&&p.fault==null&&p.playing.Audio==b);
  p.testStopped(null,new StoppedEventArgs(new IOException("current device")));Check(p.StopReason()=="current device");return;}
  if(mode=="slotNoLab"){

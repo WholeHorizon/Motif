@@ -171,8 +171,9 @@ static class PreparationChecks {
             p.Stop("done",true);File.Delete(log);Clean();
             Check(p.Watch==null&&p.ReadySince==0,"clear previous attempt");
             p.Start(owner,Fake,log);Wait(()=>p.Ready);
-            Check(p.Watch?.State==UploadWatch.Phase.Unavailable,"missing log cannot block prep");
-            Check(p.Watch.Summary.StartsWith("Upload log unavailable"),"missing log diagnostic");
+            var unavailable=p.Watch??throw new Exception("Missing upload monitor");
+            Check(unavailable.State==UploadWatch.Phase.Unavailable,"missing log cannot block prep");
+            Check(unavailable.Summary.StartsWith("Upload log unavailable"),"missing log diagnostic");
             p.Stop("done",true);Clean();
             var original=File.ReadAllBytes("Assets/smirk.tmb");
             var beam=File.ReadAllBytes("Assets/beam.tmb");

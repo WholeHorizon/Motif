@@ -24,6 +24,14 @@ static class Checks {
                 for(int i=0;i<44100;i++)w.WriteSample(i<4410?0:0.5f);
             using(var w=new WaveFileWriter(Path.Combine(dir,"b.wav"),new WaveFormat(48000,16,2)))
                 for(int i=0;i<48000;i++){w.WriteSample(-0.25f);w.WriteSample(0.25f);}
+            // A normal stop must not create or erase a device error.
+            using(var score=new Score(new Mix(0,"",Path.Combine(dir,"a.wav"),1,0,1000),false)){
+                score.OnPlaybackStopped(null,new StoppedEventArgs(null));
+                Require(score.Error==null);
+                score.OnPlaybackStopped(null,new StoppedEventArgs(new IOException("device lost")));
+                score.OnPlaybackStopped(null,new StoppedEventArgs(null));
+                Require(score.Error=="device lost");
+            }
             var a=new Clip(new("a.wav"),500,100,1000,0.1f,0.1f);
             var b=new Clip(new("b.wav"),501);
             int Write(Clip[] clips,CancellationToken token=default)=>Compiler.Render(new(Guid.NewGuid(),clips),dir,path,token);

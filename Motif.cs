@@ -30,7 +30,7 @@ using ChatInput=FFXIVClientStructs.FFXIV.Client.System.String.Utf8String;
 #endif
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-[assembly:System.Reflection.AssemblyVersion("0.12.4.0")]
+[assembly:System.Reflection.AssemblyVersion("0.12.5.0")]
 namespace Motif;
 // Scan results describe a file and its targets. Multiple race variants may refer to one physical file.
 // Keep per-user edits in MovementLink so a rescan cannot erase a nickname or explicit ID.
@@ -461,9 +461,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  device.Init(new SampleToWaveProvider16(engine));
  engine.Master=Level(master,muted);
  }catch{DisposeAudio(device,engine);throw;}
- EventHandler<StoppedEventArgs> stopped=(_,args)=>{
- if(args.Exception!=null)engine.Error=args.Exception.Message;
-  };
+ EventHandler<StoppedEventArgs> stopped=engine.OnPlaybackStopped;
  device.PlaybackStopped+=stopped;
 #if MOTIF_INTEGRATION
  testStopped=stopped;
@@ -2003,6 +2001,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  string settingsTab="Appearance";
  bool announceUpdate,showChangelog;
  static readonly (string Title,string Detail)[] Releases=[
+ ("0.12.5   /   Soundtrack checks","Improved checks for group countdowns, unavailable upload logs and audio device errors."),
  ("0.12.4   /   Service adapters","Improved automated checks for playback timing, game services and diagnostics. No settings changes are needed."),
  ("0.12.3   /   Host diagnostics","Review each host in Settings > Support > Diagnostics. Early problems stay visible after the recent event log fills up."),
  ("0.12.2   /   Performance recovery","Expired preparations stop accepting Soundcheck requests. Motif retries pending cleanup without restarting playback."),
@@ -10191,6 +10190,9 @@ public sealed class Score:ISampleProvider,IDisposable {
  public volatile float Master=1;
  public volatile bool Loop;
  internal volatile string Error;
+ internal void OnPlaybackStopped(object sender,StoppedEventArgs args){
+ if(args.Exception!=null)Error=args.Exception.Message;
+ }
  internal volatile bool Completed;
  public WaveFormat WaveFormat=>samples.WaveFormat;
  public Score(Mix m,bool loop,double seek=0){

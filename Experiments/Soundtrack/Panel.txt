@@ -207,11 +207,20 @@ public sealed partial class Plugin {
         var files=new System.Collections.Generic.List<(int Id,string Route,string File)>();
         for(int i=0;i<pendingPair.Items.Length;i++){
             var host=CheckHost(i);
+            int sourceId=pendingPair.Sources[i].Id;
+            TrackHost(host.Id,row=>{
+                row.Route=$"slot {i+1} source #{sourceId} / "+(i==0?"direct":UsingSoundSlots?"soundtrack copy":"dance copy");
+                row.Upload=watchDances?"no upload observed":"not monitored";
+            });
             Diagnostic("Replacement",$"Slot {i+1} source emote {pendingPair.Sources[i].Id} assigned host {host.Id}");
             files.Add((host.Id,i==0?"direct":UsingSoundSlots?"soundtrack copy":"dance copy",
                 (i==0?slotA:slotB)[Dest(path,host)]));
         }
-        foreach(var item in nativeItems)files.Add((EffectiveId(item),"linked",item.Source.File));
+        foreach(var item in nativeItems){
+            int id=EffectiveId(item);
+            TrackHost(id,row=>{row.Route="linked";row.Upload=watchDances?"no upload observed":"not monitored";});
+            files.Add((id,"linked",item.Source.File));
+        }
         foreach(var f in files)Diagnostic("Animation",$"Emote {f.Id} / {f.Route}");
         if(!watchDances){Diagnostic("Animation","Upload monitoring off");return;}
         danceObservation=new();
@@ -227,6 +236,7 @@ public sealed partial class Plugin {
             var state=(w.State,w.Attempts);
             if(lastAnimations[i]==state)continue;
             lastAnimations[i]=state;
+            TrackHost(id,row=>row.Upload=$"{w.Activity} / attempts {w.Attempts}");
             Diagnostic("Animation",$"Emote {id} / {route} / {w.Activity} / attempts {w.Attempts}",w.State==UploadWatch.Phase.Unavailable);
         }
     }
@@ -275,7 +285,18 @@ public sealed partial class Plugin {
             }
         }
     }
+    // Only fixed outcome labels and numeric positions enter the retained snapshot.
+    void CheckEvidence(string outcome,bool issue=false){
+        int index=danceCheck.Index;
+        if(index>=checkList.Length)return;
+        TrackHost(checkList[index].Id,row=>{
+            if(checkPack!=null)row.Route="prepared pack";
+            row.Check=outcome;
+            if(issue)row.Issue("Soundcheck "+outcome,$"check {index+1} | live={live}");
+        });
+    }
     void ResetCheck(){
+        if(danceCheck.Active)CheckEvidence("cancelled");
         hostTestNotice="";
         soundClock.ClearHostTest();
         danceCheck.Stop("");
@@ -315,7 +336,7 @@ public sealed partial class Plugin {
         Text(Fit(DanceLabel(m).Title,W-8*s));
         ImGui.ProgressBar(danceCheck.Progress(stamp),new System.Numerics.Vector2(-1,14*s),"");
         ImGui.TextWrapped((labPhase is PerformanceLifecycle.SlotsApplying or PerformanceLifecycle.SlotsRedraw?"Waiting for redraw":danceCheck.Status)+(left>0?$"   /   {left}s left":""));
-        if(Btn("Stop soundcheck")){Diagnostic("Soundcheck","Stopped by user");danceCheck.Stop("Stopped. Cancel any active dance in XIV.");}
+        if(Btn("Stop soundcheck")){CheckEvidence("cancelled");Diagnostic("Soundcheck","Stopped by user");danceCheck.Stop("Stopped. Cancel any active dance in XIV.");}
         return true;
     }
     bool OfferCheck(Routine draft,int from,bool music){
@@ -348,6 +369,10 @@ public sealed partial class Plugin {
             var detail=$"Emote {result.Id} "+(result.Confirmed?"confirmed locally.":"unconfirmed. Check the command and return to idle.");
             if(result.Confirmed)hostTestNotice=detail;
             else soundError=detail;
+            TrackHost(result.Id,row=>{
+                row.Test=result.Confirmed?"confirmed locally":"unconfirmed";
+                if(!result.Confirmed)row.Issue("individual test unconfirmed",$"live={live}");
+            });
             Diagnostic("Individual dance",detail,!result.Confirmed);
         }
         if(!danceCheck.Active)return;
@@ -363,25 +388,28 @@ public sealed partial class Plugin {
            (checkMusic&&(!runSetup||!SamePerformer()||soundPrep?.Ready!=true||!ReferenceEquals(soundDraft,work)))||
            (checkRoute==null&&(checkPack==null?(!runSetup||labPhase!=0):labPhase!=PerformanceLifecycle.PacksReady||preparedRun!=checkPack))||
            (checkRoute!=null&&(!labConsent||pairLive||!lab.Applied))){
-            Diagnostic("Soundcheck","Interrupted",true);danceCheck.Stop("Soundcheck interrupted. Check your setup and try again.");return;
+            CheckEvidence("interrupted",true);Diagnostic("Soundcheck","Interrupted",true);danceCheck.Stop("Soundcheck interrupted. Check your setup and try again.");return;
         }
         if(checkRoute!=null){
             if(labPhase is PerformanceLifecycle.SlotsApplying or PerformanceLifecycle.SlotsRedraw)return;
-            if(labPhase!=PerformanceLifecycle.SlotsReady||!slotReady){Diagnostic("Soundcheck","Slots unavailable",true);danceCheck.Stop("Slots unavailable.");return;}
+            if(labPhase!=PerformanceLifecycle.SlotsReady||!slotReady){CheckEvidence("slots unavailable",true);Diagnostic("Soundcheck","Slots unavailable",true);danceCheck.Stop("Slots unavailable.");return;}
         }
         try{
             int previousIndex=danceCheck.Index;
             var dance=checkList[previousIndex];
             danceCheck.Tick(now,live,LaunchIdle(live),(ushort)dance.Id,id=>{
+                CheckEvidence("requested");
                 validate(now);
                 Diagnostic("Soundcheck",$"Request {danceCheck.Index+1} emote {id}");
                 return soundClock.CheckDance(now,danceCheck.Index>0||LaunchIdle(live),id,send,danceCheck.Index>0);
             });
             if(danceCheck.Index>previousIndex){
+                TrackHost(dance.Id,h=>h.Check="confirmed locally");
                 var row=animationRows.FirstOrDefault(r=>r.Id==dance.Id);
                 Diagnostic("Soundcheck",$"Emote {dance.Id} checked locally / {row.Watch?.Activity??"No upload data"} / audience unconfirmed");
             }
         }catch(Exception e){danceCheck.Stop("Soundcheck stopped. "+e.Message);}
+        if(!danceCheck.Active&&danceCheck.Index<checkList.Length)CheckEvidence(danceCheck.Outcome,true);
         if(!danceCheck.Active&&danceCheck.Index==checkList.Length){
             if(checkRoute!=null||checkPack!=null)performance.CompleteCheck(checkRoute!=null,now);
         }
@@ -761,7 +789,7 @@ public sealed partial class Plugin {
                     CheckSoundSlots(now,false);
                     if(!soundPrep.Ready||!SamePerformer()||!soundClock.TestHost(now,LaunchIdle(live),host.Id,id=>RequestMovement(id,true)))
                         soundError="Dance declined. Stand idle and try again.";
-                    else soundError="";
+                    else {TrackHost(host.Id,row=>row.Test="requested");soundError="";}
                 }catch(Exception e){soundError=e.Message;}
             }
         }

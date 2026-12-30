@@ -23,7 +23,7 @@ using Dalamud.Plugin.Services;
 using Dalamud.Game.Command;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-[assembly:System.Reflection.AssemblyVersion("0.12.2.0")]
+[assembly:System.Reflection.AssemblyVersion("0.12.3.0")]
 namespace Motif;
 // Scan results describe a file and its targets. Multiple race variants may refer to one physical file.
 // Keep per-user edits in MovementLink so a rescan cannot erase a nickname or explicit ID.
@@ -467,12 +467,76 @@ public sealed partial class Plugin:IDalamudPlugin {
 
  // Session-only support history. Callers supply fixed labels and numeric state only.
  // Never forward exception messages, UI status strings or user-supplied names.
+ // Keep two nonempty runs, one aggregate per numeric game host. Nothing here
+ // retains a sequence, a file watcher, player data, or unbounded event lists.
+ sealed class HostEvidence(int id){
+ public readonly int Id=id;
+ public string Route="no replacement recorded",Upload="not monitored",Check="not run",Test="not run";
+ public string Method="none",LastCue="none",FirstIssue="";
+ public int Native,Commands,Missing,Confirmed,Retries,Cues;
+ public void Issue(string reason,string position){
+ if(FirstIssue.Length==0)FirstIssue=$"{reason} | {position} | {Route} | method={Method}";
+ }
+ public void Cue(string kind,int index,int at,int live){
+ string position=$"cue {index} at {Stamp(at)} | live={live}";
+ LastCue=kind+" | "+position;
+ switch(kind){
+ case "cue":Cues++;break;
+ case "confirmed":Confirmed++;break;
+ case "retry":Retries++;break;
+ case "idle":case "recovered":case "one-shot complete":break;
+ default:Issue(kind,position);break;
+ }
+ }
+ public void Write(StringBuilder text){
+ text.AppendLine($"Host #{Id} | {Route} | native={Native} command={Commands} missing={Missing} | last method={Method}");
+ if(FirstIssue.Length!=0)text.AppendLine("  First issue: "+FirstIssue);
+ text.AppendLine($"  Soundcheck: {Check} | Individual test: {Test} | Upload: {Upload}");
+ text.AppendLine($"  Performance: cues={Cues} locally confirmed={Confirmed} retries={Retries} | Last: {LastCue}");
+ }
+ }
+ sealed class HostRun(int number){
+ public readonly int Number=number;
+ public readonly Dictionary<int,HostEvidence> Rows=new();
+ public void Write(StringBuilder text,bool issuesOnly){
+ int issues=Rows.Values.Count(x=>x.FirstIssue.Length!=0);
+ text.AppendLine($"Run {Number} | hosts={Rows.Count} with issues={issues} | audience unconfirmed");
+ foreach(var row in Rows.Values.OrderByDescending(x=>x.FirstIssue.Length!=0).ThenBy(x=>x.Id))
+ if(!issuesOnly||row.FirstIssue.Length!=0)row.Write(text);
+ }
+ }
+ HostRun currentHosts,previousHosts;
+ void TrackHost(int id,Action<HostEvidence> update){
+ if(id is <1 or >65535)return;
+ try{
+ lock(history){
+ if(currentHosts?.Number!=reportRun){
+ previousHosts=currentHosts;
+ currentHosts=new HostRun(reportRun);
+ }
+ var rows=currentHosts.Rows;
+ if(!rows.TryGetValue(id,out var row))rows[id]=row=new HostEvidence(id);
+ update(row);
+ }
+ }catch{} // Recording a diagnostic must never change a movement request.
+ }
+ void HostCue(int id,string kind,int cue,int at,int liveId)=>
+ TrackHost(id,row=>row.Cue(kind,cue,at,liveId));
+ void HostRequest(int id,string method,bool dispatched){
+ TrackHost(id,row=>{
+ row.Method=method;
+ if(method=="native")row.Native++;
+ else if(method=="command")row.Commands++;
+ else row.Missing++;
+ if(!dispatched)row.Issue(method=="missing command"?method:method+" declined","set "+Stamp(head)+" | "+row.LastCue);
+ });
+ }
  const int ReportLimit=250;
  readonly Queue<string> history=new();
  long runEpoch=Environment.TickCount64,lastEventTime;
  int reportRun;
  string lastEvent="",reportPreview="",reportStatus="";
- bool detailedEvents,showReport;
+ bool detailedEvents,showReport,issuesOnly;
  void Diagnostic(string area,string result,bool warning=false,int? at=null){
  try{
  long now=Environment.TickCount64;
@@ -503,6 +567,11 @@ public sealed partial class Plugin:IDalamudPlugin {
  }catch{text.AppendLine("Plugin versions unavailable");}
  text.AppendLine("Local events only. Listener downloads and playback are unconfirmed.");
  lock(history){
+ if(currentHosts!=null){
+ text.AppendLine(issuesOnly?"Host summary | issues only | local evidence only":"Host summary | issues first | local evidence only");
+ currentHosts.Write(text,issuesOnly);
+ previousHosts?.Write(text,issuesOnly);
+ }
  text.AppendLine($"Recent events ({history.Count}/{ReportLimit}) | elapsed and set times in mm:ss.mmm");
  foreach(string line in history)text.AppendLine(line);
  }
@@ -517,7 +586,8 @@ public sealed partial class Plugin:IDalamudPlugin {
  }
  FocusItem("diagnostics");
  if(!showReport)return;
- ImGui.TextWrapped("Only recent Motif events from this session are kept. Review the snapshot before sharing. Nothing is uploaded automatically.");
+ ImGui.TextWrapped("Review hosts from the last two runs with activity, followed by up to 250 recent events. Local checks cannot confirm audience playback. Review the snapshot before sharing. Nothing is uploaded automatically.");
+ if(ImGui.Checkbox("Show only hosts with issues",ref issuesOnly)){reportPreview=SupportReport();reportStatus="";}
  ImGui.Checkbox("Detailed cue logging for this session",ref detailedEvents);
  Explain("Include extra emote timing on the next run. Refresh after reproducing the issue.");
  if(Btn("Refresh preview")){reportPreview=SupportReport();reportStatus="";}
@@ -531,7 +601,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  },"Saved in Motif's plugin configuration folder as "+name);
  }
  JoinRow(140);if(Btn("Clear history")){
- lock(history){history.Clear();lastEvent="";}
+ lock(history){history.Clear();currentHosts=previousHosts=null;lastEvent="";}
  reportPreview=SupportReport();reportStatus="History cleared. Previously saved files are unchanged.";
  }
  ImGui.TextWrapped(reportStatus);
@@ -1849,6 +1919,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  string settingsTab="Appearance";
  bool announceUpdate,showChangelog;
  static readonly (string Title,string Detail)[] Releases=[
+ ("0.12.3   /   Host diagnostics","Review each host in Settings > Support > Diagnostics. Early problems stay visible after the recent event log fills up."),
  ("0.12.2   /   Performance recovery","Expired preparations stop accepting Soundcheck requests. Motif retries pending cleanup without restarting playback."),
  ("0.12.1   /   Maintenance","Added automated checks for Soundcheck against the compiled plugin. Your settings and saved routines are unchanged."),
  ("0.12.0.10   /   Emote Bypass compatibility","Soundcheck, individual dance tests and performances now use the same request path. Enable Emote Bypass compatibility in Playback settings to use game commands for locked movements. Emote Replacements prefers unlocked spare hosts. Prepared sets now stay ready for five minutes."),
@@ -3823,12 +3894,14 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  bool RequestMovement(ushort id,bool routed){
  if(!prefs.MovementCommandFallback||Available(id)){
  bool accepted=routed?requestSlot(id):SendDance(id);
+ HostRequest(id,"native",accepted);
  Diagnostic("Movement",$"Emote {id} native request accepted={accepted} routed={routed}");
  return accepted;
  }
  var command=MovementCommand(id);
- if(command==null){Diagnostic("Movement",$"Emote {id} missing valid game command",true);return false;}
+ if(command==null){HostRequest(id,"missing command",false);Diagnostic("Movement",$"Emote {id} missing valid game command",true);return false;}
  SendStageChat(command);
+ HostRequest(id,"command",true);
  Diagnostic("Movement",$"Emote {id} command sent routed={routed}, awaiting local confirmation");
  // The sequence still requires confirmation from the live emote ID.
  return true;
@@ -8701,9 +8774,11 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  int observed,prior;
  long pendingUntil,zeroSince=-1,firstConfirmed=-1,confirmedAt;
  int idleLimit=300;
+ public Action<int,string,int,int,int> HostTrace;
  public Action<string> Trace;public bool SlotStartup,Detailed;
  void Report(string kind,int at,int live,long now){
  if(Trace==null||Rehearsal)return;
+ HostTrace?.Invoke(Expected,kind,Current+1,at,live);
  Trace($"{kind} | cue={Current+1} expected={Expected} live={live} idleMs={(zeroSince<0?0:now-zeroSince)} previous={observed} atMs={at} policy={Policy}"+(Detailed?$" limitMs={idleLimit} retries={retries}":""));
  }
  public readonly bool UseRanges;public Sequence(Routine set,int from,bool rehearsal,Intervention policy,int initial,bool ranges=true){UseRanges=ranges;
@@ -9154,6 +9229,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }
 #endif
  if(plan==null||plan.Rehearsal)return;
+ plan.HostTrace=HostCue;
  plan.Trace=line=>Diagnostic("Movement",line,line.Split(' ')[0] is "declined" or "timeout" or "interruption" or "send" or "unexpected");
  plan.Detailed=detailedEvents;
  plan.Trace($"start | atMs={from} slots={PairMode} live={live} firstMs={(plan.Cues.Length>0?plan.Cues[0].At:-1)} policy={plan.Policy}");

@@ -280,6 +280,39 @@ public static unsafe void Journey(string root,string mode,string dll){
  Hit(p.SetGallery,"Open set##");Check(p.page==10);
  p.page=6;p.catalog=new SetCatalog(1,[]);Frame(p.Home);
  return;}
+ if(mode=="hostDiagnostics"){
+ p.BeginReportRun();
+ p.TrackHost(0,_=>throw new Exception());p.TrackHost(65536,_=>throw new Exception());
+ Check(p.currentHosts==null);
+ p.TrackHost(103,_=>throw new IOException("private-failure"));
+ p.TrackHost(103,h=>{h.Route="slot 1 source #7 / direct";h.Upload="Upload attempt ended / attempts 1";});
+ var plan=TestRun();p.AttachTrace(plan,0);
+ plan.Step(0,0,100,_=>true);plan.Step(10,216,110,_=>true);
+ plan.Step(2000,216,2100,_=>true);plan.Step(2050,103,2150,_=>true);
+ p.HostCue(103,"idle",2,2060,0);p.HostCue(103,"recovered",2,2070,103);
+ p.HostCue(103,"one-shot complete",2,2600,0);
+ p.HostRequest(216,"native",false);p.HostRequest(216,"command",true);
+ p.HostCue(216,"timeout",3,4500,0);p.HostCue(216,"retry",3,4800,0);
+ p.HostCue(216,"confirmed",3,4810,216);
+ for(int i=0;i<600;i++)p.Diagnostic("Other","Event "+i);
+ Hit(p.Diagnostics,"Diagnostics");
+ var full=p.reportPreview;
+ Check(full.Contains("hosts=2 with issues=1")&&full.IndexOf("Host #216 ")<full.IndexOf("Host #103 "),full[..250]);
+ Check(full.Contains("First issue: native declined")&&full.Contains("native=1 command=1")&&full.Contains("retries=1"));
+ Check(full.Contains("locally confirmed=1")&&full.Contains("source #7")&&full.Contains("Upload attempt ended")&&full.Contains("audience unconfirmed"));
+ Check(!full.Contains("private-failure")&&!full.Contains("Host #0 ")&&!full.Contains("Host #65536 "));
+ Hit(p.Diagnostics,"check:Show only hosts");Check(p.reportPreview.Contains("Host #216 ")&&!p.reportPreview.Contains("Host #103 "));
+ Hit(p.Diagnostics,"Copy diagnostic");Check(p.copiedCode==p.reportPreview);
+ Hit(p.Diagnostics,"Save report");
+ string saved=Directory.GetFiles(Path.GetDirectoryName(p.prefsPath),"Motif-report-*.txt").Single();
+ Check(File.ReadAllText(saved)==p.copiedCode);
+ Hit(p.Diagnostics,"check:Show only hosts");
+ p.BeginReportRun();p.BeginReportRun();p.HostRequest(109,"missing command",false);
+ string both=p.SupportReport();Check(both.Contains("Host #109 ")&&both.Contains("Host #216 "));
+ p.BeginReportRun();p.HostRequest(174,"native",true);
+ string recent=p.SupportReport();Check(recent.Contains("Host #174 ")&&recent.Contains("Host #109 ")&&!recent.Contains("Host #216 "));
+ Hit(p.Diagnostics,"Clear history");Check(!p.reportPreview.Contains("Host #")&&p.currentHosts==null&&p.previousHosts==null);
+ return;}
  if(mode=="diagnostics"){
  const string secret="private-token-6438";
  p.OpenSet(r with{Name=secret,Stage=[new(100,StageKind.Say,secret)]});
@@ -298,6 +331,8 @@ public static unsafe void Journey(string root,string mode,string dll){
  var before=p.prefsPath;p.prefsPath=Path.Combine(file,"browser.json");Hit(p.Diagnostics,"Save report");Check(p.reportStatus.StartsWith("Could not"));p.prefsPath=before;
  for(int i=1;i<=ReportLimit+1;i++)p.Diagnostic("Test","Item "+i);
  Check(p.history.Count==ReportLimit&&p.history.Peek().EndsWith("Item 2"));
+ Hit(p.Diagnostics,"Refresh preview");
+ Check(p.reportPreview.Contains("Host #216")&&p.reportPreview.Contains("First issue: declined")&&!p.reportPreview.Contains(secret),"lost early host failure after 251 events");
  Hit(p.Diagnostics,"Clear history");Check(p.history.Count==0&&!p.reportPreview.Contains("Item ")&&File.Exists(file));
  Hit(p.Diagnostics,"Close diagnostics");Check(p.reportPreview.Length==0);
  var bad=(IPluginLog)ServiceDouble.Make(typeof(IPluginLog),(method,args)=>throw new IOException(secret));

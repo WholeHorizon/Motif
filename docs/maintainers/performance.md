@@ -2,6 +2,15 @@
 
 [Guide](README.md) · Alpha 0.12.0.10
 
+## Diagnose a host in 0.12.3
+
+Open Settings > Support > Diagnostics and refresh. Look for the assigned host in the newest run first. Use **Show only hosts with issues** to narrow the host rows. Copy and Save preserve the displayed snapshot. The event list is independent of the filter.
+
+- Check the source ID and assigned host. Counts are by host for the whole run, including repeat attempts. If the host was remapped, the heading describes its latest mapping. The first issue retains the route at the time of failure.
+- Compare Soundcheck, individual testing and actual performance. An accepted request is not a confirmation. A repeated cue can already be active without another request. The latest cue and first issue can legitimately disagree after a retry.
+- Compare the paired observer's movement and audio independently. Local upload attempts may be absent for cached files. No remote status can be inferred from this report.
+- Save before reloading. HostRun keeps two nonempty runs, keyed by numeric game host ID. The 250-event queue rolls independently. Clear history resets both stores.
+
 ## Changes in 0.12.2
 
 PerformanceLifecycle in Motif.cs owns the phase and deadline values. The numeric phase identifiers below remain compatible with the soundtrack adapter. BeginDanceCheck and AdvanceDanceCheck both check expiry before a prepared route can send another movement. A check without a prepared route has no preparation deadline.
@@ -24,7 +33,7 @@ The numeric states are labPhase values. Phase 13 also serves the A-B-A slot test
 
 ## Performer sees the replacement, observer sees vanilla
 
-1. Capture the version, route, run number, set time, host ID and cue index. Save the report promptly. Diagnostic retains 250 events and suppresses repeated identical adjacent messages within one second.
+1. Capture the version, route, run number, set time, host ID and cue index. Save the report promptly. The recent log keeps 250 events and suppresses repeated identical adjacent messages within one second. Per-host rows survive rollover.
 2. Verify source selection and resolved path locally. Check host assignment after spare selection. Compare the same host in individual test, Soundcheck and performance. A working direct Penumbra test is useful control evidence.
 3. Inspect RequestMovement. An unlocked host or disabled fallback takes the native branch. A locked host with fallback enabled needs a valid command. A command sent still requires local confirmation. Record missing, requested and confirmed separately.
 4. Compare UploadWatch for that file. Waiting, sending, ended and unavailable describe local evidence. A changed PlayerSync log format can remove this evidence. An ended attempt leaves server acceptance unknown.

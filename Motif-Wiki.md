@@ -1,6 +1,6 @@
 # Motif user guide
 
-**0.12.2 · Alpha · By Cilian**
+**0.12.3 · Alpha · By Cilian**
 
 For a silent shared performance, enable **Watch PlayerSync uploads for this soundtrack** before preparing. The diagnostic report counts matching local upload starts and ends, shows the last reported duration and records local character rebuilds. A cached file may have no upload event. Ask listeners to check Transfers and confirm playback separately.
 
@@ -28,7 +28,7 @@ On Home, expand **Your first set** for a short walkthrough. **Continue editing**
 
 1. Unload Motif and copy your entire profile, including Music and Backups. Use the Alpha feed linked in the official release announcement once available. Disable the Pre-Alpha feed before adding Alpha in Dalamud’s custom plugin repositories. Install or update Motif, then check your sets before saving edits.
 2. For a manual development build, extract the **plugin ZIP** into a dedicated folder. Keep the files together. Add the extracted `Motif.dll` to Dalamud’s development plugin locations and enable the plugin. Avoid loading a second copy from the tester feed.
-3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.12.2. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
+3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.12.3. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
 4. Before changing versions, [back up your library](#backup-and-recovery). If you use a manual build, keep the last working folder until you verify the new one.
 
 ### Choose what you need
@@ -843,7 +843,17 @@ A PlayerSync warning about a local redraw during playback means shared audio may
 3. Choose **Copy diagnostic report** or **Save report**. The file is saved as `Motif-report-….txt` in Motif's plugin configuration folder, next to `browser.json`. Share just the report and what you expected to happen. For sensitive issues follow SECURITY.md.
 4. For timing issues, enable **Detailed cue logging for this session** before starting another run. Reproduce the issue, then refresh the preview.
 
-The report contains up to 250 recent Motif events and version information. Motif doesn't upload reports. Chat contents, character and design names, song titles, local paths, room keys and raw Dalamud logs are excluded. **Clear history** clears the in-memory events and refreshes the preview. It leaves files, clipboard contents and Dalamud's own logs alone.
+#### Read the host summary
+
+A host is the emote ID Motif asks XIV to play. With replacements, the original dance and the assigned host can have different IDs. Look up the host number first. For example, if a dance was assigned to Bomb Dance, look for **Host #109**.
+
+- **Run** starts when you open Run Set. The summary keeps the last two runs with host activity in memory. Opening an empty setup does not displace a report. Rehearsal does not count as a live cue.
+- **First issue** preserves the earliest problem for each host, even if a retry succeeds. Read the last cue and confirmation counts to see what happened afterward. A decline followed by a confirmation can indicate a successful retry.
+- **Soundcheck** and **Individual test** show their latest local results separately. Native and command counts include requests from tests and playback. A dispatched command does not establish that XIV played the dance.
+- **Upload** reflects local PlayerSync log activity when monitoring was enabled. A cached file can produce no event. An ended attempt cannot establish receipt. Ask a paired observer what they saw and heard.
+- **Show only hosts with issues** filters the host rows, leaving the recent event list intact. Refresh, copy and save use the displayed snapshot. Turn the filter off to include all hosts.
+
+The summary survives rollover of the 250 recent events. **Clear history** also removes both run summaries. Reloading Motif ends the session, so save a report first. Motif doesn't upload reports. Chat contents, character and design names, song titles, local paths, room keys and raw Dalamud logs are excluded. **Clear history** clears the in-memory events and refreshes the preview. It leaves files, clipboard contents and Dalamud's own logs alone.
 
 | Symptom | First thing to check |
 |---|---|
@@ -917,6 +927,8 @@ Open **About Motif** below Settings to check the installed version, read the cre
 With thanks to Yuuki S., Sebastriel S., and anyone who has ever heard a song and been unable to stop themselves from moving.
 
 ## Release notes
+
+**0.12.3 Alpha** adds a per-host diagnostic summary. Early issues remain visible after the 250-event log rolls over.
 
 **0.12.2 Alpha** stops Soundcheck at the preparation deadline. If Penumbra removal fails, Motif clears readiness immediately and retries cleanup every five seconds. Keep Penumbra enabled until restoration finishes.
 

@@ -55,7 +55,7 @@ static class ShippingTests {
         Set(p,"visible",true);
         Set(p,"page",10);
         Set(p,"checkSeconds",1);
-        Init(p,"work");
+        Init(p,"prefs");Init(p,"work");
         Set(p,"animationRows",Array.CreateInstance(Field(p,"animationRows").FieldType.GetElementType(),0));
         if(slots){
             Init(p,"pendingPair");
@@ -126,6 +126,22 @@ static class ShippingTests {
             Expect(!Active()&&Limit()==budget&&sent.Count==expected,label+" interrupted");
             now+=5000;Tick(0);
             Expect(sent.Count==expected&&Limit()==budget,label+" restarted after stop");
+        }
+        string snapshot=(string)plugin.GetMethod("SupportReport",Flags).Invoke(p,null);
+        Expect(!snapshot.Contains("Collection changed.")&&!snapshot.Contains("Fixture"),label+" leaked detail");
+        if(scenario=="timeout"||scenario=="declined"||scenario=="cancel"){
+            string outcome=scenario=="cancel"?"cancelled":scenario;
+            Expect(snapshot.Contains("Soundcheck: "+outcome),label+" missing outcome");
+        }
+        if(scenario=="timeout"){
+            for(int i=0;i<300;i++)Call("Diagnostic","Fixture","Event "+i,false,null);
+            string after=(string)plugin.GetMethod("SupportReport",Flags).Invoke(p,null);
+            Expect(after.Contains("First issue: Soundcheck timeout")&&after.Contains("Host #1000 ")&&
+                !after.Contains("Fixture | Event 0")&&after.Contains("Recent events (250/250)"),label+" early failure lost");
+        }
+        if(scenario=="long"){
+            Expect(snapshot.Contains("Soundcheck: confirmed locally")&&snapshot.Contains("audience unconfirmed"),label+" local status");
+            Expect(snapshot.Contains("Host #1000 ")&&snapshot.Contains("Host #1300 ")&&snapshot.Contains("hosts=301"),label+" missing retained hosts");
         }
         Console.WriteLine("PASS "+label);
         passed++;

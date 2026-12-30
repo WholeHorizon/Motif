@@ -277,25 +277,28 @@ sealed class DanceCheck(Func<int,long,bool> canFinishStanding) {
         if(seconds<MinSeconds||seconds>MaxSeconds)throw new ArgumentOutOfRangeException(nameof(seconds));
         hold=seconds*1000;
         if(hosts<1)throw new ArgumentOutOfRangeException(nameof(hosts));
-        count=hosts;Index=0;allowStanding=false;phase=Phase.Ready;Status="Ready to check the next dance.";
+        Outcome="not completed";count=hosts;Index=0;allowStanding=false;phase=Phase.Ready;Status="Ready to check the next dance.";
     }
+    // Fixed labels for reports. Status can contain exception details and stays local.
+    public string Outcome{get;private set;}="not completed";
     public void Stop(string reason){phase=Phase.Off;Status=reason;}
+    void Fail(string outcome,string reason){Outcome=outcome;Stop(reason);}
     public void Tick(long now,int live,bool idle,ushort target,Func<ushort,bool> send){
         if(!Active)return;
         if(phase==Phase.Ready){
-            if(Index==0 ? !idle : live!=prior&&!(allowStanding&&idle)){Stop("Stand idle and restart soundcheck.");return;}
+            if(Index==0 ? !idle : live!=prior&&!(allowStanding&&idle)){Fail("not idle","Stand idle and restart soundcheck.");return;}
         }else if(phase==Phase.Waiting){
             if(live==target){
                 phase=Phase.Playing;due=now+hold;prior=target;allowStanding=false;
                 Status=$"Dance {Index+1} of {count}";
             }else if(now>=due||live!=prior&&live!=0&&!(allowStanding&&idle))
-                Stop($"Dance {Index+1} was unconfirmed. Check it manually.");
+                Fail(now>=due?"timeout":"unexpected movement",$"Dance {Index+1} was unconfirmed. Check it manually.");
             return;
         }else{
             // A short emote can finish before the selected hold. Keep the full
             // interval and accept standing pose changes through the handoff.
             allowStanding=canFinishStanding(target,now-(due-hold));
-            if(live!=prior&&!(allowStanding&&idle)){Stop("Dance interrupted. Check the remaining dances manually.");return;}
+            if(live!=prior&&!(allowStanding&&idle)){Fail("hold interrupted","Dance interrupted. Check the remaining dances manually.");return;}
             prior=live;
             if(now<due)return;
             if(++Index==count){
@@ -305,7 +308,7 @@ sealed class DanceCheck(Func<int,long,bool> canFinishStanding) {
             // Caller resolves the next host from the verified plan on the next tick.
             phase=Phase.Ready;return;
         }
-        if(target==0||!send(target)){Stop($"Dance {Index+1} declined. Check it manually.");return;}
+        if(target==0||!send(target)){Fail("declined",$"Dance {Index+1} declined. Check it manually.");return;}
         phase=Phase.Waiting;prior=live;due=now+Timeout;
         Status=$"Waiting for dance {Index+1} of {count}.";
     }

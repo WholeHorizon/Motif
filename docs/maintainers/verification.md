@@ -29,7 +29,7 @@ These are test designs. Reconcile with existing fixtures before implementing. Us
 | Redraw interruption | Lose the actor during expected redraw, then repeat after readiness. | Expected redraw can recover. Unexpected loss prevents stale launch. Verify cleanup on both routes. |
 | Restore failure | Fail the first restore, then allow retry. | Pending recovery remains visible. After successful retry original paths resolve and owned temporary files are released. |
 | Log format change | Supply unmatched lines and a completed upload with no paired client. | No remote success claim in either run. |
-| Long show | Generate more than 250 distinct events. | Current history rolls over. After a summary is implemented, assert the earliest failed host remains identifiable. |
+| Long show | Generate more than 250 distinct events. | The recent log rolls over. The host summary retains the first issue, latest local result and request counts. Check filtering, export and clearing separately. |
 
 **Mutation check** — In two disposable copies of the build inputs, omit each deadline refresh separately. Each run must fail at the corresponding completion deadline. Retain a two-client check for actual rendering.
 

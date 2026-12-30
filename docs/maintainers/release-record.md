@@ -103,3 +103,21 @@ Soundtrack checks passed with six existing warnings. All four checksums, archive
 Plugin SHA-256 44164d551d44e8855a67f6953e5c2c923b4d1f80a43d7840f3c5e6dcd06400c1. Source SHA-256 b8b61856c30b0f2dc9d7dea125af2ca8308a89ae9cd3c7ff26c164d89aec72f6.
 
 Alpha remains on 0.12.3.0. Two-client XIV checks for 0.12.4.0 are pending.
+
+## 0.12.5.0 local candidate | 30 December 2026
+
+Source 5d977c1 on stabilization/0.12.5. A detached checkout of cdc3d6b reproduced six warnings as errors. The soundtrack suite now builds with warnings treated as errors and reported zero warnings and zero errors.
+
+| Suite | Passed | Lines | Branches |
+| --- | --- | --- | --- |
+| Windows integration | 911 | 7987/7987 | 11912/11912 |
+| Timing | 32 | 53/53 | 74/74 |
+| Relay | 9/9 functions | 94/94 | 144/144 |
+| Shipping Soundcheck | 22 | Separate execution | Separate execution |
+| Repository and policy | 25 | Separate execution | Separate execution |
+
+A fresh detached checkout restored dependencies from the local NuGet cache and ran the complete Windows package checks. All four hashes, the embedded source ZIP, version fields and 128 source inputs matched. The extracted source rebuilt and passed 22 compiled plugin and 25 repository checks. This verifies functional reproduction on the same Windows host. A deterministic binary match was not tested.
+
+Plugin SHA-256 e17fe70f76e262ec8c2f5cb848864db63e7b82324ddc638b153dbd22b297cfdb. Source SHA-256 cfe36a27d9f86ed9d4e1c427e38d91e30ac27dd3ab9d8668bdd214103165da67.
+
+Alpha remains on 0.12.4.0. Native device loss, redraw, audience playback and restoration remain live checks.

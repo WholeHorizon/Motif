@@ -61,6 +61,12 @@ Working notes for the release author. Live observations are tracked separately f
 - [x] 0.12.2 · Characterized both preparation routes and extracted phase and deadline management.
 - [x] 0.12.3 · Retain per-host evidence beyond 250 events. Keep remote results unknown without an observer.
 - [x] 0.12.4 · Replace fragile source substitutions incrementally. Start with service adapters and expected anchor counts.
-- [ ] Before feature work resumes, reassess risk and verify a clean checkout can reproduce the current candidate.
+- [x] 0.12.5 · Reassess risk and verify the candidate builds from a clean checkout. See [evidence](release-record.md).
+
+### Remaining risks after 0.12.5
+
+1. **Audience playback and restoration.** Highest priority for live testing. Exercise pack and slot routes on two clients. Confirm the observer sees movement and hears music after redraw, then check restoration after both cancellation and natural completion.
+2. **Audio device loss.** Automated checks cover callback ownership. Verify a real device change during playback and a subsequent restart.
+3. **Test drift.** UI counts can miss a relocated call. Review changed widget locations alongside fixtures. The clean build used cached dependencies on the development machine. Independent machine verification remains useful.
 
 Update the checkboxes in the same change as the work. Attach evidence to the release record. A candidate passing automated checks does not complete in-game acceptance.

@@ -2,7 +2,7 @@
 // This checks that a PR includes test changes. Reviewers still assess their relevance.
 const {execFileSync} = require('node:child_process');
 const rules = [
-  ['Windows plugin', /^(?!Tests\/|Core\/|Integration\/|harness\.txt$).*\.cs$/i, /^(?:Integration\/.*(?:Tests\.cs|\.txt)|harness\.txt)$/i],
+  ['Windows plugin', /^(?!Tests\/|Core\/|Integration\/|harness\.txt$).*(?:\.cs|\/Panel\.txt)$/i, /^(?:Integration\/.*(?:Tests\.cs|\.txt)|harness\.txt)$/i],
   ['shared timing', /^Core\/.*\.cs$/i, /^Tests\/.*\.cs$/i],
   ['relay', /^relay\/.*\.[cm]?js$/i, /^Tests\/relay\.test\.cjs$/],
 ];

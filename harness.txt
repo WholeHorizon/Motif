@@ -20,7 +20,7 @@
  probe.Arm(8,23,10,5);Step(8,15);Step(8,15.4f,false,3200);if(probe.Active||sent!=3)throw new Exception("timeout");
  Console.WriteLine("Movement simulation passed");
 
- var labDemo=MakeBee(Directory.CreateDirectory(Guid.NewGuid().ToString()).FullName);for(int k=0;k<4;k++){ImGui.NewFrame();ImGui.SetNextWindowPos(new V(8,8));ImGui.SetNextWindowSize(new V(820,610));labDemo.Draw();ImGui.Render();if(k==3)Capture(25);}labDemo.slotView=true;labDemo.beeView=false;for(int k=0;k<6;k++){if(k==3){labDemo.labPhase=12;labDemo.slotsVerifiedA=labDemo.slotsVerifiedB=true;labDemo.slotLimit=Environment.TickCount64+100000;labDemo.labInfo="Check your character is fully visible, then start from idle.";}ImGui.NewFrame();ImGui.SetNextWindowPos(new V(8,8));ImGui.SetNextWindowSize(new V(820,610));labDemo.Draw();ImGui.Render();if(k==2)Capture(26);if(k==5)Capture(27);}labDemo.labPhase=0;labDemo.slotView=false;labDemo.rateView=true;labDemo.rateNote="Start a looping dance, wait for the intro to finish, then apply a speed.";labDemo.ratePercent=75;labDemo.rateTimeline=7392;labDemo.matchedSlot=true;labDemo.observedSpeed=.75f;labDemo.rateEmote=216;labDemo.rateActive=true;labDemo.lastRate=.75f;labDemo.rateEnd=Environment.TickCount64+26000;labDemo.rateNote="Watch the dance and check that the music stays steady.";for(int k=0;k<3;k++){ImGui.NewFrame();ImGui.SetNextWindowPos(new V(8,8));ImGui.SetNextWindowSize(new V(820,610));labDemo.Draw();ImGui.Render();if(k==2)Capture(28);}labDemo.rateView=false;labDemo.rateActive=false;labDemo.syncView=true;for(int k=0;k<3;k++){ImGui.NewFrame();ImGui.SetNextWindowPos(new V(8,8));ImGui.SetNextWindowSize(new V(820,610));labDemo.Draw();ImGui.Render();if(k==2)Capture(30);}labDemo.rateView=false;labDemo.rateActive=false;labDemo.page=10;labDemo.work=PairFixture(labDemo);labDemo.pendingPair=RoutePair(labDemo.work,labDemo.beeOptions);labDemo.labPhase=12;labDemo.slotReady=true;labDemo.slotsVerifiedA=labDemo.slotsVerifiedB=true;labDemo.slotLimit=Environment.TickCount64+90000;for(int k=0;k<4;k++){ImGui.NewFrame();ImGui.SetNextWindowPos(new V(8,8));ImGui.SetNextWindowSize(new V(820,610));labDemo.Draw();ImGui.Render();if(k==3)Capture(32);}var sample=Playlist.Empty("Elevation Friday") with{Favorite=true,Items=new[]{"Velvet Afterglow","Tidal Light","Cherry Static","Pony"}.Select(name=>new SongRef(Guid.NewGuid(),name+".mp3")).ToArray()};test.book=new Book(1,new[]{sample});foreach(var item in sample.Items)test.tags[test.Resolve(item)]=new Tag(Path.GetFileNameWithoutExtension(item.RelativeFile),"Studio","Demo Sessions",218000,"");
+ var labDemo=MakeBee(Directory.CreateDirectory(Guid.NewGuid().ToString()).FullName);for(int k=0;k<4;k++){ImGui.NewFrame();ImGui.SetNextWindowPos(new V(8,8));ImGui.SetNextWindowSize(new V(820,610));labDemo.Draw();ImGui.Render();if(k==3)Capture(25);}labDemo.slotView=true;labDemo.beeView=false;for(int k=0;k<6;k++){if(k==3){labDemo.labPhase=12;labDemo.slotsVerifiedA=labDemo.slotsVerifiedB=true;labDemo.slotLimit=Environment.TickCount64+100000;labDemo.labInfo="Check your character is fully visible, then start from idle.";}ImGui.NewFrame();ImGui.SetNextWindowPos(new V(8,8));ImGui.SetNextWindowSize(new V(820,610));labDemo.Draw();ImGui.Render();if(k==2)Capture(26);if(k==5)Capture(27);}labDemo.labPhase=0;labDemo.slotView=false;labDemo.rateView=true;labDemo.rateNote="Start a looping dance, wait for the intro to finish, then apply a speed.";labDemo.ratePercent=75;labDemo.rateTimeline=7392;labDemo.matchedSlot=true;labDemo.observedSpeed=.75f;labDemo.rateEmote=216;labDemo.rateActive=true;labDemo.lastRate=.75f;labDemo.rateEnd=Environment.TickCount64+26000;labDemo.rateNote="Watch the dance and check that the music stays steady.";for(int k=0;k<3;k++){ImGui.NewFrame();ImGui.SetNextWindowPos(new V(8,8));ImGui.SetNextWindowSize(new V(820,610));labDemo.Draw();ImGui.Render();if(k==2)Capture(28);}labDemo.rateView=false;labDemo.rateActive=false;labDemo.syncView=true;for(int k=0;k<3;k++){ImGui.NewFrame();ImGui.SetNextWindowPos(new V(8,8));ImGui.SetNextWindowSize(new V(820,610));labDemo.Draw();ImGui.Render();if(k==2)Capture(30);}labDemo.rateView=false;labDemo.rateActive=false;labDemo.page=10;labDemo.work=PairFixture(labDemo);labDemo.pendingPair=RoutePair(labDemo.work,labDemo.beeOptions);labDemo.labPhase=12;labDemo.slotReady=true;labDemo.slotsVerifiedA=labDemo.slotsVerifiedB=true;labDemo.slotLimit=Environment.TickCount64+90000;for(int k=0;k<4;k++){ImGui.NewFrame();ImGui.SetNextWindowPos(new V(8,8));ImGui.SetNextWindowSize(new V(820,610));labDemo.Draw();ImGui.Render();if(k==3)Capture(32);}var sample=Playlist.Empty("Test Hall Friday") with{Favorite=true,Items=new[]{"Velvet Afterglow","Tidal Light","Cherry Static","Pony"}.Select(name=>new SongRef(Guid.NewGuid(),name+".mp3")).ToArray()};test.book=new Book(1,new[]{sample});foreach(var item in sample.Items)test.tags[test.Resolve(item)]=new Tag(Path.GetFileNameWithoutExtension(item.RelativeFile),"Studio","Demo Sessions",218000,"");
   var demo=Routine.New("Friday / Afterglow") with{
  Audio=sample.Items.Take(2).Select(z=>new Clip(z,30000)).ToArray(),
  Moves=[new Move(8,"Boppin",0,13000),new Move(23,"[Tai] Round and Round / /sidestep / dance10_loop",15000,17000),new Move(8,"Boppin",35000,22000,true)],
@@ -91,7 +91,7 @@
  Console.WriteLine("Direct audio insert, repeated song, history, invalid drop, order list, reorder, Add and performance drop passed");
  ClickControl(223,93);
  Drop(559,151,182,153);if(test.work.Audio[0]!=demo.Audio[1])throw new Exception("direct lane reorder");test.Travel(false);
- Drop(338,235,370,235);if(test.work.Marks[0].At<=15000)throw new Exception("marker drag");test.Travel(false);
+ Drop(338,271,370,271);if(test.work.Marks[0].At<=15000)throw new Exception("marker drag");test.Travel(false);
  test.OpenSet(Routine.New("Empty"));ClickControl(165,38);Drop(252,243,395,139);
  if(test.work.Audio.Length!=1)throw new Exception("empty lane");
  test.OpenSet(demo);test.baseline=demo;ClickControl(223,93);
@@ -413,7 +413,7 @@ test.free=true;test.ToggleShuffle(true);var pool=new[]{"A","B","C","D"};string c
  q.libQuery="216";Check(q.FilterLibrary().Length==1,"emote ID search");
  q.prefs.Exclusions.Add(new("Venue","Dancing"));q.InvalidateLibrary();Check(q.LibraryItems().Count==0,"hidden category");
  q.prefs.Exclusions.Clear();q.InvalidateLibrary();Check(q.FilterLibrary().Length==1,"restored category retains mapping");
- q.libGroup="Other";Check(q.FilterLibrary().Length==0,"category filter");
+ q.libraryMin=13;Check(q.FilterLibrary().Length==0,"minimum excludes short loops");q.libraryMin=12;Check(q.FilterLibrary().Length==1,"minimum includes matching loops");
  q.WriteLink(a.Key,q.links[a.Key] with{Id=0});var r=Open();r.mappedOnly=true;Check(r.FilterLibrary().Length==0&&r.links[a.Key].Star,"clear mapping keeps favorite");
  r.mixes.Add(new Mix(53,MovementName(a.Source),"none",1,0,1000));r.PickMovement(a);Check(r.mapId==53&&r.links[a.Key].Id==0,"suggestion requires confirmation");
  r.mixes.Add(new Mix(22,MovementName(a.Source),"none",1,0,1000));r.PickMovement(a);Check(r.mapId==0,"ambiguous suggestions withheld");
@@ -513,7 +513,7 @@ test.free=true;test.ToggleShuffle(true);var pool=new[]{"A","B","C","D"};string c
  foreach(int t in new[]{0,1500,3000})dry.Step(t,999,t,Send);
  Check(dry.Next==3&&sent.Count==0,"rehearsal never triggers game");
  r=New();r.Step(1800,0,0,Send);Check(sent.Single()==23,"skip stale cue");
- r=New();r.Step(0,0,0,_=>false);Check(r.Suspended&&!r.Stopped,"rejected cue suspends");
+ r=New();foreach(int ms in new[]{0,300,600})r.Step(ms,0,ms,_=>false);Check(r.Suspended&&!r.Stopped,"rejected cue suspends");
  r=New();r.Step(0,0,0,Send);r.Step(100,0,3010,Send);Check(r.Suspended,"unconfirmed cue times out");
  foreach(var policy in Enum.GetValues<Intervention>()){
  r=New(policy);r.Step(0,0,0,Send);r.Step(90,8,90,Send);r.Step(190,44,190,Send);
@@ -792,7 +792,7 @@ test.free=true;test.ToggleShuffle(true);var pool=new[]{"A","B","C","D"};string c
  Start();q.Step(400,44,400,Send);q.Step(2000,44,2000,Send);q.Step(2800,0,2800,Send);
  Check(q.Suspended&&!q.AutoRejoin&&sent.Count==1,"manual emote takes priority");
  Start();q.Step(400,44,400,Send);q.Step(2350,0,2350,Send);Check(q.Suspended&&!q.AutoRejoin,"missed rejoin stays suspended");
- q=Plan();q.Step(0,0,0,_=>false);Check(q.Suspended&&!q.AutoRejoin,"no auto retry after rejection");
+ q=Plan();foreach(int ms in new[]{0,300,600})q.Step(ms,0,ms,_=>false);Check(q.Suspended&&!q.AutoRejoin,"no auto rejoin after three rejections");
  }
  public static void Choreo670(string root){
  void Check(bool ok,string name){if(!ok)throw new Exception(name);Console.WriteLine("PASS "+name);}
@@ -822,7 +822,7 @@ test.free=true;test.ToggleShuffle(true);var pool=new[]{"A","B","C","D"};string c
  ImGui.CreateContext();var io=ImGui.GetIO();io.DisplaySize=new V(1600,1000);io.DeltaTime=1f/60;io.Fonts.AddFontDefault();io.Fonts.Build();
  var p=MakeBee(root);p.page=10;p.OpenSet(PairFixture(p));p.rack=false;p.chosen=0;
  foreach(int width in new[]{560,1150})foreach(bool timing in new[]{false,true}){
- p.timingTools=timing;
+ p.markerName=timing?"Bridge":"";
  for(int i=0;i<3;i++){
  ImGui.NewFrame();ImGui.SetNextWindowSize(new V(width,740));ImGui.Begin("Sets");
  p.SetPage();
@@ -1060,10 +1060,10 @@ public static void Formats674(){
  }
  p.guideSource=0;
  foreach(bool timing in new[]{false,true}){
- p.chosen=-1;p.timingTools=timing;
+ p.chosen=-1;p.markerName=timing?"Bridge":"";
  ImGui.NewFrame();ImGui.SetNextWindowSize(new V(width,810));ImGui.Begin("Layouts");p.SetPage();ImGui.End();ImGui.Render();
  Check(p.work==saved&&p.chosen<0,"unselected toolbar at "+width+" timing "+timing);}
- p.chosen=0;p.timingTools=false;}}}
+ p.chosen=0;p.markerName="";}}}
  }finally{ImGui.DestroyContext();}
  p.OpenSet(Routine.New("Test"));p.SetStage(2);Check(p.guideStep==0&&p.rack,"new empty set starts at music choice");
  Check(!JsonSerializer.Deserialize<Preferences>("{\"GuidedSets\":false}").GuidedSets&&JsonSerializer.Deserialize<Preferences>("{}").GuidedSets,"honor Studio preference and default Guided");
@@ -1132,6 +1132,7 @@ public static void Formats674(){
  Check(JsonSerializer.Deserialize<Preferences>(File.ReadAllText(p.prefsPath)).ShowMovementLab==show,"persist lab visibility "+show);
  }
  Check(p.RunMode==0,"local default");
+ p.prefs.ShowMotifLive=true;
  foreach(int mode in new[]{1,3,2,0}){
  p.compatConsent=p.permission=true;p.ChooseRunMode(mode);
  Check(p.RunMode==mode&&p.compatChoice==(mode==1||mode==3)&&p.broadcast==(mode>=2)&&!p.compatConsent&&!p.permission,"mode and consent "+mode);
@@ -1146,7 +1147,7 @@ public static void Formats674(){
  p.RestoreSetWindow();p.head=8100;p.SequenceTick();Check(!p.miniSet,"restore stays open");
  p.sequence=new Sequence(p.work,0,true,Intervention.Free,216){OpenMini=true};p.SequenceTick();Check(!p.miniSet,"rehearsal stays open");
  p.live=0;p.sequence=new Sequence(p.work,0,false,Intervention.Free,0){OpenMini=true};
- p.sequence.Step(0,0,100,_=>false);p.CheckAutoMini(p.sequence);Check(!p.miniSet&&p.sequence.Suspended,"rejected dance stays open");
+ foreach(int ms in new[]{0,300,600})p.sequence.Step(ms,0,100+ms,_=>false);p.CheckAutoMini(p.sequence);Check(!p.miniSet&&p.sequence.Suspended,"rejected dance stays open");
  ImGui.CreateContext();var io=ImGui.GetIO();io.DisplaySize=new V(1920,1080);io.DeltaTime=1f/60;io.Fonts.AddFontDefault();io.Fonts.Build();
  try{
  foreach(int width in new[]{815,990,1510}){
@@ -1168,7 +1169,7 @@ public static void Formats674(){
  Check(p.cast==null&&p.feed==null,"opt-in requires explicit room creation at "+width);p.EndCast();
  foreach(bool expanded in new[]{false,true}){
  ImGui.NewFrame();ImGui.SetNextWindowSize(new V(width-210,430));ImGui.Begin("About");p.showNotices=expanded;p.AboutPage();ImGui.End();ImGui.Render();
- Check(EncoderLicense.Replace("\r","").Trim()==File.ReadAllText("OggVorbisEncoder-LICENSE.txt").Replace("\r","").Trim()&&AudioLicense.Trim()==File.ReadAllText("NAudio-LICENSE.txt").Trim()&&ThirdParty.Replace("\r","").Trim()==File.ReadAllText("THIRD-PARTY-NOTICES.txt").Replace("\r","").Trim(),"About notices "+width+" expanded "+expanded);
+ Check(EncoderLicense.Replace("\r","").Trim()==File.ReadAllText("OggVorbisEncoder-LICENSE.txt").Replace("\r","").Trim()&&AudioLicense.ReplaceLineEndings("\n").Trim()==File.ReadAllText("NAudio-LICENSE.txt").ReplaceLineEndings("\n").Trim()&&ThirdParty.Replace("\r","").Trim()==File.ReadAllText("THIRD-PARTY-NOTICES.txt").Replace("\r","").Trim(),"About notices "+width+" expanded "+expanded);
  }
  }
  }finally{ImGui.DestroyContext();}
@@ -1433,7 +1434,7 @@ public static void Formats674(){
  File.WriteAllText(path,"{\"Version\":1,\"Sets\":[]}");
  p.ReadSets();Check(p.setError==""&&p.catalog.Bookings.Length==0,"pre-calendar library loads");
  p.OpenSet(Routine.New("After hours"));p.StoreSet();var id=p.work.Id;
- p.calendarDay=new DateOnly(2028,2,29);p.EditBooking(id);p.club="Elevation";p.venue="Room 1";p.timeText="25:00";
+ p.calendarDay=new DateOnly(2028,2,29);p.EditBooking(id);p.club="Test Hall";p.venue="Room 1";p.timeText="25:00";
  Check(!p.SaveBooking(),"invalid time");p.timeText="20:00";p.dateText="2027-02-29";Check(!p.SaveBooking(),"invalid date");
  p.dateText="2028-02-29";Check(p.SaveBooking(),"leap day booking");Check(!p.SaveBooking(),"duplicate booking rejected");
  p.timeText="09:15";Check(p.SaveBooking()&&p.DayList(p.calendarDay)[0].Minute==555,"multiple bookings in time order");

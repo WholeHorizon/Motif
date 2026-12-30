@@ -1,6 +1,8 @@
 [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 sealed class TestDialogs {
  public Action<bool,string> Single;
+ public string Suggested;
+ public void SaveFileDialog(string title,string filters,string name,string extension,Action<bool,string> done){Suggested=name;Single=done;}
  public Action<bool,List<string>> Multiple;
  public void OpenFolderDialog(string title,Action<bool,string> done,string start,bool modal)=>Single=done;
  public void OpenFileDialog(string title,string filter,Action<bool,string> done)=>Single=done;
@@ -59,6 +61,54 @@ static bool ObserveChoice(string name,bool selected=false,ImGuiSelectableFlags f
  widgets?.Add((name,(ImGui.GetItemRectMin()+ImGui.GetItemRectMax())*.5f));
  return hit;
 }
+record FixtureCategory(uint RowId,byte Slot){
+ public FixtureCategory Value=>this;
+ public int Head=>Slot==3?1:0;
+ public int Body=>Slot==4?1:0;
+ public int Gloves=>Slot==5?1:0;
+ public int Legs=>Slot==7?1:0;
+ public int Feet=>Slot==8?1:0;
+ public int Ears=>Slot==9?1:0;
+ public int Neck=>Slot==10?1:0;
+ public int Wrists=>Slot==11?1:0;
+ public int FingerR=>Slot==12?1:0;
+ public int FingerL=>Slot==14?1:0;
+}
+record FixtureGear(uint RowId,WorldName Name,FixtureCategory EquipSlotCategory,ushort Icon=0,byte DyeCount=2);
+sealed class FixtureGearSheet:List<FixtureGear>{
+ public bool TryGetRow(uint id,out FixtureGear row){row=this.FirstOrDefault(x=>x.RowId==id);return row!=null;}
+}
+FixtureGearSheet fixtureGear,fixtureStains;
+record FixtureActor(ulong Id);
+FixtureActor fixtureActor;
+record FixtureIcon(Dalamud.Bindings.ImGui.ImTextureID Handle);
+Func<ushort,FixtureIcon> iconFixture;
+
+FixtureApi fixtureApi;
+sealed class FixtureApi{
+ public int Code;
+ public string Snapshot="""{"Customize":{"Race":{"Value":1,"Apply":true},"Wetness":{"Value":false,"Apply":true}},"Equipment":{"Body":{"ItemId":12,"Stain":1,"Stain2":2}}}""";
+ public Dictionary<Guid,string> Designs;
+ public readonly List<(string Name,object[] Args)> Calls=new();
+ public FixtureEndpoint<R> GetIpcSubscriber<T,R>(string name)=>new(this,name);
+ public FixtureEndpoint<R> GetIpcSubscriber<R>(string name)=>new(this,name);
+ public FixtureEndpoint<R> GetIpcSubscriber<T,U,R>(string name)=>new(this,name);
+ public FixtureEndpoint<R> GetIpcSubscriber<T,U,V,W,R>(string name)=>new(this,name);
+ public FixtureEndpoint<R> GetIpcSubscriber<T,U,V,W,X,R>(string name)=>new(this,name);
+ public FixtureEndpoint<R> GetIpcSubscriber<T,U,V,W,X,Y,R>(string name)=>new(this,name);
+}
+record FixtureEndpoint<R>(FixtureApi Api,string Name){
+ public R InvokeFunc(params object[] args){
+ Api.Calls.Add((Name,args));
+ object value=Name switch{
+ "Glamourer.GetDesignList.V2"=>Api.Designs,
+ "Glamourer.GetDesignJObject"=>Api.Snapshot==null?null:Newtonsoft.Json.Linq.JObject.Parse(Api.Snapshot),
+ "Glamourer.GetState"=>(Api.Code,Api.Snapshot==null?null:Newtonsoft.Json.Linq.JObject.Parse(Api.Snapshot)),
+ "Glamourer.ApplyState" or "Glamourer.ApplyDesign" or "Glamourer.SetItem.V3" or "Glamourer.SetBonusItem" or "Glamourer.SetMetaState"=>Api.Code,
+ _=>throw new InvalidOperationException(Name)};
+ return (R)value;
+ }}
+
 record FixtureRef(uint RowId,bool IsValid,string Key=""){
  public FixtureRef Value=>this;
  public string Name=>Key;
@@ -143,6 +193,707 @@ public static unsafe void Journey(string root,string mode,string dll){
  return matches[index].Center;}
  void Hit(Action draw,string label,int index=0){
  var pt=Locate(draw,label,index);Frame(draw,pt);Frame(draw,pt,1);Frame(draw,pt,0);}
+ if(mode=="appearance"){
+ p.page=6;p.prefs.HideAnnouncements=true;p.prefs.ShowMovementLab=true;
+ var guided=p.prefs.GuidedSets;
+ Frame(()=>{float y=ImGui.GetCursorScreenPos().Y;p.AboutHeader();Check(ImGui.GetCursorScreenPos().Y-y>=55*p.s,"About logo clearance");});
+ foreach(bool showRooms in new[]{false,true})
+ foreach(int testWidth in new[]{790,1190,1360,1600}){
+ p.prefs.ShowMotifLive=showRooms;
+ width=testWidth;Frame(p.GalleryNav);
+ var controls=widgets.Where(x=>!x.Name.Contains("tour",StringComparison.OrdinalIgnoreCase)).ToArray();
+ Check(controls.Any(x=>x.Name is "Live" or "Motif Live" or "##Motif Live")==showRooms,"live visibility across top layouts");
+ Check(controls.Length>=(showRooms?11:10)&&controls.Max(x=>x.Center.Y)-controls.Min(x=>x.Center.Y)<4*p.s,"single nav row");
+ Check(controls.All(x=>x.Center.X<width),"nav clipped");
+ }
+ width=1200;
+ Check(ResolvePalette("cherry").Label=="Cherry Blossom","preserve the cherry theme key");Check(ResolvePalette("golden").Label=="Sebastriel","preserve the existing theme key");Check(p.Workspace==0&&ResolvePalette("unknown").Key=="classic"&&Tone(White)==White);
+ p.prefs.Workspace="unknown";Check(p.Workspace==0);
+ Hit(p.Appearance,"Top");Check(p.TopNav);width=1600;Frame(p.GalleryNav);Frame(p.Panel);width=1360;Frame(p.GalleryNav);width=1600;
+ p.prefs.ShowMovementLab=false;Frame(p.GalleryNav);p.prefs.ShowMovementLab=true;width=1200;
+ Hit(p.Appearance,"Sidebar");Check(!p.TopNav);Hit(p.Appearance,"Auto");
+ Hit(p.Appearance,"Cherry Blossom");Check(p.prefs.ThemeKey=="cherry");
+ Check(RibbonPoint(1,0)==new V(.492f,.76f)&&V.Distance(RibbonPoint(.9999f,0),RibbonPoint(1,0))<.001f,"Continuous banner wave");
+ Check(RibbonDust.Length==1152&&RibbonDust[88]==DustPoint(88),"Stable mist");
+ Hit(p.Appearance,"Yuuki");Check(JsonSerializer.Deserialize<Preferences>(File.ReadAllText(p.prefsPath)).ThemeKey=="yuuki");
+ skin=ResolvePalette("yuuki");
+ foreach(bool light in new[]{false,true}){
+ daylight=light;
+ foreach(uint token in new[]{White,Ink,PanelBg,Muted,Violet,0x101016u}){
+ uint rgb=Tone(token);
+ Check(rgb==(rgb&255)*0x010101u,"Neutral Yuuki interface");
+ Check(Tone(Mint)==(light?0x990022u:0xff5268u),"Crimson highlights");
+ }}
+ skin=null;daylight=false;
+ Hit(p.Appearance,"Studio");Hit(p.Appearance,"Inara Edition");
+ Check(p.Workspace==1&&p.prefs.ThemeKey=="inara"&&p.SlimNav);
+ Hit(p.Sidebar,"##Settings");Check(p.page==5);Hit(p.Sidebar,"##Home");Check(p.page==6);
+ Hit(p.Sidebar,"##Expand");Check(!p.SlimNav);Hit(p.Sidebar,"##Collapse");
+ Hit(p.Home,"##colourocean");Check(p.prefs.ThemeKey=="ocean");Hit(p.Home,"##colourinara");
+ Hit(p.Appearance,"check:Light mode");Hit(p.Appearance,"check:Compact spacing");
+ var saved=JsonSerializer.Deserialize<Preferences>(File.ReadAllText(p.prefsPath));
+ Check(saved.Workspace=="Studio"&&saved.ThemeKey=="inara"&&saved.LightTheme&&saved.CompactSpacing&&saved.GuidedSets==guided);
+ Hit(p.Appearance,"Gallery");Frame(p.GalleryNav);
+ Hit(p.Appearance,"Restore appearance");Check(p.Workspace==0&&!p.prefs.LightTheme&&!p.prefs.CompactSpacing&&p.prefs.ThemeKey=="classic");
+ p.catalog=new SetCatalog(1,[r,r with{Id=Guid.NewGuid()},r with{Id=Guid.NewGuid()}]);
+ width=490;Frame(p.Appearance);Frame(p.SetGallery);width=790;Frame(p.Appearance);Frame(p.GalleryNav);
+ width=1250;
+ int combinations=0;
+ foreach(var layout in Layouts)foreach(var theme in Palettes)foreach(bool light in new[]{false,true}){
+ p.prefs.Workspace=layout;p.prefs.ThemeKey=theme.Key;p.prefs.LightTheme=light;p.prefs.CompactSpacing=light;
+ p.message="";ImGui.NewFrame();p.Draw();ImGui.Render();
+ Check(skin==null&&!daylight&&p.message==""&&p.prefs.GuidedSets==guided,p.message);
+ combinations++;
+ }
+ Check(combinations==66);
+ p.shapes[a]=new Peaks([.2f,.5f,.9f],2f,1f);
+ Frame(()=>p.DashboardTimeline(r with{Audio=[r.Audio[0],new(new(Guid.NewGuid(),"C:/bad.wav"),500)]}));
+
+ p.prefs.Workspace="Studio";
+ p.catalog=p.catalog with{Bookings=[new(Guid.NewGuid(),r.Id,DateOnly.FromDateTime(DateTime.Now.AddDays(3)),870,"Matinee","Hall")]};
+ Hit(p.UpNext,"Matinee");Check(p.showBooking&&p.bookingId!=Guid.Empty);p.showBooking=false;
+ Hit(p.UpNext,"+ Add booking");Check(p.showBooking&&p.bookingId==Guid.Empty);p.showBooking=false;
+ Frame(()=>p.DashboardTimeline(r with{Moves=[new(42,"tiny",1,1)]}));
+ Hit(p.Home,"Timeline###recent");Check(p.page==10);p.page=6;
+ Hit(p.Home,"Run set");Check(p.runSetup);p.CancelRunSetup();p.page=6;
+ p.workName="draft";
+ Hit(p.Home,"Quick Motif Set");Hit(p.Home,"Keep editing");Check(p.workName=="draft");p.page=6;
+ p.OpenSet(null);Hit(p.Home,"Quick Motif Set");Check(p.quickOpen);p.quickOpen=false;p.page=6;
+ p.prefs.Workspace="Gallery";
+ try{
+ skin=ResolvePalette("inara");
+ foreach(bool light in new[]{false,true}){
+ daylight=light;
+ foreach(uint token in new uint[]{White,Ink,0x281b12,0x142432,Muted,0xc0bfcf,Violet,0xc19eff,0xb699ed,0x8266b6,Mint,0x57bcb4,0x76cfdf,Amber,0xffe6ac,Rose,0xffadb7,Cyan,0x101016,PanelBg,0x1c1b27,0x16151f,0x302249,0x302843,0x23535a,0x315569,0x193952,0x692f49,0x693a55,0x312331,0x825abc,0xd0baff,0xa589fa,0xf2e9ff,0xb195ec,0x242438})
+ Check(Tone(token)<=0xffffff);
+ foreach(var key in new[]{"golden","cherry","ocean"}){
+ skin=ResolvePalette(key);
+ foreach(uint token in new uint[]{Mint,Amber,Rose,Violet,Cyan}){
+ var ink=CueInk(token);Check(key=="ocean"?ink==Tone(token):ink==Blend(Tone(token),Tone(White),32),"cue contrast");
+ }}
+ skin=ResolvePalette("inara");
+ Check(Tone(0x101016)==(light?0xf4f7edu:0x092d20u));
+ Frame(p.Appearance);Frame(p.MiniSettings);
+ }
+ }finally{skin=null;daylight=false;}
+ p.prefs.ShowMovementLab=false;Frame(p.GalleryNav);
+ Hit(p.SetGallery,"Open set##");Check(p.page==10);
+ p.page=6;p.catalog=new SetCatalog(1,[]);Frame(p.Home);
+ return;}
+ if(mode=="diagnostics"){
+ const string secret="private-token-6438";
+ p.OpenSet(r with{Name=secret,Stage=[new(100,StageKind.Say,secret)]});
+ p.prefs.GuidedSets=false;p.BeginReportRun();
+ p.Cleanup(()=>throw new IOException(secret));p.Cleanup(()=>throw new IOException(secret));
+ Check(p.history.Count==2,"repeat suppression");
+ p.fixtureApi=new();p.ApplyOutfit(new OutfitCue(5,OutfitAction.Design,0,Guid.NewGuid(),secret),"{}");
+ Hit(p.Diagnostics,"Diagnostics");Check(p.reportPreview.Contains("Wardrobe")&&!p.reportPreview.Contains(secret));
+ Hit(p.Diagnostics,"check:Detailed cue");Check(p.detailedEvents);
+ var plan=TestRun();p.AttachTrace(plan,0);plan.Step(0,0,10,_=>false);plan.Step(300,0,310,_=>false);
+ Check(!p.reportPreview.Contains("retry"),"preview must remain stable");
+ Hit(p.Diagnostics,"Refresh preview");Check(p.reportPreview.Contains("retry")&&p.reportPreview.Contains("idleMs=")&&p.reportPreview.Contains("limitMs=")&&p.reportPreview.Contains("WARN")&&!p.reportPreview.Contains(root));
+ Hit(p.Diagnostics,"Copy diagnostic");Check(p.copiedCode==p.reportPreview);
+ Hit(p.Diagnostics,"Save report");var file=Directory.GetFiles(Path.GetDirectoryName(p.prefsPath),"Motif-report-*.txt").Single();
+ Check(File.ReadAllText(file)==p.copiedCode);
+ var before=p.prefsPath;p.prefsPath=Path.Combine(file,"browser.json");Hit(p.Diagnostics,"Save report");Check(p.reportStatus.StartsWith("Could not"));p.prefsPath=before;
+ for(int i=1;i<=ReportLimit+1;i++)p.Diagnostic("Test","Item "+i);
+ Check(p.history.Count==ReportLimit&&p.history.Peek().EndsWith("Item 2"));
+ Hit(p.Diagnostics,"Clear history");Check(p.history.Count==0&&!p.reportPreview.Contains("Item ")&&File.Exists(file));
+ Hit(p.Diagnostics,"Close diagnostics");Check(p.reportPreview.Length==0);
+ var bad=(IPluginLog)ServiceDouble.Make(typeof(IPluginLog),(method,args)=>throw new IOException(secret));
+ using var q=WithServices(Path.Combine(root,"report"),new(),null,(method,args)=>{
+ var type=method.ReturnType.GetGenericArguments().Single();var plugins=Array.CreateInstance(type,2);
+ for(int i=0;i<2;i++){bool active=i==0;plugins.SetValue(ServiceDouble.Make(type,(m,arguments)=>m.Name switch{
+ "get_InternalName"=>active?"Penumbra":secret,"get_IsLoaded"=>active,"get_Version"=>new Version(1,2,3),_=>null}),i);}
+ return plugins;},bad);
+ q.Diagnostic("Cleanup","Failed",true);q.Diagnostic("Audio","Requested");
+ string report=q.SupportReport();Check(report.Contains("Penumbra | 1.2.3")&&report.Contains("not detected")&&report.Contains("Audio")&&!report.Contains(secret),report);
+ return;}
+ if(mode=="coverageIPC"){
+ var api=p.fixtureApi=new();
+ Check(p.ReadDesigns().Count==0);
+ var design=Guid.NewGuid();api.Designs=new(){{design,"Look"}};Check(p.ReadDesigns()[design]=="Look");
+
+ var state=p.CaptureOutfit();Check(state.Contains("Equipment"));
+ Check(p.SupportReport().Contains("Save starting outfit / Success"));
+ api.Code=6;Check(p.CaptureOutfit()==null);
+ api.Code=0;api.Snapshot=null;Check(p.CaptureOutfit()==null);
+ api.Snapshot="{}";Check(p.CaptureOutfit()==null);api.Snapshot=state;
+ var restore=new OutfitCue(3,OutfitAction.Restore);
+ var wear=new OutfitCue(1,OutfitAction.Design,0,design,"Look");
+ const string dyed="""{"FileVersion":1,"Customize":{"Race":{"Value":2,"Apply":true}},"Equipment":{"Body":{"ItemId":12,"Stain":1,"Stain2":2},"Legs":{"ItemId":42}},"Materials":{"01010001":{"Enabled":true,"DiffuseR":0.4},"01030001":{"Enabled":true},"010A0001":{"Enabled":true}}}""";
+ Check(p.ApplyOutfit(new(10,OutfitAction.RestoreSlot,4),dyed));
+ Check(api.Calls.Last().Name=="Glamourer.ApplyState","advanced body dye lost");
+ Newtonsoft.Json.Linq.JObject SentGear()=>(Newtonsoft.Json.Linq.JObject)api.Calls.Last().Args[0];
+ var bodyGear=SentGear();
+ Check((int)bodyGear["Customize"]["Race"]["Value"]==2&&bodyGear["Customize"]["Race"]["Apply"]==null&&(ulong)api.Calls.Last().Args[3]==3UL);
+ Check(bodyGear["Customize"] is Newtonsoft.Json.Linq.JObject,"Glamourer missing customization warning");
+ Check(bodyGear["Equipment"].Count()==1&&bodyGear["Materials"].Count()==1&&(bool)bodyGear["Equipment"]["Body"]["ApplyStain"]&&(int)bodyGear["Equipment"]["Body"]["Stain2"]==2);
+ Check((double)bodyGear["Materials"]["01010001"]["DiffuseR"]==0.4);
+ Check(p.ApplyOutfit(new(10,OutfitAction.RestoreSlot,7),dyed)&&SentGear()["Materials"]["01030001"]!=null);
+ Check(p.ApplyOutfit(new(10,OutfitAction.RestoreSlot,7),dyed.Replace("01030001","badkey"))&&api.Calls.Last().Name=="Glamourer.SetItem.V3");
+ api.Snapshot=null;Check(!p.SharedOutfit(wear,state));api.Snapshot="{}";Check(!p.SharedOutfit(wear,state));
+ api.Snapshot=state;Check(!p.SharedOutfit(wear,"{}"));Check(p.SharedOutfit(wear,state));
+ api.Snapshot=dyed.Replace("\"FileVersion\":1","\"FileVersion\":3,\"Identifier\":\"test\",\"Bonus\":{},\"Links\":{}").Replace("\"010A0001\"", "\"invalid\":{},\"010A0001\"");
+ Check(p.SharedOutfit(wear,state));
+ var plain=SentGear();Check(plain["Identifier"]==null&&plain["Links"]==null&&(int)plain["Customize"]["Race"]["Value"]==1&&plain["Customize"]["Wetness"]["Apply"]==null&&(ulong)api.Calls.Last().Args[3]==3UL&&plain["Bonus"]!=null&&plain["Materials"].Count()==2);
+ api.Code=6;Check(!p.SharedOutfit(wear,state));api.Code=0;
+ api.Snapshot=state;
+ var change=new OutfitCue(2,OutfitAction.Replace,4,Name:"Coat"){ItemId=12,Primary=5,Secondary=6};
+ p.fixtureGear=[new(12,new("Coat"),new(1,4))];
+ foreach(var code in new[]{0,1,6}){
+ api.Code=code;
+ Check(p.ApplyOutfit(restore,state)==(code<=1));Check(api.Calls.Last().Name=="Glamourer.ApplyState");
+ Check(p.ApplyOutfit(wear,state)==(code<=1));Check(api.Calls.Last().Args[0].Equals(design));
+ Check(p.ApplyOutfit(change,state)==(code<=1));
+ var call=api.Calls.Last();Check(call.Name=="Glamourer.SetItem.V3"&&(byte)call.Args[1]==4&&(ulong)call.Args[2]==12&&((List<byte>)call.Args[3]).SequenceEqual(new byte[]{5,6}));
+ }
+ Check(!p.ApplyOutfit(change with{Slot=3},state)&&!p.ApplyOutfit(change with{ItemId=13},state));
+ const string extras="""{"Bonus":{"Glasses":{"BonusId":844424946909188}},"Equipment":{"Weapon":{"Show":false}}}""";
+ foreach(var extra in Extras){
+ var cue=new OutfitCue(10,extra.Action,extra.Lane);
+ Check(cue.Valid(100)&&!(cue with{Slot=4}).Valid(100)&&!(cue with{Design=design}).Valid(100)&&!(cue with{ItemId=1}).Valid(100));
+ foreach(int result in new[]{0,1,6}){
+ api.Code=result;Check(p.ApplyOutfit(cue,extras)==(result<=1));
+ var endpoint=api.Calls.Last();
+ if(extra.Lane==FacewearLane)Check(endpoint.Name=="Glamourer.SetBonusItem"&&(byte)endpoint.Args[1]==1&&(ulong)endpoint.Args[2]==(cue.Action==OutfitAction.RemoveGlasses?0UL:844424946909188UL));
+ else Check(endpoint.Name=="Glamourer.SetMetaState"&&(ulong)endpoint.Args[1]==8&&(bool)endpoint.Args[2]==(cue.Action==OutfitAction.ShowWeapon));
+ }}
+ api.Code=0;Check(p.ApplyOutfit(new(0,OutfitAction.RestoreSlot,4),state));
+ Check(((List<byte>)api.Calls.Last().Args[3]).SequenceEqual(new byte[]{1,2}),"restore both dyes");
+ var set=r with{Wardrobe=[change]};
+ var run=new Sequence(set,0,false,Intervention.Stop,0);
+ void Arm(Sequence seq){p.wardrobeConsent=true;p.ArmOutfit(seq,0);Check(!p.wardrobeConsent);}
+ Arm(new Sequence(r,0,false,Intervention.Stop,0));
+ Arm(new Sequence(set,0,true,Intervention.Stop,0));
+ var mid=new Sequence(r with{Wardrobe=[wear,change]},1,false,Intervention.Stop,0);
+ Check(!p.PrimeWardrobe(mid,1));
+ p.fixtureActor=new(7);p.wardrobeConsent=true;p.ArmOutfit(mid,1);Check(p.PrimeWardrobe(mid,1));
+ int beforeTick=api.Calls.Count;p.head=1;p.StageTick(mid,0);Check(api.Calls.Count==beforeTick);
+ p.head=2;p.StageTick(mid,0);Check(api.Calls.Last().Name=="Glamourer.SetItem.V3");
+ Arm(run);Check(!p.PrimeWardrobe(run,0));p.fixtureActor=null;
+ try{p.PrimeWardrobe(run,2);Check(false,"missing performer accepted");}catch(InvalidOperationException){Check(run.Stage.Outfit.Failed);}
+ Arm(run);p.head=2;p.StageTick(run,0);Check(run.Stage.Outfit.Failed&&p.wardrobeNotice.Contains("stopped"));
+ p.fixtureActor=new(7);Arm(run);p.StageTick(run,0);p.fixtureActor=null;p.FinishOutfit(run);Check(p.wardrobeNotice!="");
+ p.fixtureActor=new(7);Arm(run);p.StageTick(run,0);Check(api.Calls.Last().Name=="Glamourer.SetItem.V3");
+ p.FinishOutfit(run);Check(api.Calls.Last().Name=="Glamourer.ApplyState");
+ Arm(run);p.StageTick(run,0);api.Code=6;p.FinishOutfit(run);Check(p.wardrobeNotice.Contains("Could not restore"));
+ run.Stopped=true;p.StageTick(run,0);run.Stopped=false;run.Suspended=true;p.StageTick(run,0);
+ var trial=new Sequence(set,0,true,Intervention.Stop,0);trial.Stage.Outfit=new(7,true,0);p.StageTick(trial,0);
+ p.OpenSet(set);p.sequence=run;Frame(()=>p.SetStatus(run));p.sequence=null;
+ Hit(p.SetPage,"Dismiss Wardrobe");Check(p.wardrobeNotice=="");
+ Hit(p.StageOptions,"Review wardrobe");Frame(p.StageOptions);return;}
+ if(mode=="coverageGear"){
+ Check(p.GearList(4).Length==0);Check(!new OutfitCue(1,(OutfitAction)999).Valid(10));
+ foreach(var name in new[]{null,new string('a',257),"bad\n"})Check(!new OutfitCue(1,OutfitAction.Restore,Name:name).Valid(10));
+ Check(!new OutfitCue(1,OutfitAction.Restore,4).Valid(10));
+ Check(!new OutfitCue(1,OutfitAction.Restore,Design:Guid.NewGuid()).Valid(10));
+ p.fixtureGear=[new(0,new("invalid"),new(0,0)),new(1,new(""),new(1,4))];
+ foreach(var x in Clothes)p.fixtureGear.Add(new(x.Slot,new(x.Name),new(1,x.Slot),1,1));
+ p.fixtureStains=[new(0,new("None"),null),new(256,new("Bad"),null),new(1,new("Red"),null),new(3,new(""),null)];
+ foreach(var x in Clothes)Check(p.GearList(x.Slot).Single().Name==x.Name);
+ Check(!FitsSlot(p.fixtureGear.Last(),123)&&p.wardrobeDyes.Count==2);
+ p.GearIcon(0);p.GearIcon(1);
+ p.iconFixture=_=>null;Frame(()=>p.GearIcon(1));p.iconFixture=_=>new(default);Frame(()=>p.GearIcon(1));
+ p.fixtureApi=new();p.outfitDraft=new(500,OutfitAction.Replace,4);
+ Action draw=()=>p.GearPicker(500);
+ Hit(draw,"Capture currently");Check(p.gearHint.Contains("matching"));
+ p.fixtureApi.Snapshot="""{"Equipment":{"Body":{"ItemId":0}}}""";Hit(draw,"Capture currently");Check(p.gearHint.Contains("empty"));
+ p.fixtureApi.Snapshot="""{"Equipment":{"Body":{"ItemId":4,"Stain":1}}}""";Hit(draw,"Capture currently");Check(p.outfitDraft.Primary==1);
+ p.gearQuery="4";Hit(draw,"Item");Frame(draw);p.gearQuery="absent";Frame(draw);return;}
+ if(mode=="coverageSong"){
+ Check(p.SongDetails(null)==null);var savedPrefs=p.prefs;p.prefs=null;Check(p.SongDetails(a)==null);p.prefs=savedPrefs;
+ p.prefs.SongEdits=null;Check(p.SongDetails(a)==null);
+ p.prefs.SongEdits=new(){{a,new(Notes:"Chorus starts after count eight")}};
+ p.librarySearch="count eight";Check(p.Visible().SequenceEqual([a]),"find song by notes");
+ p.librarySearch="";p.prefs.SongEdits[a]=new(null,null,null,null);
+ p.EditSong(a);p.prefsLocked=true;p.SaveSong();Check(p.songError.Contains("read-only"));p.prefsLocked=false;
+ p.prefs.SongEdits[a]=new(Album:"Remix");Check(p.SongAlbum(a)=="Remix");p.prefs.SongEdits[a]=new();
+ p.tags.TryRemove(a,out _);Frame(p.SongEditor);Check(p.SongAlbum(a)==null||p.SongAlbum(a)=="");
+ p.tags[a]=new("Title","Artist","Album",5500,"");Check(p.SongAlbum(a)=="Album");
+ Action library=()=>p.Library(false);
+ Frame(library);Hit(p.SongEditor,"Reset metadata");Hit(p.SongEditor,"Cancel");Check(p.editingSong==null);
+ p.EditSong(a);Hit(p.SongEditor,"< Back");p.EditSong(a);p.SaveSong();Check(!p.prefs.SongEdits.ContainsKey(a));
+ p.prefsPath=root;p.EditSong(a);p.editSongTitle="New";p.SaveSong();Check(p.songError!=""&&p.SongDetails(a)==null);
+ p.prefs.SongEdits[a]=new("Old");p.SaveSong();Check(p.SongDetails(a).Title=="Old");return;}
+ if(mode=="spotlight"){
+ Action guide=()=>{p.TourFrame();p.Sidebar();p.TourCard();};
+ p.page=6;p.runSetup=true;Frame(guide);Check(p.tour==-1);
+ p.runSetup=false;p.prefsLocked=true;Frame(guide);Check(p.tour==-1);p.prefsLocked=false;
+ Frame(guide);Check(p.focusKey=="tourLink"&&p.focusMax!=V.Zero&&p.prefs.TourId==-2,"welcome must highlight Tour this page until acknowledged");
+ Hit(guide,"Got it");Check(p.tour==-1);p.LoadProfile();Check(p.prefs.TourId==-1);
+ p.page=5;Hit(p.TourSettings,"Replay welcome");Check(p.page==6);
+ Frame(guide);p.announceUpdate=true;Frame(()=>{p.TourFrame();p.UpdatePopup();p.Sidebar();p.TourCard();});
+ Check(p.announceUpdate,"welcome before news");p.announceUpdate=false;
+ Hit(guide,"Take the Home tour");Check(p.tour==6&&p.step==0);
+ Hit(guide,"Next");Check(p.step==1&&p.focusMax!=V.Zero);
+ Hit(guide,"Back");Check(p.step==0);Hit(guide,"Next");
+ p.hearing=true;Frame(guide);Frame(p.TourSettings);p.hearing=false;p.LoadProfile();
+ Check(p.tour==-1&&p.prefs.TourStep==1);
+ Hit(guide,"Resume tour");Check(p.tour==6&&p.step==1);
+ for(int i=2;i<Tours[6].Length;i++){Hit(guide,"Next");Check(p.step==i);}
+ Hit(guide,"Finish tour");Check(p.tour==-1&&p.prefs.TourId==-1);
+ Hit(guide,"Tour this page");Check(p.tour==6);
+ Hit(guide,"Skip tour");Check(p.tour==-1);
+ Hit(p.TourSettings,"Replay introduction");Check(p.tour==0);Frame(guide);
+ Frame(guide,new V(1,1),1);Frame(guide,new V(1,1),0);Frame(guide);Check(p.tour==-1,"outside");
+ Hit(p.TourSettings,"Reset tour progress");Check(p.prefs.TourId==-1);
+ p.page=10;p.work=null;Check(p.PageTour==10);p.work=r;Check(p.PageTour==14);
+ p.OpenSet(r);p.guideStep=0;p.prefs.GuidedSets=true;
+ Hit(p.Panel,"Tour this page");Frame(p.Panel);Check(p.tour==14&&p.focusMax!=V.Zero,"editor tour");
+ Hit(p.Panel,"Next##spotlight");Frame(p.Panel);Check(p.step==1&&p.focusMax!=V.Zero&&p.guideStep==0,"review target");
+ Hit(p.Panel,"Skip tour");Check(!p.runSetup&&p.work==r);
+ p.OpenRunSetup();p.prefs.TourId=0;
+ Hit(p.Panel,"Tour this page");Frame(p.Panel);Check(p.tour==15&&p.focusMax!=V.Zero,"run setup target");
+ Hit(p.Panel,"Next##spotlight");Frame(p.Panel);Check(p.step==1&&p.focusMax!=V.Zero&&p.runSetup&&!p.hearing,"sharing target");
+ p.CancelRunSetup();Frame(p.Panel);Check(p.tour==-1&&p.work==r,"close setup stops tour");
+ p.page=2;Frame(p.TourLinks);Check(!widgets.Any());
+ p.playing=mix;Frame(p.TourLinks);p.playing=null;
+ p.prefsPath=root;p.SaveTour(6,0);Check(p.message.Contains("temporary"));
+ p.focusKey="far";Frame(()=>{ImGui.SetCursorPosY(2500);Text("offscreen");p.FocusItem("far");p.ShadeTour();});
+ return;}
+ if(mode=="spotHome"){
+ Check(Tours.Values.All(t=>t.Length>=3));
+ p.prefs.ShowMovementLab=false;p.catalog=new SetCatalog(1,[]);p.StartTour(6);
+ p.step=Array.FindIndex(Tours[6],t=>t.Target=="nav12");Check(p.CurrentStep.Target=="nav5");
+ p.step=Array.FindIndex(Tours[6],t=>t.Target=="nav9");Check(p.CurrentStep.Target=="nav5");
+ p.step=Array.FindIndex(Tours[6],t=>t.Target=="booking");Check(p.CurrentStep.Hint.Contains("Save a Motif Set"));
+ Frame(p.Panel);Frame(p.Panel);Check(p.focusMax!=V.Zero);Hit(p.Panel,"Skip tour");
+ p.catalog=new SetCatalog(1,[r]);p.OpenSet(r);p.workName="Unsaved";
+ void Quick(){Hit(p.Sidebar,"+  Create");Hit(p.Sidebar,"##create3");}
+ Quick();Hit(p.Sidebar,"Keep editing");Check(p.work==r&&p.workName=="Unsaved");
+ Quick();Hit(p.Sidebar,"Discard and create");Check(p.quickOpen&&p.work==null);
+ Hit(p.TourSettings,"check:Hide Your first set");p.LoadProfile();Check(p.prefs.HideFirstSet);return;}
+ if(mode=="spotPages"){
+ p.prefs.TourId=-1;p.prefs.ShowMovementLab=p.prefs.ShowMotifLive=true;p.work=null;
+ foreach(var id in new[]{6,4,11,10,8,3,12,9,5,13}){
+ p.page=id;
+ Action draw=p.Panel;
+ p.StartTour(id);
+ for(int j=0;j<Tours[id].Length;j++){
+ Frame(draw);Frame(draw);
+ Check(p.focusMax!=V.Zero,"missing "+Tours[id][j].Target);
+ Hit(draw,j+1==Tours[id].Length?"Finish tour":"Next##spotlight");
+ }
+ Check(p.tour==-1&&p.page==id,"navigation");}
+ return;}
+ if(mode=="releaseNews"){
+ p.LoadProfile();Check(!p.announceUpdate&&p.prefs.SeenRelease==p.PluginVersion);
+ File.WriteAllText(p.prefsPath,"{\"SeenAnnouncement\":2}");p.LoadProfile();Check(p.announceUpdate,"upgrade from legacy 0.10.0.3");
+ p.hearing=true;Frame(p.UpdatePopup);p.hearing=false;p.runSetup=true;Frame(p.UpdatePopup);p.runSetup=false;
+ p.prefsLocked=true;Frame(p.UpdatePopup);p.prefsLocked=false;p.prefs.HideAnnouncements=true;Frame(p.UpdatePopup);
+ Check(p.announceUpdate);p.prefs.HideAnnouncements=false;
+ Hit(p.UpdatePopup,"View changelog");Check(p.page==5&&p.settingsTab=="Help & Updates"&&p.showChangelog);Frame(p.Settings);
+ p.LoadProfile();Check(!p.announceUpdate&&p.prefs.SeenRelease==p.PluginVersion);
+ Hit(p.Settings,"check:Hide update");p.LoadProfile();Check(p.prefs.HideAnnouncements);
+ Hit(p.Changelog,"Hide changelog");Check(!p.showChangelog);Hit(p.Changelog,"Changelog");Check(p.showChangelog);
+ p.prefs.HideAnnouncements=false;p.prefs.SeenRelease="0.10.0.3";p.SavePrefs();p.LoadProfile();Check(p.announceUpdate,"patch update");p.prefsPath=root;
+ Hit(p.UpdatePopup,"Got it");Check(!p.announceUpdate&&p.message!="");return;}
+ if(mode=="coverageHome"){
+ p.work=null;p.prefs.Quick=new(1,10,5,true,false,true,true,true,pl.Id);
+ Hit(p.Home,"Your first set");Hit(p.Home,"Hide this guide");Check(p.prefs.HideFirstSet);
+ Frame(p.Home);Check(!widgets.Any(w=>w.Name=="Your first set")&&widgets.Any(w=>w.Name=="Quick Motif Set"));
+ Hit(p.TourSettings,"check:Hide Your first set");Check(!p.prefs.HideFirstSet);
+ Hit(p.Sidebar,"+  Create");Hit(p.Sidebar,"##create3");Check(p.quickOpen&&p.quickPlaylist==pl.Id);
+ p.prefs.Quick=p.prefs.Quick with{Playlist=Guid.Empty};p.BeginQuick();Check(p.quickPlaylist==Guid.Empty);
+ p.quickOpen=false;Hit(p.Home,"Continue editing");Check(p.work.Id==r.Id);p.BeginQuick();Hit(p.Home,"Continue editing");return;}
+ if(mode=="coverageToggles"){
+ width=480;Frame(p.Settings);Check(!widgets.Any(x=>x.Name.Contains("Browse...")));
+ width=1200;Hit(p.Settings,"Support");Frame(p.Settings);Check(widgets.Any(x=>x.Name=="Diagnostics")&&p.settingsTab=="Support");
+ Hit(p.Settings,"Help & Updates");Hit(p.Settings,"Mods");Hit(p.Settings,"Appearance");
+ foreach(var target in Tours[5]){p.focusKey=target.Target;Frame(p.Settings);}
+ p.focusKey="";Hit(p.Settings,"Appearance");
+ p.prefs.StudioOpacity=100;Hit(p.Settings,"slider:##studioOpacity");Check(p.prefs.StudioOpacity<100);
+ Hit(p.Settings,"Playback");Hit(p.Settings,"check:Emote Bypass compatibility");Hit(p.MiniSettings,"check:Compact performance");
+ p.OpenSet(r);p.prefs.GuidedSets=false;Hit(p.SetPage,"More");Hit(p.SetPage,"check:Hide empty chat");Hit(p.SetPage,"check:Hide empty Wardrobe");
+ Check(p.prefs.HideEmptyCues&&p.prefs.HideEmptyWardrobe);Frame(()=>p.SetTimeline());return;}
+
+ if(mode=="libraryMix"){
+ p.page=4;p.free=false;p.PlayFile(a);Hit(()=>p.PlaybackModes(450),"Shuffle");
+ Check(p.free&&p.freeShuffle&&!p.shuffle,"library shuffle should enable Free Play");
+ p.repeat=false;Frame(p.FreePlayHint);p.repeat=true;Frame(p.FreePlayHint);p.repeat=false;
+ p.librarySearch="absent-track";Frame(p.FreePlayHint);p.librarySearch="";
+ var files=new[]{a,b};var last=p.LibraryChoice(files,a,1);
+ var next=p.LibraryChoice(files,last,1,true);
+ Check(next!=last&&next==p.LibraryChoice(files,last,1,true)&&next==p.LibraryChoice(files,last,1),"stable next across shuffle");
+ Hit(()=>p.PlaybackModes(450),"Shuffle");Check(p.free&&!p.freeShuffle);
+ p.StartQueue(pl);Frame(p.FreePlayHint);p.Stop();Frame(p.FreePlayHint);
+ p.page=4;Check(p.IdlePlaylist==null);Hit(()=>p.PlaybackModes(450),"Shuffle");Check(p.freeShuffle);
+ Hit(()=>p.Library(false),"check:Free play");Check(!p.free&&!p.freeShuffle);return;}
+ if(mode.StartsWith("crowd")){
+ var move=new Move(216,"Dance",200000,40000).WithExpression(20000,216).WithExpression(20376,174);
+ p.OpenSet(r with{Audio=[new(new(Guid.NewGuid(),"a.wav"),1200000)],Moves=[move],
+ Stage=[new(220000,StageKind.Say,"One"),new(222000,StageKind.Yell,"Two")],
+ Wardrobe=[new(220000,OutfitAction.Design,0,Guid.NewGuid(),"Look"),new(220376,OutfitAction.RestoreSlot,7)]});
+ V point=default;int y=mode=="crowdFace"?167:mode=="crowdChat"?200:238;
+ Action lane=()=>{point=ImGui.GetCursorScreenPos()+new V((p.W-2*p.s)*220000/1200000f,y*p.s);p.SetTimeline();};
+ Frame(lane);Frame(lane,point);Frame(lane,point,1);Frame(lane,point,0);Frame(lane);
+ Hit(lane,"03:40.000");Frame(lane);
+ Check(p.head==220000&&p.past.Count==0,"choose exact cue without moving neighbors");
+ if(mode=="crowdWardrobe")Check(p.outfitOriginal==p.work.Wardrobe[0]);
+ if(mode=="crowdChat")Check(p.cueOriginal==p.work.Stage[0]);
+ if(mode=="crowdFace")Check(p.expressionOffset==20000);
+ return;}
+ void CheckSetTour(int id){
+ p.page=10;Check(p.PageTour==id,"Wrong set tour "+id);
+ p.tour=id;
+ for(p.step=0;p.step<Tours[id].Length;p.step++){
+ p.TourFrame();Frame(p.focusKey=="nav6"?p.Sidebar:p.SetPage);Check(p.focusMax!=V.Zero,"Missing "+id+" "+p.focusKey);
+ }
+ p.tour=-1;p.focusKey="";
+ }
+ if(mode=="portableGroup"){
+ p.catalog=new SetCatalog(1,[]);CheckSetTour(10);
+ p.quickOpen=true;CheckSetTour(26);p.quickOpen=false;
+ p.OpenSet(r);p.prefs.GuidedSets=true;
+ p.SetStage(0);CheckSetTour(14);p.SetStage(1);CheckSetTour(23);p.SetStage(2);CheckSetTour(24);
+ p.prefs.GuidedSets=false;CheckSetTour(25);p.studioReview=true;CheckSetTour(24);p.OpenSet(null);
+ p.library=[];
+ var partner=r with{Id=Guid.NewGuid(),Name="Partner",Moves=[r.Moves[0]],Notes="private",Stage=[new(200,StageKind.Say,"partner cue")]};
+ p.catalog=new(1,[r,partner]);
+ var before=p.catalog;
+ Frame(p.SetPage);
+ Check(!widgets.Any(x=>x.Name=="Group choreography")&&widgets.Any(x=>x.Name=="Import .motif"),"Only single-set sharing is offered");
+ Check(!Tours.ContainsKey(28)&&!Tours.ContainsKey(29)&&!Tours[10].Any(x=>x.Target=="groupSet"));
+ Check(!Tours[15].Concat(Tours[17]).Any(x=>x.Hint.Contains("Group start")||x.Hint.Contains("group starts")));
+ var file=Path.Combine(root,"duet.motif");
+ var bytes=JsonSerializer.SerializeToUtf8Bytes(new Dictionary<string,object>{{"Format",2},{"Set",null},{"Roles",new[]{ShareCopy(r,false),ShareCopy(partner,false)}}},portableJson);
+ File.WriteAllBytes(file,bytes);
+ p.LoadPortable(true,file);
+ Check(p.review==null&&p.work==null&&p.PageTour==10&&p.shareStatus.Contains("single set"),"Group file should explain how to import a single set");
+ Check(File.ReadAllBytes(file).SequenceEqual(bytes)&&ReferenceEquals(p.catalog,before),"Keep existing group files and library intact");
+ var single=Path.Combine(root,"partner.motif");
+ File.WriteAllBytes(single,ShareBytes(partner,false));
+ p.tracks=[a,b];p.LoadPortable(true,single);
+ Check(p.shareStatus==""&&p.review!=null&&p.review.Set.Notes=="","Ordinary sharing still works after a group file");
+ CheckSetTour(27);Check(p.review.Set.Moves.Length==1&&p.review.Set.Stage.Single().Body=="partner cue","Partner cues and moves only");
+ Hit(p.SetPage,"Open as new set");
+ Check(p.work.Name=="Partner"&&p.work.Id!=partner.Id&&p.work.Stage.Length==0&&p.catalog.Sets.Length==2,"New draft, optional cues off");
+ return;
+ }
+ if(mode=="portableCard"){
+ foreach(var target in new[]{"importSet","exportSet"}){
+ Check(Tours[10].Any(t=>t.Target==target));p.focusKey=target;p.focusMax=V.Zero;Frame(p.SetPage);Check(p.focusMax!=V.Zero,target);
+ }
+ Check(Tours[14].Any(t=>t.Title.Contains("Export")));p.focusKey="";
+
+ Check(ChoiceTitle(0,new(@"abc123\Golden Hour.wav",""))=="Golden Hour.wav");
+ Check(ChoiceTitle(2,new("Dress",""))=="Dress");
+ Check(ChoiceTitle(1,new("Intro / Base","")).StartsWith("Standard emote"));
+ Check(ChoiceTitle(1,new("Intro / Base","source")).StartsWith("Modded dance"));
+ p.catalog=new(1,[r with{Name="Seb: Test.motif",Notes="private"}]);
+ Hit(p.SetPage,"Export");Hit(p.SetPage,"Export .motif");
+ Check(p.picker.Suggested=="Seb_ Test.motif");var saved=Path.Combine(root,"Custom.MOTIF");
+ p.picker.Single(true,saved);Check(p.work==null&&p.shareStatus.Contains(saved)&&!File.ReadAllText(saved).Contains("private"));
+ p.catalog=new(1,[r with{Name="..."}]);Hit(p.SetPage,"Export");Hit(p.SetPage,"Export .motif");Check(p.picker.Suggested=="Motif Set.motif");
+ p.picker.Single(false,saved);Hit(p.SetPage,"Run set");Check(p.runSetup&&p.work.Name=="...");return;
+ }
+ if(mode=="portableNotes"){
+ p.ReadSets();p.OpenSet(r);p.StoreSet();
+ Hit(p.SetPage,"Set notes");Check(p.setPad,"open notes");
+ p.workNotes="take a breath\nturn left";Check(p.DirtySet,"dirty notes");p.StoreSet();
+ p.OpenSet(null);Hit(p.SetPage,"Studio notes");Check(p.studioPad);
+ void StudioPad()=>p.PadBody(false,ref p.scratch);
+ p.scratch="private";p.setError="locked";Hit(StudioPad,"Save studio notes");Check(p.noteStatus.StartsWith("Save failed"));
+ p.setError="";Hit(StudioPad,"Save studio notes");p.OpenSet(p.catalog.Sets.Single());
+ p.setPad=true;Frame(p.DrawPads);Frame(p.DrawPads);p.StoreSet(true);
+ p.ReadSets();Check(p.scratch=="private"&&p.catalog.Sets.All(x=>x.Notes==p.workNotes)&&p.catalog.Sets.Length==2);
+ p.OpenSet(r);Check(p.workNotes=="");return;
+ }
+ if(mode=="portableShare"){
+ p.library=[];p.OpenSet(r);p.workNotes="secret";
+ p.work=r with{Audio=[r.Audio[0] with{Song=new(Guid.NewGuid(),@"private\a.wav")},r.Audio[1]],Stage=[new(100,StageKind.Say,"Hello")],Wardrobe=[new(50,OutfitAction.Restore)]};
+ Hit(p.SetPage,"More");Hit(p.SetPage,"Export .motif");
+ var file=Path.Combine(root,"Evening.motif");
+ Check(p.picker.Suggested=="Timeline.motif");p.picker.Single(false,file);Check(!File.Exists(file));
+ p.picker.Single(true,Path.Combine(root,"Evening"));Check(p.feedback.Contains(file)&&File.Exists(file));
+ p.picker.Single(true,file);Check(p.feedback.StartsWith("Export failed"));
+ var json=File.ReadAllText(file);Check(!json.Contains("private")&&!json.Contains("secret"));
+ p.includeNotes=true;Check(Encoding.UTF8.GetString(ShareBytes(p.work with{Notes=p.workNotes},p.includeNotes)).Contains("secret"));
+ p.OpenSet(null);Hit(p.SetPage,"Import .motif");p.picker.Single(false,file);
+ p.picker.Single(true,file);Check(p.review!=null,p.shareStatus);
+ Hit(p.SetPage,"Cancel import");Check(p.review==null);
+ p.tracks=[a,Path.Combine(p.home,"sub","a.wav")];p.LoadPortable(true,file);
+ Frame(p.SetPage);Check(p.review.Rows.Values.Count(x=>x.Pick==null)==2);
+ Hit(p.SetPage,"Match");Hit(p.SetPage,"Use");Hit(p.SetPage,"Match",1);Hit(p.SetPage,"Use");
+ Hit(p.SetPage,"Movements (");Hit(p.SetPage,"Match");p.review.Search="No such dance";Frame(p.SetPage);Hit(p.SetPage,"Close matches");
+ Hit(p.SetPage,"Cues (");p.review.Chat=true;Frame(p.SetPage);
+ Hit(p.SetPage,"Wardrobe (");p.review.Outfits=true;Frame(p.SetPage);
+ Hit(p.SetPage,"Songs (");Hit(p.SetPage,"Open as new set");
+ Check(p.work.Id!=r.Id&&p.work.Stage.Length==1&&p.work.Wardrobe.Length==1&&p.work.Audio[0].Song.RelativeFile=="a.wav"&&p.DirtySet);
+ p.tracks=[a,b];p.LoadPortable(true,file);var draft=p.LocalDraft(p.review);Check(draft.Stage.Length==0&&draft.Wardrobe.Length==0&&draft.Id!=p.work.Id);
+ p.review.Rows.Values.ElementAt(2).Pick=new("new dance","new",42,1500);
+ Check(p.LocalDraft(p.review).Moves[0].Timing==TimingMode.Fixed);
+ p.review=null;p.workName="";Hit(p.SetPage,"More");Hit(p.SetPage,"Export .motif");Check(p.feedback.StartsWith("Export failed"));
+ p.workName="OK";p.work=r with{Marks=[new(1,new string('a',ShareLimit))]};
+ try{ShareBytes(p.work with{Notes=p.workNotes},p.includeNotes);Check(false);}catch(InvalidDataException){}
+ File.WriteAllBytes(file,new byte[ShareLimit+1]);p.LoadPortable(true,file);Check(p.review==null);
+ File.WriteAllText(file,json.Replace("\"Format\":1","\"Format\":2"));p.LoadPortable(true,file);Check(p.review==null);
+ File.WriteAllText(file,"{}");p.LoadPortable(true,file);Check(p.review==null);
+ return;
+ }
+ if(mode=="portableValidation"){
+ void Reject(Routine bad){try{CheckPortable(bad);Check(false);}catch(InvalidDataException){}}
+ Reject(r with{Notes=new string('x',32768)});Reject(r with{Grid=new(-1,0,0)});
+ var first=r.Moves[0];
+ void BadMove(Move m)=>Reject(r with{Moves=[m]});
+ BadMove(first with{Length=86400001});BadMove(first with{Id=65536});
+ BadMove(first with{Range=new(1,2)});
+ foreach(var e in new ExpressionCue[]{new(-1,1),new(1000,1),new(10,0),new(10,65536)})BadMove(first with{Expressions=[e]});
+ CheckPortable(r with{Moves=[first with{Expressions=[new(1,42)],LoopMs=1000,Range=new(0,500)}]});
+ p.library=[new("gold",new Dance("Gold",a,1,"Animation","Base","dance04_loop","",true),"Gold","Gold")];p.links["gold"]=new(216,"",0,false);
+ p.OpenSet(r with{Wardrobe=[new(1,OutfitAction.Design,0,Guid.NewGuid(),"Dress")],Moves=[first with{SourceKey="sensitive",Name=p.DisplayMovement(p.library[0])}]});
+ p.library.Add(p.library[0] with{Key="unmapped"});p.autoIds=new(){{"unmapped",0}};
+ p.fixtureApi=new(){Designs=new(){{Guid.NewGuid(),"Dress"}}};
+ var file=Path.Combine(root,"mod.motif");File.WriteAllBytes(file,ShareBytes(p.work with{Notes=p.workNotes},p.includeNotes));Check(!File.ReadAllText(file).Contains("sensitive"));
+ p.LoadPortable(true,file);Check(p.review!=null,p.shareStatus);Check(p.review.Rows.Values.ElementAt(2).Options.All(x=>x.Key!="unmapped"),"Exclude unresolved dances");Frame(p.ImportPanel);
+ p.review.Area=2;Frame(p.ImportPanel);p.review.Outfits=true;p.review.Rows["Design / Dress"].Pick=null;Frame(p.ImportPanel);var id=Guid.NewGuid();
+ p.review.Rows["Design / Dress"].Pick=new("Dress",id.ToString());
+ var local=p.LocalDraft(p.review);Check(local.Moves[0].SourceKey=="gold"&&local.Wardrobe[0].Design==id);
+ var keys=Enumerable.Range(0,8).Select(i=>"private-pack-"+i).ToArray();
+ var template=p.library[0];
+ var goldPath="chara/human/c0101/animation/a0001/bt_common"+LoopSuffix(Native(119));
+ p.library=keys.Select(k=>template with{Key=k,Source=template.Source with{File=k+".pap",Paths=[goldPath]}}).ToList();
+ foreach(var k in keys)p.links[k]=new(119,"Shared name",0,false);
+ var shared=r with{Moves=keys.Select((k,i)=>first with{Id=119,SourceKey=k,Name="Shared name",At=i*1000,Length=1000,LoopMs=2000,Range=new(100,1100)}).ToArray()};
+ File.WriteAllBytes(file,ShareBytes(shared,false));
+ Check(!File.ReadAllText(file).Contains("private-pack"),"Keep local keys private");
+ p.links[keys[0]]=new(119,"Renamed",0,false);
+ p.LoadPortable(true,file);
+ Check(p.review.Rows.Keys.Count(k=>k.StartsWith("Movement /"))==8,"Each Gold Dance mod must have its own row");
+ var restored=p.LocalDraft(p.review);
+ Check(restored.Moves.Select(m=>m.SourceKey).SequenceEqual(keys)&&restored.Moves.All(m=>m.Range!=null),"Restore every original link and trim");
+ var incomplete=p.library.Where(i=>i.Key!=keys[2]).ToArray();
+ try{RoutePair(restored,incomplete,_=>true,_=>true);Check(false);}
+ catch(InvalidOperationException e){Check(e.Message.Contains("Gold Dance")&&e.Message.Contains("00:02.000")&&e.Message.Contains("Shared name")&&!e.Message.Contains(keys[2]),e.Message);}
+ try{RoutePair(restored,p.library.Append(p.library[2]),_=>true,_=>true);Check(false);}
+ catch(InvalidOperationException e){Check(e.Message.Contains("More than one")&&e.Message.Contains("00:02.000"),e.Message);}
+ var routed=RoutePair(restored,p.library,_=>true,_=>true);
+ Check(routed.Items.Select(i=>i.Key).SequenceEqual(keys)&&routed.Routed.Moves.Select(m=>m.Id).Distinct().Count()==8,"Route all eight imported mods separately");
+ var rows=p.review.Rows.Where(x=>x.Key.StartsWith("Movement /")).Select(x=>x.Value).ToArray();
+ p.review.Area=1;Frame(p.ImportPanel);
+ Hit(p.ImportPanel,"Match");p.review.Limit=1;Hit(p.ImportPanel,"Show more matches");Check(p.review.Limit==31);p.review.Editing=-1;
+ rows[0].Pick=new("Gold Dance","",119);
+ Check(!SharedStandard(rows));
+ rows[1].Pick=rows[0].Pick;Check(SharedStandard(rows));Frame(p.ImportPanel);
+ Check(p.LocalDraft(p.review).Moves[0].Range==null);
+ try{RoutePair(p.LocalDraft(p.review),p.library,_=>true,_=>true);Check(false);}
+ catch(InvalidOperationException ex){Check(ex.Message.Contains("Link dance")&&ex.Message.Contains("Gold Dance"));}
+ p.library.RemoveAt(0);p.LoadPortable(true,file);
+ Check(p.review.Rows.Values.Count(x=>x.Pick==null)==1,"Missing variant never steals a sibling");
+ void Legacy(string label){
+ File.WriteAllBytes(file,JsonSerializer.SerializeToUtf8Bytes(new Portable(1,r with{Moves=[first with{Id=119,Name=label,SourceKey="mod"}]}),portableJson));
+ p.LoadPortable(true,file);}
+ Legacy("Shared name");Frame(p.ImportPanel);Check(p.review.Rows.Values.Last().Pick==null,"Never guess across duplicate names");
+ p.library.Add(template with{Key=keys[0]});Legacy(" RENAMED ");Check(p.LocalDraft(p.review).Moves[0].SourceKey==keys[0]);
+ var oldRow=p.review.Rows.Values.Last();
+ oldRow.Pick=new("Gold Dance","",119);Check(p.LocalDraft(p.review).Moves[0].SourceKey=="");
+ oldRow.Pick=new("Another","different",119);Check(p.LocalDraft(p.review).Moves[0].Name=="Another");
+ oldRow.Pick=new("Other","other",42);Check(p.LocalDraft(p.review).Moves[0].Id==42);
+ p.library=[template];p.links["gold"]=new(119,"",0,false);Legacy(p.DisplayMovement(template));Check(p.LocalDraft(p.review).Moves[0].SourceKey=="gold");
+ return;
+ }
+ if(mode=="coverageWardrobe"){
+ width=2400;
+ p.OpenSet(r);p.snapSet=false;p.zoomSet=1;p.windowStart=0;
+ var id=Guid.NewGuid();p.fixtureApi=new(){Designs=new(){{id,"Look"}}};
+ p.fixtureGear=[new(12,new("Coat"),new(1,4))];p.fixtureStains=[];
+ p.work=r with{Wardrobe=[new(1000,OutfitAction.Remove,4),new(1000,OutfitAction.Remove,7),new(1050,OutfitAction.Restore),new(3000,OutfitAction.Design,0,id,"Look")]};
+ V point=default;int ms=1000;
+ Action lane=()=>{point=ImGui.GetCursorScreenPos()+new V((p.W-2*p.s)*ms/10000f,196*p.s);p.SetTimeline();};
+ void Bottom(){var pos=Locate(lane,"Remove Body");Frame(lane,pos);io.AddMouseWheelEvent(0,-10);Frame(lane,pos);Frame(lane,pos);Frame(lane,pos);}
+ void Click(){Frame(lane);Frame(lane,point);Frame(lane,point,1);Frame(lane,point,0);Frame(lane);}
+ void ShiftGroup(int target){
+ ms=1000;Frame(lane);Frame(lane,point);Frame(lane,point,1);ms=target;Frame(lane,point);Frame(lane,point);Frame(lane,point,0);}
+ ShiftGroup(6100);Check(p.work.Wardrobe.Count(c=>Math.Abs(c.At-6100)<10)==2,"move wardrobe group");
+ p.Travel(false);p.snapSet=true;ShiftGroup(3000);Check(p.feedback.Contains("conflicts")&&p.past.Count==0,"conflicting group");
+ p.snapSet=false;ms=1000;Frame(lane);Frame(lane,point);Frame(lane,point,1);Frame(lane,point-new V(0,50));Frame(lane,point-new V(0,50),0);
+ Check(p.past.Count==0,"cancel outside wardrobe");
+ ms=1000;
+ Click();Hit(lane,"Remove Body");var originalDraft=p.outfitDraft;
+ p.outfitDraft=new(ms,OutfitAction.Restore);Frame(lane);p.outfitDraft=new(ms,OutfitAction.Remove,7);Frame(lane);p.outfitDraft=originalDraft;Hit(lane,"Cancel");
+ Click();Hit(lane,"Add another item");Hit(lane,"Action");Hit(lane,"Remove Hands");Hit(lane,"Add cue");
+ Check(p.work.Wardrobe.Length==5,"group add");
+ Click();Hit(lane,"Remove Hands");Hit(lane,"Delete");Check(p.work.Wardrobe.Length==4,"delete");
+ ms=3000;Click();Hit(lane,"Wear Look");Hit(lane,"Action");Bottom();Hit(lane,"Restore starting outfit");Hit(lane,"Save cue");
+ Check(p.work.Wardrobe.Last().Action==OutfitAction.Restore,"save");
+ p.fixtureApi.Designs[Guid.NewGuid()]="Other";
+ ms=4000;Click();Hit(lane,"Action");Bottom();Hit(lane,"Apply saved design");Hit(lane,"Design");
+ Hit(lane,"query:##designSearch");io.AddInputCharacter('l');Frame(lane);Frame(lane);
+ Check(p.designQuery=="l"&&!widgets.Any(w=>w.Name.StartsWith("Other")),"filter designs");Hit(lane,"Look");Hit(lane,"Add cue");
+ Check(p.work.Wardrobe.Last().Design==id,"design");p.wardrobeConsent=true;Frame(p.StageOptions);
+ ms=4180;Click();Check(p.outfitOriginal==null&&Math.Abs(p.outfitDraft.At-ms)<20,"label should allow adjacent cue");Hit(lane,"Cancel");
+ ms=5000;Click();Check(p.designQuery=="");Hit(lane,"Action");Hit(lane,"Replace with");Hit(lane,"Slot");Hit(lane,"Body");Hit(lane,"Item");Hit(lane,"Coat");Hit(lane,"Add cue");
+ Check(p.work.Wardrobe.Last().ItemId==12,"item");
+ ms=6000;Click();Hit(lane,"Action");Hit(lane,"Restore individual slot");Hit(lane,"Add cue");
+ Check(p.work.Wardrobe.Last().Action==OutfitAction.RestoreSlot,"restore");
+ ms=6500;Click();Hit(lane,"Action");Bottom();Hit(lane,"Hide weapon");Hit(lane,"Add cue");Check(p.work.Wardrobe.Last().Action==OutfitAction.HideWeapon);
+ ms=7000;p.fixtureApi.Designs.Clear();Click();
+ p.outfitDraft=new(ms,OutfitAction.Replace,4,Name:"Stale"){ItemId=44};Frame(lane);
+ p.outfitDraft=new(ms,OutfitAction.Design,0,id,"Gone");Frame(lane);
+ p.outfitDraft=new(ms,OutfitAction.Remove,4);Hit(lane,"Action");Bottom();Hit(lane,"Apply saved design");Frame(lane);Hit(lane,"Cancel");
+ var kept=Trimmed(p.work,0,0,5000,false).Wardrobe;
+ Check(kept.Length==8&&kept.SequenceEqual(p.work.Wardrobe)&&kept.Last().Action==OutfitAction.HideWeapon,"unchanged trim preserves all eight wardrobe cues");return;}
+ if(mode=="coverageMovement"){
+ var q=MappedFixture(root);q.standard=p.standard;q.standardIndex=p.standardIndex;q.allFiles=true;
+ var first=q.LibraryItems().First();
+ q.library=Enumerable.Range(1,16).Select(i=>first with{Key="d"+i,Source=first.Source with{Likely=true},Search="item "+i}).ToList();
+ foreach(var x in q.library)q.links[x.Key]=new(216,"Dance"+x.Key,5,true);
+ q.links["d1"]=new(216,"DanceOne",3,true){Notes=null};
+ Check(!q.MatchMovement(q.library[0],"zzzz"));q.catalog=new SetCatalog(1,[r with{Moves=[new(1,"unlinked",0,500),new(1,"missing",500,500){SourceKey="bad"},..q.library.Select((v,i)=>new Move(216,"dance",1000+500*i,500){SourceKey=v.Key})]}]);
+ Hit(q.RecentSetDances,"Dances from");Frame(q.RecentSetDances);Hit(q.RecentSetDances,"DanceOne");Check(q.picked!=null);
+ q.picked=null;q.catalog=new SetCatalog(1,[r]);Frame(q.RecentSetDances);
+ q.showMoreFilters=true;Hit(q.MovementPage,"check:Ready for Sets");Hit(q.MovementPage,"check:Ready for Sets");
+ Hit(q.MovementPage,"check:Needs emote");Hit(q.MovementPage,"check:Needs emote");
+ q.showMoreFilters=false;q.showOther=true;q.unmappedOnly=true;q.libraryMin=2;Frame(q.MovementPage);
+ q.showOther=false;q.libraryMin=0;Frame(q.MovementPage);q.unmappedOnly=false;q.libraryMin=1;Frame(q.MovementPage);
+ q.libraryMin=0;q.OpenSet(r);
+ q.library.Insert(0,first with{Key="oversized",Source=first.Source with{Likely=true}});q.links["oversized"]=new(70000,"",2,false);
+ q.library.Insert(0,first with{Key="zero",Source=first.Source with{Likely=true}});
+ q.library.Insert(0,first with{Key="wave",Source=first.Source with{Likely=false,Motion="wave"}});
+ q.autoIds=new(){{"zero",0},{"wave",0}};q.chosen=0;
+ Action swap=()=>q.SwapPicker(q.work.Moves[0]);
+ Hit(swap,"Replace dance");q.swapFind="zzzz";Frame(swap);q.swapFind="";Frame(swap);Hit(swap,"DanceOne");
+ Check(q.work.Moves[0].SourceKey=="d1","replacement");q.chosen=0;q.copiedMovement=r.Moves[1];
+ Hit(q.InspectBlock,"Paste over dance");Check(q.work.Moves[0].Id==103);return;}
+ if(mode=="coverageRightClick"){
+ p.OpenSet(r);p.snapSet=false;p.zoomSet=1;p.windowStart=0;
+ var pt=V.Zero;int x=1500,y=111;
+ Action lane=()=>{pt=ImGui.GetCursorScreenPos()+new V((p.W-2*p.s)*x/10000f,y*p.s);p.SetTimeline();};
+ void Right(Action draw){
+ Frame(draw);Frame(draw,pt);io.AddMouseButtonEvent(1,true);Frame(draw,pt);io.AddMouseButtonEvent(1,false);Frame(draw,pt);Frame(draw);}
+ x=100;Right(lane);x=9000;Right(lane);
+ p.chosen=1;x=1500;Right(lane);Check(p.work==r&&p.chosen==0,"right click selects without deleting");Hit(lane,"Remove block");Check(p.work.Moves.SequenceEqual(r.Moves.Skip(1)),"remove pointed movement");
+ p.Travel(false);Check(p.work==r,"undo right-click removal");
+ Right(lane);Hit(lane,"Copy dance");Check(p.copiedMovement==r.Moves[0]);
+ x=3500;Right(lane);Hit(lane,"Paste dance here");Check(p.work.Moves[1].Id==216);
+ x=1500;Right(lane);Hit(lane,"Duplicate after block");io.AddKeyEvent(ImGuiKey.ModShift,false);
+ p.OpenSet(r);y=45;Right(lane);Check(p.cutIndex==0,"open trim");p.cutIndex=-1;
+ p.work=r with{Audio=[]};Right(lane);Check(p.cutIndex==-1);p.OpenSet(r);
+ Action rack=()=>{pt=ImGui.GetCursorScreenPos()+new V(12,15);p.RackRow(a,0);};
+ Action row=()=>{pt=ImGui.GetCursorScreenPos()+new V(80,14);p.TrackRow(a,false);};
+ foreach(var note in new[]{"","test"}){p.prefs.SongEdits[a]=new(Notes:note);Frame(row);Frame(row,pt);Frame(rack);Frame(rack,pt);}
+ Right(rack);Check(p.cutIndex==0,"rack trim");
+ p.work=r with{Marks=[r.Marks[0] with{At=0},r.Marks[0],r.Marks[0] with{At=9999}]};
+ p.zoomSet=2;p.windowStart=2500;y=235;
+ foreach(var fraction in new[]{1000,3300,8000}){x=fraction;Frame(lane);Frame(lane,pt);Frame(lane,pt,1);Frame(lane,pt,0);}
+ p.page=4;Action library=()=>p.Library(false);Hit(library,"Edit");Check(p.editingSong!=null);return;}
+ if(mode=="coveragePacks"){
+ p.lab=new RedirectSession(new JournalApi(),Path.Combine(root,"ticket"));p.OpenSet(r);p.packReturn="Penumbra did not resolve the selected animation for Test | path";
+ Hit(p.PackReturnNotice,"Technical details");p.packReturn="Penumbra did not resolve the selected animation";Frame(p.PackReturnNotice);
+ Hit(p.PackReturnNotice,"Reopen Run Set");Check(p.runSetup);
+ return;}
+
+ if(mode=="coverageKeys"){
+ p.OpenSet(r);p.prefs.GuidedSets=false;p.ApplySet(r with{Name="History",Marks=[]});Frame(p.SetPage);
+ void Key(ImGuiKey k,bool down){io.AddKeyEvent(k,down);Frame(p.SetPage);Frame(p.SetPage);}
+ Key(ImGuiKey.ModCtrl,true);Key(ImGuiKey.Z,true);Key(ImGuiKey.Z,false);Check(p.work==r,"undo");
+ Key(ImGuiKey.Y,true);Key(ImGuiKey.Y,false);Check(p.work.Marks.Length==0,"redo");
+ Key(ImGuiKey.ModCtrl,false);
+ p.work=r with{Moves=[new(216,"A",0,1000),new(216,"B",1200,1000)]};
+ p.compatChoice=false;p.runSetup=true;Hit(p.ShowRun,"Emote Replacements");Check(!p.runSetup);return;}
+ if(mode=="coveragePreview"){
+ var q=MappedFixture(root);q.standard=p.standard;q.standardIndex=p.standardIndex;q.allFiles=true;
+ var item=q.LibraryItems().First();q.showOther=true;q.renderedList=q.FilterLibrary();
+ q.lines=[new(new("test"),"Audio",2,1,1,item with{Source=item.Source with{OtherAudio=false,Music=[new("Music","On","Off",[])]}},false)];Frame(q.DrawBranches);
+ q.lines=[new(new("test"),"Music",3,1,1,item with{Source=item.Source with{OtherAudio=true}},false)];Frame(q.DrawBranches);
+ q.allFiles=false;Frame(q.DrawBranches);q.allFiles=true;
+ q.lines=[new(new("test"),"Preview",3,1,1,item,false)];
+ q.links[item.Key]=new(216,"",2,true);q.testUnlock=_=>true;
+ var pt=Locate(q.DrawBranches,"* ");Frame(q.DrawBranches,pt);
+ void Menu(){Frame(()=>{ImGui.PushID(0);ImGui.OpenPopup("previewDance");ImGui.PopID();q.DrawBranches();},pt);Frame(q.DrawBranches,pt);}
+ Menu();q.testUnlock=_=>false;Frame(q.DrawBranches);q.testUnlock=_=>true;
+ q.hearing=true;Frame(q.DrawBranches);q.hearing=false;q.playing=mix;Frame(q.DrawBranches);q.playing=null;
+ q.live=216;Frame(q.DrawBranches);q.live=0;
+ q.autoIds=new(){{item.Key,0}};q.links[item.Key]=new(0,"",2,false);Frame(q.DrawBranches);q.links[item.Key]=new(70000,"",2,false);Frame(q.DrawBranches);
+ q.links[item.Key]=new(216,"",2,true);q.previewSend=_=>false;Hit(q.DrawBranches,"Perform in game");Check(q.libraryNotice.Contains("declined"),q.libraryNotice);
+ q.previewSend=_=>true;Frame(q.DrawBranches,pt);Frame(q.DrawBranches,pt);io.AddMouseButtonEvent(1,true);Frame(q.DrawBranches,pt);io.AddMouseButtonEvent(1,false);Frame(q.DrawBranches,pt);Hit(q.DrawBranches,"Perform in game");Check(q.libraryNotice.StartsWith("Requested"));return;}
+ if(mode=="coverageLegacy"){
+ File.WriteAllText(p.prefsPath,"{\"SongEdits\":null}");p.LoadProfile();Check(p.prefs.SongEdits!=null);
+ var other=Path.Combine(root,"legacy.json");File.WriteAllText(other,"{\"SongEdits\":null}");
+ Vault.Prepare(other,"browser.json",Path.Combine(root,"old"),root);
+ Check(JsonSerializer.Deserialize<Preferences>(File.ReadAllText(other)).SongEdits.Count==0);
+ var desc=new Dance("test",a,1,"","Base","sp05_loop","",true);
+ p.gameMotions=new();
+ Check(p.Candidates(desc with{Paths=["chara/human/c0101/animation/a0001/bt_common/emote_sp/sp05_loop.pap"]}).Contains(149));
+ p.Candidates(desc with{Paths=["other/file.pap","other/emote_sp/sp05_loop.pap"]});
+ return;}
+ if(mode=="coverageQuick"){
+ p.quickStandard=true;p.quickMinSeconds=5;p.eligibilityDue=0;Frame(p.QuickSummary);p.quickMusic=true;p.quickDraft=r;p.quickOpen=true;
+ Hit(p.QuickPanel,"Regenerate dances");Check(p.quickNote!="","incompatible minimum");
+ p.quickMinSeconds=0;p.quickDraft=r;Hit(p.QuickPanel,"Regenerate dances");Check(p.quickDraft.Audio==r.Audio);return;}
+
+ if(mode=="wardrobePicker"){
+ p.OpenSet(r);
+ p.wardrobeItems[4]=Enumerable.Range(1,9).Select(i=>new GearChoice((uint)i,"Coat "+i,0,(byte)(i%3))).ToArray();
+ p.wardrobeDyes[2]="Red";p.wardrobeDyes[5]="Blue";
+ p.outfitDraft=new OutfitCue(3000,OutfitAction.Replace,4);
+ Action picker=()=>p.GearPicker(3000);
+ Hit(picker,"Item");
+ var hover=Locate(picker,"Coat 1");Frame(picker,hover);io.AddMouseWheelEvent(0,-10);Frame(picker,hover);Frame(picker,hover);
+ Hit(picker,"Next");Check(p.gearPage==1,"next");Hit(picker,"Previous");Check(p.gearPage==0,"previous");
+ Hit(picker,"query:##gearSearch");io.AddInputCharacter('2');Frame(picker);Check(p.gearQuery=="2");
+ Hit(picker,"Coat 2");
+ Check(p.outfitDraft.ItemId==2,"pick coat");
+ Hit(picker,"Primary dye");Hit(picker,"Red");
+ Hit(picker,"Secondary dye");Hit(picker,"Blue");
+ Check(p.outfitDraft.Primary==2&&p.outfitDraft.Secondary==5,"both dyes");
+ Hit(picker,"check:Keep dyes");Check(p.outfitDraft.KeepDyes);
+ Hit(picker,"Slot");Hit(picker,"Hands");Check(p.outfitDraft.Slot==5&&p.outfitDraft.ItemId==0&&!p.outfitDraft.KeepDyes,"clear incompatible choice");
+ Hit(picker,"Capture currently");Check(p.gearHint!="","missing Glamourer");
+ p.outfitDraft=new(3000,OutfitAction.RestoreSlot,5);Frame(picker);
+ Check(!widgets.Any(w=>w.Name=="Item"),"restore should not offer items");return;}
+ if(mode=="countdownSettings"){
+ Check(p.CountdownSeconds==6);
+ p.prefs.PerformanceCountdown=0;Check(p.CountdownSeconds==6);
+ foreach(int seconds in new[]{3,6,10,15}){
+ Hit(p.CountdownOptions,seconds+" s##startDelay");p.LoadProfile();Check(p.CountdownSeconds==seconds,"remember countdown");
+ }
+ return;}
+ if(mode=="wardrobeLaces"){
+ var api=p.fixtureApi=new();
+ const string shoes="""{"Customize":{},"Equipment":{"Feet":{"ItemId":42}},"Materials":{"0104000A":{"Enabled":true,"DiffuseR":0.2}}}""";
+ api.Snapshot="""{"Materials":{"0104000a":{"Enabled":true},"01040002":{"Enabled":true,"DiffuseR":1},"01030002":{},"010A0001":{},"invalid":{}}}""";
+ Newtonsoft.Json.Linq.JToken Rows()=>((Newtonsoft.Json.Linq.JObject)api.Calls.Last().Args[0])["Materials"];
+ Check(p.ResetOutfit(shoes));
+ Check(Rows().Count()==2&&(bool)Rows()["01040002"]["Revert"]&&(bool)Rows()["01040002"]["Enabled"]&&(double)Rows()["0104000A"]["DiffuseR"]==0.2,"new lace dye should revert without clearing original dyes");
+ Check(p.ApplyOutfit(new(0,OutfitAction.RestoreSlot,8),shoes)&&(bool)Rows()["01040002"]["Revert"]);
+ const string plainFeet="""{"Customize":{},"Equipment":{"Feet":{"ItemId":42}}}""";
+ Check(p.ResetOutfit(plainFeet)&&Rows().Count()==2);
+ api.Snapshot=shoes;Check(p.ResetOutfit(shoes)&&Rows().Count()==1);
+ api.Snapshot=null;Check(p.ResetOutfit(shoes));
+ api.Code=6;Check(!p.ResetOutfit(shoes));api.Code=0;
+ api.Snapshot="broken";Check(p.ResetOutfit(shoes)&&Rows().Count()==1);
+ api.Snapshot=shoes;Check(p.ResetOutfit("{}")&&Rows()==null,"no footwear data");
+ p.OpenSet(r);p.PreviewSet(5000);Check(p.hearing&&p.sequence==null);
+ api.Calls.Clear();p.output.Stop();p.score.Completed=true;p.AudioTick();Check(!p.hearing&&p.head==r.Length&&!api.Calls.Any(c=>c.Name=="Glamourer.ApplyState"),"preview ends without touching outfit");
+ p.fixtureActor=new(7);
+ foreach(bool early in new[]{true,false})foreach(bool finish in new[]{true,false})foreach(int ending in new[]{0,1,2}){
+ var routine=r with{Wardrobe=[new(0,OutfitAction.Remove,8)]};
+ p.OpenSet(ending==1?routine with{Audio=[],DanceOnly=true}:routine);
+ p.PreviewSet(ending==1?0:5000);Check(p.hearing,p.feedback);
+ var seq=p.sequence=new Sequence(p.work,0,false,Intervention.Stop,0);
+ p.prefs.RestoreOnStop=early;p.prefs.RestoreOnFinish=finish;p.wardrobeConsent=true;p.ArmOutfit(seq,0);
+ seq.Stage.Outfit.Tick(routine.Wardrobe,0,true,7,()=>shoes,(_,_)=>true);
+ api.Calls.Clear();
+ if(ending==0)p.EndSetAudio();
+ else if(ending==1)p.SilenceTick(p.silentSince+p.work.Length);
+ else{p.output.Stop();p.score.Completed=true;p.AudioTick();}
+ Check(api.Calls.Count(x=>x.Name=="Glamourer.ApplyState")==((ending==0?early:finish)?1:0),"independent stop/end settings");
+ }
+ return;}
+ if(mode=="wardrobeEdit"){
+ p.OpenSet(r);p.page=10;p.prefs.GuidedSets=false;p.zoomSet=1;p.windowStart=0;
+ V pt=default;
+ Action lane=()=>{pt=ImGui.GetCursorScreenPos()+new V((p.W-2*p.s)*.41f,196*p.s);p.SetTimeline();};
+ Frame(lane);Frame(lane,pt);Frame(lane,pt,1);Frame(lane,pt,0);
+ Hit(lane,"Action");Hit(lane,"Remove Hands");Hit(lane,"Add cue");
+ Check(p.work.Wardrobe.Single().Slot==5&&p.work.Stage.Length==0,"wardrobe lane");
+ Check(!p.wardrobeConsent&&p.restoreOutfit);
+ Hit(p.StageOptions,"check:Enable Wardrobe");Hit(p.StageOptions,"check:Restore starting outfit");
+ Check(p.wardrobeConsent&&!p.restoreOutfit&&p.prefs.RestoreOnFinish);
+ Hit(p.StageOptions,"check:Restore starting outfit at scheduled end");p.LoadProfile();
+ Check(!p.prefs.RestoreOnStop&&!p.prefs.RestoreOnFinish);p.Travel(false);Check(p.work.Wardrobe.Length==0);return;}
  if(mode=="cueSend"){
  Check(new StageCue(0,(StageKind)99,"bad").Line=="");
  var line=new StageCue(1000,StageKind.Say,"hello");
@@ -169,6 +920,23 @@ public static unsafe void Journey(string root,string mode,string dll){
  Check(!Dispatch(action with{Body="/fake"}).Stage.Armed);
  Check(Dispatch(action).Stage.Armed&&game.Last==216);
  game.Accept=false;Check(!Dispatch(action).Stage.Armed);
+ p.standard=[new(174,"Test dance","Dance","/testdance"),new(119,"Bad","Dance","/say text"),new(216,"Dance","Dance","/dance")];
+ int priorCalls=ui.Calls;
+ Check(!p.RequestMovement(174,false)&&ui.Calls==priorCalls);
+ p.prefs.MovementCommandFallback=true;
+ Check(!p.RequestMovement(119,false)&&!p.RequestMovement(216,false)&&ui.Calls==priorCalls);
+ Check(p.RequestMovement(174,false)&&ui.Calls==priorCalls+1&&capturedCue=="/testdance");
+ int slotAttempts=0;
+ p.requestSlot=_=>{slotAttempts++;return true;};
+ Check(p.RequestMovement(174,true)&&slotAttempts==0&&ui.Calls==priorCalls+2&&capturedCue=="/testdance","locked host should send one command only");
+ Check(p.RequestMovement(216,true)&&slotAttempts==1&&ui.Calls==priorCalls+2);
+ game.Accept=true;Check(p.RequestMovement(216,false)&&ui.Calls==priorCalls+2);
+ p.standard=[new(109,"Bomb","Dance","/bdance"),new(120,"Face","Face","/smile"),new(121,"Empty","Dance",""),new(122,"Invalid","Dance","bad")];
+ Check(!p.RequestMovement(120,true)&&!p.RequestMovement(121,true)&&!p.RequestMovement(122,true)&&!p.RequestMovement(123,true));
+ Check(p.RequestMovement(109,true)&&capturedCue=="/bdance"&&ui.Calls==priorCalls+3&&slotAttempts==1);
+ Check(p.history.Any(s=>s.Contains("command")&&s.Contains("109"))&&p.history.Any(s=>s.Contains("native")&&s.Contains("216")));
+ p.prefs.MovementCommandFallback=false;
+ Check(p.RequestMovement(109,true)&&slotAttempts==2&&ui.Calls==priorCalls+3);
  }finally{cueUI=null;testGame=null;capturedCue=null;}
  foreach(bool trial in new[]{true,false}){
  p.OpenSet(sample);p.cueConsent=true;var seq=new Sequence(sample,0,trial,Intervention.Stop,0);
@@ -181,10 +949,25 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.OpenSet(r);Frame(p.StageOptions);
  p.OpenSet(r with{Stage=[new(1000,StageKind.Say,"Hi")]});
  foreach(var kind in Enum.GetValues<StageKind>())Check(CueColor(kind)!=0);
+ Action choices=()=>{p.PoseSharingOption();p.StageOptions();};
+ Frame(choices);Check(!p.compatConsent&&!p.cueConsent);
+ Hit(choices,"check:Allow full pose");Check(p.compatConsent&&!p.cueConsent);
+ Hit(choices,"check:Send chat");Check(p.compatConsent&&p.cueConsent);
+ var originalSet=p.work;
+ p.LoadProfile();p.OpenSet(originalSet with{Id=Guid.NewGuid()});Frame(choices);
+ Check(!p.compatConsent&&!p.cueConsent,"new local ID inherited permission");
+ p.OpenSet(originalSet);Frame(choices);Check(p.compatConsent&&p.cueConsent,"preferences after reload");
+ Hit(choices,"check:Send chat");Check(p.compatConsent&&!p.cueConsent);
+ Hit(choices,"check:Allow full pose");p.LoadProfile();Frame(choices);
+ Check(!p.compatConsent&&!p.cueConsent,"disabled choices after reload");
+ p.prefsLocked=true;Hit(choices,"check:Send chat");
+ Check(p.cueConsent&&p.message.Contains("temporary"),"locked profile warning");
+ p.prefsLocked=false;p.LoadProfile();
  Hit(p.StageOptions,"Review cues");Frame(p.StageOptions);Check(!p.cueConsent);return;}
  if(mode=="cueEdit"){
  p.OpenSet(r);p.page=10;p.prefs.GuidedSets=false;p.head=1200;
  Action editor=()=>p.EditorBody(false);
+ Hit(editor,"+ Wardrobe");Frame(editor);Check(p.outfitDraft.At==1200,"wardrobe playhead");Hit(editor,"Cancel");
  Hit(editor,"+ Cue");Frame(editor);p.cueText="Hi";Hit(editor,"Add cue");Check(p.work.Stage.Length==1,"add");
  void OpenCue(){Frame(()=>{p.EditCue(p.work.Stage[0],1200);p.CueEditor();});Frame(p.CueEditor);}
  OpenCue();Hit(p.CueEditor,"Channel");Hit(p.CueEditor,"Game emote");Check(p.cueType==StageKind.Emote,"channel");
@@ -194,7 +977,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  OpenCue();Hit(p.CueEditor,"Delete");Check(p.work.Stage.Length==0,"remove");return;}
  if(mode=="singleSetCard"){
  var singleSet=r with{Moves=[r.Moves[0]],Speeds=[new(0,75)],Audio=[r.Audio[0]]};
- Hit(()=>p.SetCard(singleSet,null),"Open set");Check(p.work==singleSet&&p.work.Speeds.Single().Percent==75);return;}
+ Hit(()=>p.SetCard(singleSet,null),"Edit");Check(p.work==singleSet&&p.work.Speeds.Single().Percent==75);return;}
  if(mode=="missingLabDuringPair"){
  p.lab=null;Check(p.CanWriteRate(216,false));p.BeginPose(r.Moves[0]);Check(p.poseNote=="No local player.");
  var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"pair")).FullName);
@@ -334,7 +1117,19 @@ public static unsafe void Journey(string root,string mode,string dll){
  if(mode=="unrelatedPairSource"){
  var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"restore")).FullName);
  q.work=PairFixture(q);q.packs=[new Pack("Unrelated","Unrelated",[new Dance("Other",a,1,"Group","Base","unmatched","c0101",true)])];
- q.OpenPair(0);Check(q.feedback.Contains("Missing or ambiguous")&&!q.PairMode,q.feedback);return;}
+ q.OpenPair(0);Check(q.feedback.Contains("No matching")&&!q.PairMode,q.feedback);
+ var before=q.work;
+ Frame(()=>{
+ ImGui.TextUnformatted("Test");float normal=ImGui.GetItemRectSize().Y;
+ q.RunWarning("Test");Check(ImGui.GetItemRectSize().Y>normal,"Enlarge Run Set errors");
+ ImGui.TextUnformatted("Test");Check(ImGui.GetItemRectSize().Y==normal,"Restore text size");
+ q.RunWarning("Missing loop 100% / "+q.feedback);
+ });
+ Check(q.failedLink==before.Moves[1]);
+ q.EditFailedLink();
+ Check(q.work==before&&q.chosen==1&&q.head==0&&q.showDetails&&q.guideStep==1&&q.failedLink==null);
+ q.EditFailedLink();Check(q.work==before&&q.chosen==1);
+ return;}
  if(mode=="libraryRootGuards"){
  foreach(var ext in new[]{"WAV","Mp3","FLAC","ogg","M4a"})Check(Management.AudioFile("demo."+ext));
  Check(!Management.AudioFile("song.wav.bak")&&!Management.AudioFile("song"));
@@ -407,7 +1202,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  else Hit(order,mode=="listUp"?"Up":"Down",mode=="listUp"?1:0);
  Check(p.book.Lists.Single().Items[0]==pl.Items[1]);return;}
  if(mode=="select"){
- Hit(p.SelectionTools,"+  Add");Hit(p.SelectionTools,"Select visible");Hit(p.SelectionTools,"Select visible");Check(p.picks.Count==2);
+ Hit(p.SelectionTools,"Select multiple");Hit(p.SelectionTools,"Select visible");Hit(p.SelectionTools,"Select visible");Check(p.picks.Count==2);
  Hit(p.SelectionTools,"Clear");Check(p.picks.Count==0);Hit(p.SelectionTools,"Cancel");Check(!p.adding);return;}
  if(mode is "create0" or "create1" or "create2" or "createKeep" or "createDiscard" or "createSave"){
  p.packs=MappedFixture(root).packs;
@@ -464,6 +1259,22 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.Skip(mode=="skipBack"?-1:1);Check(p.queue!=null&&p.queue.Index==(mode=="skipUnknown"?0:1));
  p.Skip(1);Check(p.queue!=null);p.Stop();return;}
  if(mode=="audio"){
+ p.work=r;p.runSetup=true;p.playing=mix;p.paused=true;p.live=216;
+ string reason=p.SoundtrackBlockers(1,0,100,null);
+ Check(reason.Contains("paused")&&reason.Contains(p.Song(a)),"Name the paused song");
+ Action gate=()=>p.SoundtrackWarning(p.SoundtrackBlockers(1,0,100,null));
+ Hit(gate,"Stop playback and continue");
+ Check(p.playing==null&&!p.paused&&p.blocked==216&&p.work==r&&p.runSetup,"Stop only the music");
+ Check(p.SoundtrackBlockers(1,0,100,null)=="","Ready at 100 ms");
+ p.playing=mix;Check(p.SoundtrackBlockers(1,0,100,null).Contains("playing"));
+ p.hearing=p.broadcast=true;p.pendingPair=new(r,[],[],[],[]);
+ reason=p.SoundtrackBlockers(0,1,100,"Scan pending");
+ Check(reason.Contains("character")&&reason.Contains("100 ms")&&reason.Contains("Motif Live")&&reason.Contains("Emote Replacements")&&reason.Contains("set playback")&&reason.Contains("Scan pending"),reason);
+ Frame(gate);Check(!widgets.Any(x=>x.Name=="Stop playback and continue"));
+ p.hearing=false;Frame(gate);p.broadcast=false;Frame(gate);
+ Check(p.SoundtrackBlockers(1,-1,1000,null).Contains("100 ms"));
+ p.pendingPair=null;p.playing=null;Frame(()=>p.SoundtrackWarning("Scan pending"));
+ p.work=null;p.runSetup=false;p.live=p.blocked=0;
  p.mixes=[mix];p.Advance(216);Check(p.playing==mix);p.Advance(0);Check(p.playing==null);
  p.PlayFile(a);p.free=true;p.output.Stop();p.Advance(0);Check(p.playing==null&&p.message.Contains("early"),"unexpected stop");
  p.PlayFile(a);p.free=true;p.output.Stop();p.score.Completed=true;p.Advance(0);Check(p.playing?.Audio==b,"next");
@@ -479,7 +1290,15 @@ public static unsafe void Journey(string root,string mode,string dll){
  Hit(p.InspectBlock,"Advanced");Hit(p.InspectBlock,"Link dance");var name=widgets.First(x=>x.Name.Contains("###link")).Name;Hit(p.InspectBlock,name);
  Check(!string.IsNullOrEmpty(p.work.Moves[0].SourceKey));
  var linked=p.work;Hit(p.InspectBlock,"Relink");Check(p.work==linked&&widgets.Any(w=>w.Name.Contains("###link")),"reopen compatible links without changing the block");return;}
- if(mode=="blockRemove"||mode=="blockCopy"){Hit(p.InspectBlock,mode=="blockRemove"?"Remove block":"Copy block");Check(p.work.Moves.Length==(mode=="blockRemove"?2:4));}
+ if(mode=="blockRemove"||mode=="blockCopy"){
+ width=mode=="blockRemove"?290:950;
+ Frame(p.InspectBlock);
+ V Center(string name)=>widgets.Single(w=>w.Name==name).Center;
+ var replace=Center("Replace dance");var paste=Center("Paste over dance");
+ var copy=Center("Copy block");var remove=Center("Remove block");
+ Check(replace.X==copy.X&&paste.X==remove.X,"aligned block actions");
+ Check(width==290?replace.X==paste.X&&paste.Y>replace.Y:replace.Y==paste.Y&&copy.Y==remove.Y,"responsive block actions");
+ Hit(p.InspectBlock,mode=="blockRemove"?"Remove block":"Copy block");Check(p.work.Moves.Length==(mode=="blockRemove"?2:4));}
  else{
  Hit(p.InspectBlock,"Edit timing");
  if(mode=="blockLoop")p.editLoop=800;else if(mode=="blockAt")p.editAt=850;else p.editLength=700;
@@ -512,6 +1331,38 @@ public static unsafe void Journey(string root,string mode,string dll){
  Hit(pose,"Loop selection");Check(p.pose.Playing);Hit(pose,"##poseRate");Hit(pose,"50%");Check(p.pose.Rate==50);
  Hit(pose,"Hold pose");Hit(pose,"Full loop");Check(!p.pose.Playing&&p.danceEnd==1000);
  Hit(pose,"Release pose");Check(p.poseBlock==null);return;}
+ if(mode=="playlistSync"){
+ Check(HomeLines.Contains("Built from a spark, a song, and a little Ash."));
+ p.OpenSet(r);p.head=1500;p.OpenList(pl);p.indexing?.Wait();p.shuffle=true;p.repeatMode=1;
+ p.playing=mix;p.SharePlaylist(pl);Check(p.playlistSound==null);p.playing=null;
+ p.hearing=true;p.SharePlaylist(pl);Check(p.playlistSound==null);p.hearing=false;
+ p.runSetup=true;p.SharePlaylist(pl);Check(p.playlistSound==null);p.runSetup=false;
+ p.SharePlaylist(Playlist.Empty("Blank"));Check(p.playlistProblem.Contains("Add tracks"));
+ p.SharePlaylist(pl with{Items=[new(Guid.NewGuid(),"missing.wav")]});Check(p.playlistProblem.Contains("track 1"));
+ p.tags.Clear();Hit(p.Playlists,"PlayerSync soundtrack");Frame(p.Playlists);Check(p.playlistProblem.Contains("track 1"),"pending metadata "+p.playlistProblem);
+ p.tags[a]=new("A","","",5500,"");p.tags[b]=new("B","","",0,"");
+ p.SharePlaylist(pl);Check(p.playlistProblem.Contains("track 2"));
+ p.tags[b]=new("B","","",3600000,"");p.SharePlaylist(pl);Check(p.playlistProblem.Contains("hour"));
+ p.tags[b]=new("B","","",5500,"");
+ Hit(p.Playlists,"PlayerSync soundtrack");Frame(p.Playlists);Frame(p.Player);
+ Check(p.playlistSound.MusicEnd==11000&&p.playlistSound.Moves.Length==0);
+ p.Advance(216);Check(p.playing==null&&p.blocked==216);
+ width=405;long clock=100;bool accept=false;var sent=new List<bool>();
+ Action transport=()=>p.PlaylistTransport(clock,play=>{sent.Add(play);return accept;});
+ Hit(transport,"Mini Player");Check(p.miniSet);
+ Hit(transport,"Play");Check(!p.playlistStarted.HasValue&&p.playlistCueNotice.Contains("/beam"));
+ accept=true;Hit(transport,"Play");Check(p.playlistStarted==100);
+ clock=5600;Frame(transport);Hit(transport,"Open playlist");Check(!p.miniSet&&p.playlistStarted==100);
+ Hit(transport,"Mini Player");CloseMiniWindow(p.MiniSetWindow);Check(!p.miniSet&&p.visible&&p.playlistStarted==100);
+ accept=false;Hit(transport,"Stop");Check(p.playlistStarted==100&&p.playlistCueNotice.Contains("/smirk"));
+ accept=true;Hit(transport,"Stop");Check(!p.playlistStarted.HasValue);
+ Hit(transport,"Play");clock+=11000;Frame(transport);Hit(transport,"Play");Check(p.playlistStarted==clock);
+ Check(sent.SequenceEqual(new[]{true,true,false,false,true,true}),"one cue per action");
+ width=1200;
+ Hit(p.Playlists,"<  Back to playlist");Check(p.playlistSound==null&&p.work==r&&p.head==1500,"preserve draft");
+ p.SharePlaylist(pl with{Items=[pl.Items[1],pl.Items[0],pl.Items[1]]});
+ Check(p.playlistSound.Audio.Select(x=>x.Song.RelativeFile).SequenceEqual(new[]{"b.wav","a.wav","b.wav"}));
+ p.Go(6);Check(p.playlistSound==null);return;}
  if(mode is "playlistCard" or "playlistCopy" or "playlistName" or "playlistAdd" or "playlistRemove"){
  p.page=8;
  if(mode=="playlistCard"){
@@ -526,17 +1377,17 @@ public static unsafe void Journey(string root,string mode,string dll){
  if(mode=="playlistAdd"){Hit(p.Playlists,"+ Tracks");Check(p.adding&&p.addTarget==pl.Id);return;}
  Hit(p.Playlists,"Repeat:");Hit(p.Playlists,"Remove");Hit(p.Playlists,"Cancel");Hit(p.Playlists,"Remove");Hit(p.Playlists,"Confirm removal");Check(p.Selected.Items.Single()==pl.Items[1]);return;}
  if(mode is "playerQueue" or "playerLive" or "playerFree"){
- if(mode=="playerQueue"){p.OpenList(pl);Hit(p.Player,"Play");Check(p.queue!=null);
- Hit(p.Player,"Loop:");Hit(p.Player,"Shuffle");Frame(p.Player);Hit(p.Player,"Stop");Check(p.queue==null);return;}
- if(mode=="playerLive"){p.Advance(216);Frame(p.Player);Hit(p.Player,"Stop");Check(p.blocked==216);return;}
- p.free=true;p.page=4;p.recent=mix with{Id=0};Hit(p.Player,"Loop:");Hit(p.Player,"Shuffle");Check(p.freeShuffle);
- Hit(p.Player,"Play");Check(p.playing!=null);Hit(p.Player,"Pause");Check(p.paused);Hit(p.Player,"Resume");Check(!p.paused);
- Hit(p.Player,">##next");Hit(p.Player,"<##prev");Hit(p.Player,"Stop");Check(p.playing==null);return;}
+ if(mode=="playerQueue"){p.OpenList(pl);Hit(p.Player,"##Play");Check(p.queue!=null);
+ Hit(p.Player,"##Playback options");Hit(p.Player,"Loop:");Hit(p.Player,"Shuffle");Hit(p.Player,"Done");Hit(p.Player,"##Stop");Check(p.queue==null);return;}
+ if(mode=="playerLive"){p.Advance(216);Frame(p.Player);Hit(p.Player,"##Stop");Check(p.blocked==216);return;}
+ p.free=true;p.page=4;p.recent=mix with{Id=0};Hit(p.Player,"##Playback options");Hit(p.Player,"Loop:");Hit(p.Player,"Shuffle");Check(p.freeShuffle);Hit(p.Player,"Done");
+ Hit(p.Player,"##Play");Check(p.playing!=null);Hit(p.Player,"##Pause");Check(p.paused);Hit(p.Player,"##Resume");Check(!p.paused);
+ Hit(p.Player,"##next");Hit(p.Player,"##prev");Hit(p.Player,"##Stop");Check(p.playing==null);return;}
  if(mode is "musicSort" or "musicUse" or "musicRemove"){
  p.page=4;Action library=()=>p.Library(false);
  if(mode=="musicSort"){
  p.librarySearch="Motif Originals";Hit(library,"Show all music");Hit(library,"Sort");Hit(library,"Duration");Check(p.sort=="Duration");
- Hit(library,"+  Add");Hit(library,"##destination");Hit(library,"Night");Hit(library,"Select visible");Hit(library,"Add selected");Check(p.Selected.Items.Length==4);return;}
+ Hit(library,"Select multiple");Hit(library,"##destination");Hit(library,"Night");Hit(library,"Select visible");Hit(library,"Add selected");Check(p.Selected.Items.Length==4);return;}
  if(mode=="musicUse"){
  p.PickStandard(p.standard[0]);p.page=1;Hit(p.Content,"Use");Check(p.page==7&&p.length>0);return;}
  Hit(library,"Fav");Check(p.prefs.Favorites.Count==1);Hit(library,"Remove");Hit(library,"Cancel");Check(p.removing==null);
@@ -578,10 +1429,18 @@ public static unsafe void Journey(string root,string mode,string dll){
  Check(p.DanceLabel(linked)==("Mantra","w/ ears"));
  p.links["gold"]=new(119,"My / own / label",0,false);
  Check(p.DanceLabel(linked)==("My / own / label","w/ ears")&&p.work.Moves[0].Name=="Old / Male / loop");
+ var alternate=new Move(174,"Alternate",400,900,false,500){SourceKey="other"};
+ var swapped=SwapKeepingTime(linked,alternate);
+ Check(swapped.Id==174&&swapped.SourceKey=="other"&&swapped.Length==linked.Length&&swapped.At==linked.At&&swapped.Expressions==linked.Expressions&&swapped.Timing==TimingMode.Fixed&&swapped.Range==null);
+ p.links["gold"]=p.links["gold"] with{Notes="start on chorus"};
+ Check(p.MatchMovement(p.library[0],"chorus"));
+ p.library=[new("collection",new Dance("Nightlife",a,0,"Dance","057 Individual title","dance04_loop","",true),"","folder")];p.byKey=null;
+ Check(p.DanceLabel(linked with{SourceKey="collection"})==("Individual title","Nightlife"));
  width=365;p.chosen=0;Frame(p.InspectBlock);return;}
  if(mode=="faceTool"){
- p.OpenSet(r);p.timingTools=true;p.rack=false;p.guideStep=1;
+ p.OpenSet(r);p.rack=false;p.guideStep=1;
  Action tools=()=>p.EditorBody(false);
+ Frame(tools);Check(widgets.FindIndex(x=>x.Name=="+ Speed")>=0&&widgets.Any(x=>x.Name=="+ Marker")&&widgets.FindIndex(x=>x.Name=="+ Marker")<widgets.FindIndex(x=>x.Name=="Play preview")&&!widgets.Any(x=>x.Name=="Timing"));
  p.head=50;Hit(tools,"+ Expression");Check(p.feedback.Contains("inside"));
  p.head=1300;Hit(tools,"+ Expression");Frame(tools);Check(p.chosen==0&&p.expressionOffset==300);return;}
  if(mode is "faceLane" or "faceBlank" or "faceRight"){
@@ -598,6 +1457,17 @@ public static unsafe void Journey(string root,string mode,string dll){
  Frame(line,AtFace(1550));io.AddMouseButtonEvent(1,true);Frame(line,AtFace(1550));io.AddMouseButtonEvent(1,false);Frame(line,AtFace(1550));
  Check(p.expressionOffset is >=535 and <=565,"right click "+p.expressionOffset);return;}
  Frame(line,AtFace(500));Frame(line,AtFace(1050));
+ void Slide(int start,int finish){
+ Frame(line,AtFace(start));Frame(line,AtFace(start),1);Frame(line,AtFace(finish));Frame(line,AtFace(finish),0);}
+ var edge=(m with{Length=1200}).WithExpression(999,42).WithExpression(1010,174) with{Length=1000};
+ p.OpenSet(r with{Moves=[edge,r.Moves[2]]});
+ Slide(1999,4500);Check(p.feedback.Contains("inside")&&p.past.Count==0,"reject gap");
+ Frame(line,AtFace(5600));
+ Slide(2010,7411);
+ Check(p.work.Moves[1].Expressions.Length==1,"cross song from block edge");
+ Check(p.work.Moves[1].Expressions.Single().OffsetMs is >=385 and <=415&&p.work.Moves[0].Expressions.Length==3,"preserve timing");
+ p.Travel(false);Check(p.work.Moves[0]==edge,"undo transfer");
+ p.OpenSet(r with{Moves=[m],Speeds=[new(3000,75)]});Frame(line);
  p.faceDrag=m;Frame(()=>p.SetTimeline(true),AtFace(1200));Check(p.faceDrag==null);
  p.faceDrag=m;p.chosen=-1;Frame(line);Check(p.faceDrag==null);
  p.faceDrag=r.Moves[1];p.chosen=0;Frame(line);Check(p.faceDrag==null);
@@ -619,11 +1489,14 @@ public static unsafe void Journey(string root,string mode,string dll){
  var gold=new LibraryItem("gold",new Dance("Gold",path,0,"Animation","Base","dance04_loop","",true),"Gold","Gold");
  p.library=[gold];p.links["gold"]=new(119,"",0,false);
  p.quickMinutes=15;p.quickMusic=false;p.quickMinSeconds=120;
+ Frame(p.QuickSummary);Check(p.eligibleUnknown==1,"Unread dance should be pending");
+ p.quickMinSeconds=0;p.eligibilityDue=0;
  var waiting=new TaskCompletionSource();p.quickRead=waiting.Task;Frame(p.QuickPanel);
  Check(p.quickDraft==null&&p.quickNote=="");p.quickRead=null;
  Hit(p.QuickPanel,"Generate set");
  p.quickRead?.Wait();Frame(p.QuickPanel);
  Check(p.quickDraft?.Moves.First().LoopMs==140233,"cold Gold Dance "+p.quickNote);
+ Check(p.QuickPool().Single().Length==140233,"Uncut animation");
  Check(p.quickDraft.Length==900000&&p.quickDraft.Moves.All(x=>x.Id==119));
  p.quickMinSeconds=141;Hit(p.QuickPanel,"Regenerate");Check(p.quickDraft==null&&p.quickNote.Contains("minimum"));
  p.measured.Clear();File.Delete(path);
@@ -709,6 +1582,12 @@ public static unsafe void Journey(string root,string mode,string dll){
  q.work=single;var plan=new Sequence(single,0,false,Intervention.Stop,0);
  void Prep()=>q.PreparePacks(plan,0,0);
  void Resolve(){foreach(var path in d.Paths)api.Map[path]=d.File;}
+ var songLoop="chara/human/c0101/animation/a0001/bt_common/emote_sp/sp05_loop.pap";
+ var songStart=songLoop.Replace("_loop","_start");
+ var song=leftPack with{Key="songbird",Source=d with{Motion="sp05_loop",Paths=[songLoop,songStart]}};
+ q.library.Add(song);q.byKey=null;q.links[song.Key]=new(149,"",5,false);q.work=single with{Moves=[first with{Id=149,SourceKey=song.Key}]};
+ api.Map[songLoop]=d.File;q.CheckDances();Check(q.routedCount==1,"missing songbird start");
+ api.Map[songStart]=d.File;q.CheckDances();Check(q.routedCount==0);q.work=single;
  var originalLab=q.lab;q.lab=null;Prep();Check(q.packNotice.Contains("unavailable"));q.lab=originalLab;
  q.labPhase=1;Prep();Check(q.packNotice.Contains("active test"));q.labPhase=0;
  q.live=216;Prep();Check(q.packNotice.Contains("#216")&&!q.lab.Applied);q.live=0;
@@ -738,6 +1617,9 @@ public static unsafe void Journey(string root,string mode,string dll){
  Hit(q.PackReturnNotice,"Dismiss preparation notice");Check(q.packReturn=="");
  Prep();api.reject=true;q.PackTick(5000,true);api.reject=false;
  Check(!q.lab.Applied&&q.packReturn.Contains("declined"));
+ Prep();q.lab.Active["other"]=d.File;Resolve();q.work=single with{Moves=[first with{SourceKey=""},first with{SourceKey="unknown"},first]};
+ q.PackTick(5000,true);Check(q.packReturn.Contains("other"));q.work=single;
+ Prep();q.lab.Active["other"]="expected";Resolve();q.work=null;q.PackTick(5000,true);q.work=single;
  Prep();q.lab.Active["other"]="expected";Resolve();q.PackTick(5000,true);Check(!q.lab.Applied&&q.packReturn.Contains("other"));
  Prep();q.lab.Active["other"]="other";
  var gold=d.Paths.First().Replace("dance16_loop","dance04_loop");
@@ -746,7 +1628,9 @@ public static unsafe void Journey(string root,string mode,string dll){
  void Ready(){
  Prep();Check(q.labPhase==20,q.packNotice);Resolve();q.LabTick(100,true);Check(q.labPhase==21);
  q.LabTick(200,false);q.LabTick(3700,true);Check(q.labPhase==22,q.feedback);}
- Ready();q.LabTick(130000,true);Check(!q.lab.Applied&&draws==2&&q.packReturn.Contains("expired"));Frame(q.SetPage);
+ Ready();q.LabTick(130000,true);Check(q.lab.Applied&&q.labDue==303700);
+ q.LabTick(303699,true);Check(q.lab.Applied);
+ q.LabTick(303700,true);Check(!q.lab.Applied&&draws==2&&q.packReturn.Contains("expired"));Frame(q.SetPage);
  Prep();q.LabTick(5,false);Check(!q.lab.Applied);
  Prep();q.visible=false;q.LabTick(1,true);q.visible=true;Check(!q.lab.Applied);
  Prep();q.page=9;q.LabTick(1,true);q.page=10;Check(!q.lab.Applied);
@@ -754,7 +1638,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  Ready();q.labDue=Environment.TickCount64+120000;api.badResolve=true;Hit(q.SetPage,"Start prepared set");api.badResolve=false;Check(!q.hearing&&!q.lab.Applied);
  Ready();q.labDue=Environment.TickCount64+120000;q.preparedFrom=single.Length;Hit(q.SetPage,"Start prepared set");Check(!q.hearing&&!q.lab.Applied);
  Ready();q.labDue=Environment.TickCount64+120000;Hit(q.SetPage,"Start prepared set");Check(q.hearing&&q.labPhase==23,q.feedback);
- q.JumpSet(100);Check(q.hearing&&q.sequence==q.preparedRun&&q.head==100,q.feedback);
+ q.JumpSet(50);Check(q.head==50);q.sequence.Stage.Outfit=new(7,true,0);q.JumpSet(100);Check(q.hearing&&q.sequence==q.preparedRun&&q.head==100,q.feedback);
  Frame(q.SetPage);q.LabTick(q.lastContextCheck+20,true);q.LabTick(q.lastContextCheck+501,true);Check(q.hearing);
  q.Stop();q.LabTick(1,true);Check(!q.lab.Applied&&api.activeKey==0&&q.packReturn=="");
  Prep();q.labPhase=23;q.hearing=true;q.sequence=null;q.LabTick(0,true);Check(!q.lab.Applied);
@@ -830,7 +1714,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  q.testUnlock=_=>true;q.hostExists=_=>true;q.redrawPlayer=()=>{};q.unlockCheck=()=>true;
  q.work=Routine.New("Test") with{DanceOnly=true,Moves=[PairFixture(q).Moves[1]]};
  q.page=10;q.beeView=false;
- void Prep(){q.CheckDances();Hit(q.ShowRun,"Prepare selected dances");Frame(q.PairPanel);
+ void Prep(){q.CheckDances();Hit(q.ShowRun,"Emote Replacements");Frame(q.PairPanel);
  Check(widgets.Any(x=>x.Name=="Prepare slots and redraw"),"preparation controls missing");
  q.labConsent=true;q.PrepareSlots(0);}
  Prep();Check(api.activeKey>0&&q.lab.Ticket.Packs.Contains(musical.PackKey),"slot preparation skipped music override "+q.labInfo);
@@ -867,11 +1751,12 @@ public static unsafe void Journey(string root,string mode,string dll){
  api.state.Options.Clear();q.CheckDances();Check(q.danceIssues.Single().Contains("currently wins")&&api.Adds==0);
  api.state=new(true,null);Check(q.DanceReason(q.beeA).Contains("Could not"));api.state=null;
  Hit(q.ShowRun,"Show details");Hit(q.ShowRun,"Hide details");
- Hit(q.ShowRun,"Recheck dances");Hit(q.ShowRun,"Prepare selected dances");
+ Hit(q.ShowRun,"Recheck dances");Hit(q.ShowRun,"Emote Replacements");
  Check(q.PairMode&&q.PairChecked,q.feedback+q.labInfo+q.pairTiming+q.pairHosts);
  q.PrepareSlots(0);Check(!q.lab.Applied);
  q.labConsent=true;q.PrepareSlots(0);q.LabTick(50,true);q.LabTick(3600,true);
  Check(q.slotReady&&api.Map.Single().Value==q.beeA.Source.File,q.labInfo);
+ Check(q.slotLimit==303600,"five minutes after verification");
  q.CheckDances();Check(q.priorityIds.Count==0&&q.danceIssues.Count==0);
  q.RestoreLab("Done");Check(api.Map.Count==0&&q.work.Moves.Single()==first);Frame(q.ShowRun);
  q.links[first.SourceKey]=new(65535,"",5,false);
@@ -954,11 +1839,19 @@ public static unsafe void Journey(string root,string mode,string dll){
  if(mode is "cheerSources" or "cheerMixed" or "cheerLocked"){
  Check(CheerHosts.Length==15&&Native(6)==null);
  const string prefix="chara/human/c0101/animation/a0001/bt_common";
- foreach(var h in CheerHosts){
+ foreach(var h in CheerHosts.Append(Songbird)){
  var spare=CheerHosts.First(x=>x!=h);var path=prefix+LoopSuffix(h);
  Check(SlotPath(path)&&!SlotPath(path.Replace("emote_sp","emote"))&&p.IsDanceId(h.Id)&&RangeBindings[h.Id]=="cbem_"+h.Motion+"_2lp",h.Name);
  LibraryItem Option(Host host,string name)=>new(name,new Dance(name,name+".pap",5,"Dance","Base",host.Motion+"_loop","c0101",true){Paths=[prefix+LoopSuffix(host)]},name,name);
  var opts=new[]{Option(h,"A"),Option(h,"B"),Option(Native(188),"C"),Option(Native(188),"D")};
+ if(h==Songbird){
+ var start=prefix+"/emote_sp/sp05_start.pap";
+ var intro=opts[0] with{Source=opts[0].Source with{Paths=[path,start]}};
+ var mapped=new Dictionary<string,string>();
+ SongbirdStarts(mapped,[prefix+CanonicalLoop],h,opts[0],"loop");Check(mapped.Count==0);
+ SongbirdStarts(mapped,[prefix+CanonicalLoop],h,intro,"loop");Check(mapped[start]=="loop"&&SlotPath(start));
+ Check(p.Candidates(intro.Source).Single()==149&&!SlotPath(start.Replace("sp05","sp10")));
+ }
  var set=r with{Moves=[new(h.Id,"A",0,1000){SourceKey="A"},new(h.Id,"B",1000,1000){SourceKey="B"}]};
  if(mode=="cheerMixed")set=set with{Moves=[..set.Moves,new(188,"C",2000,1000){SourceKey="C"},new(188,"D",3000,1000){SourceKey="D"}]};
  p.OpenSet(set);Frame(p.ShowRun);Check(widgets.Any(x=>x.Name=="Emote Replacements"),h.Name);
@@ -1024,7 +1917,9 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.tags[a]=new("Alpha","","",5000,null);p.tags[b]=new("Beta","","",5000,null);
  if(mode=="quickMusic"){
  p.quickStandard=true;
+ Hit(p.QuickPanel,"Match Songs");
  var result=p.GenerateQuick();
+ Check(result.Moves.Select(m=>m.Length).SequenceEqual(new[]{5000,5000,2000}));
  Check(result.Valid()&&result.Length==12000&&result.Audio.Length==3&&result.Audio[2].Ms==2000&&result.Audio[2].Full==5000&&result.Audio[2].FadeOut==2);
  Check(result.Audio[0].Song.RelativeFile!=result.Audio[1].Song.RelativeFile&&result.Audio[2].Song.RelativeFile!=result.Audio[1].Song.RelativeFile);
  p.quickFade=false;p.quickTrim=false;
@@ -1059,6 +1954,16 @@ public static unsafe void Journey(string root,string mode,string dll){
  foreach(int preset in new[]{1,3,5}){Hit(p.QuickPanel,preset+" min##minimum");Check(p.quickMinSeconds==60*preset);}
  Hit(p.QuickPanel,"Any length");Check(p.quickMinSeconds==0);
  p.links["a"]=new(216,"Named",30,true);p.links["b"]=new(216,"Alternate",0,false);p.measured[b]=0;
+ Check(p.GenerateQuick().Moves.Single().SourceKey=="a"&&p.quickUnknown>0);
+ p.links["a"]=new(216,"Named",0,true);p.measured[a]=0;ExpectIO(()=>p.GenerateQuick());
+ p.links["a"]=new(216,"Named",240,true);p.measured[b]=180;
+ p.quickMinutes=20;p.quickSeconds=0;
+ var complete=p.GenerateQuick();
+ Check(complete.Length==1200000&&complete.Moves.SkipLast(1).All(m=>m.Length==m.LoopMs)&&complete.Moves.Last().Length<=complete.Moves.Last().LoopMs);
+ Hit(p.QuickPanel,"Variety");Check(p.QuickPool().All(m=>m.Length==120000));
+ Hit(p.QuickPanel,"Full Dances");Check(p.DanceStyle==QuickStyle.Full);
+ Hit(p.QuickPanel,"Variety");
+ p.quickMinutes=1;p.quickSeconds=19;p.measured[b]=0;p.links["a"]=new(216,"Named",30,true);
  var dj=p.GenerateQuick();
  Check(dj.Valid()&&dj.NoSong&&dj.Moves.Length==2&&dj.Length==79000&&dj.Moves.Select(x=>x.Id).Distinct().Count()==2&&dj.Moves.Single(x=>x.Id==216).SourceKey=="a");
  p.links["a"]=new(216,null,30,true);ExpectIO(()=>p.GenerateQuick());p.links["a"]=new(216,"Named",30,true);
@@ -1077,7 +1982,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  }
  if(mode=="setNew"){Hit(p.SetPage,"+  New set");Check(p.work!=null&&p.work.Moves.Length==0);return;}
  if(mode=="setFind"){p.setQuery="nonsense";Hit(p.SetPage,"Show all sets");Hit(p.SetPage,"Schedule");Check(p.bookingSet==r.Id);return;}
- Hit(p.SetPage,"Open set");Check(p.work==r);
+ Hit(p.SetPage,"Edit");Check(p.work==r);
  if(mode=="setMore"){Hit(p.SetPage,"More");Hit(p.SetPage,"Duplicate");Check(p.catalog.Sets.Length==2);return;}
  if(mode=="setRemove"){Hit(p.SetPage,"More");Hit(p.SetPage,"Delete saved");Hit(p.SetPage,"Confirm delete");Check(p.catalog.Sets.Length==0);return;}
  if(mode=="setUndo"){p.chosen=0;p.AddFromLibrary(88,"Test",1000);Hit(p.SetPage,"Undo");Check(p.work==r);Hit(p.SetPage,"Redo");Check(p.work.Moves.Length==4);return;}
@@ -1087,13 +1992,20 @@ public static unsafe void Journey(string root,string mode,string dll){
  Action studio=()=>p.EditorBody(false);
  if(mode=="studioTrim"){Hit(studio,"Trim song");Check(p.cutIndex==0);return;}
  if(mode=="studioPreview"){Hit(studio,"Play preview");Check(p.hearing);Hit(studio,"Return to start");Check(p.head==0&&!p.hearing);return;}
- if(mode=="studioTrack"){Hit(studio,"Track Manager");Check(p.rack);Hit(studio,"Close manager");Check(!p.rack);return;}
- if(mode=="studioTiming"){Hit(studio,"Timing");Hit(studio,"+ Marker");Check(p.work.Marks.Length==2);
- Hit(studio,"Movements");Hit(studio,"Timing");Hit(studio,"+ Speed");Check(p.speedEdit);return;}
+ if(mode=="studioTrack"){p.prefs.GuidedSets=true;p.SetStage(1);Frame(studio);
+ Check(!widgets.Any(x=>x.Name.Contains("manageTracks")),"Guided duplicates Music");
+ p.prefs.GuidedSets=false;Hit(studio,"Music");Check(p.rack);Hit(studio,"Movements");Check(!p.rack);
+ Frame(studio);Check(widgets.Any(x=>x.Name=="+ Speed")&&!widgets.Any(x=>x.Name=="Timing"));return;}
+ if(mode=="studioTiming"){p.rack=false;Hit(studio,"+ Marker");Check(p.work.Marks.Length==2);
+ Hit(studio,"+ Speed");Check(p.speedEdit);return;}
  if(mode=="studioRun"){
  Hit(studio,"Review set");Frame(studio);Check(p.studioReview&&widgets.Any(x=>x.Name=="##onManual"));
  Hit(studio,"Back to editing");Frame(studio);Check(!p.studioReview&&!widgets.Any(x=>x.Name=="##onManual"));
  Hit(studio,"Run set");Check(p.RunMode==1&&!p.compatConsent,"expected Compatible Sync without consent");
+ p.head=2000;p.windowStart=900;var draft=p.work;
+ Hit(studio,"Return to start");
+ Check(p.head==0&&p.windowStart==0&&p.runSetup&&p.work==draft&&p.RunMode==1&&!p.compatConsent,"return to zero within Run Set");
+ Hit(studio,"Return to start");Check(p.head==0&&p.runSetup,"already at start");
  Hit(studio,"Use Local instead");Check(p.RunMode==0&&!p.compatConsent);
  Hit(studio,"Close Run Set");Frame(studio);Hit(studio,"Run set");Check(p.RunMode==1&&!p.compatConsent);
  Hit(studio,"Rehearse");Check(p.sequence?.Rehearsal==true);p.EndSetAudio();return;}
@@ -1139,8 +2051,9 @@ public static unsafe void Journey(string root,string mode,string dll){
  Hit(p.Editor,"##markers");Hit(p.Editor,Stamp(2f));Check(p.cue==2);return;}
  if(mode=="movementDetails"){
  var q=MappedFixture(root);q.showOther=q.allFiles=true;var item=q.LibraryItems().First();
- Hit(q.MovementPage,"##groups");Hit(q.MovementPage,item.Source.Group);Check(q.libGroup==item.Source.Group);
- Hit(q.MovementPage,"##groups");Hit(q.MovementPage,"All categories");Check(q.libGroup=="");
+ Frame(q.MovementPage);Check(!widgets.Any(x=>x.Name=="##groups"));
+ Hit(q.MovementPage,"More filters");Check(q.showMoreFilters);
+ q.libraryMin=50;Hit(q.MovementPage,"Clear filters");Check(q.libraryMin==0&&!q.showOther);
  q.PickMovement(item);Hit(q.MappingSteps,"Advanced details");Frame(q.MappingSteps);Check(q.picked==item);return;}
  if(mode=="path"){
  p.page=1;p.PickStandard(p.standard[0]);p.manual=a;Action library=()=>p.Library(true);
@@ -1172,7 +2085,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.work=r with{Moves=[new(0,"unassigned",0,1000)]};Frame(p.ShowRun);Check(widgets.Any(x=>x.Name=="Back to editor"));return;}
  if(mode=="markerLabel"){
  p.OpenSet(r);p.zoomSet=1;p.windowStart=0;V pt=default;
- Action timeline=()=>{pt=ImGui.GetCursorScreenPos()+new V((p.W-2*p.s)*.41f+15,201*p.s);p.SetTimeline();};Frame(timeline);
+ Action timeline=()=>{pt=ImGui.GetCursorScreenPos()+new V((p.W-2*p.s)*.41f+15,237*p.s);p.SetTimeline();};Frame(timeline);
  Frame(timeline,pt);Frame(timeline,pt,1);Frame(timeline,pt,0);Check(p.markIndex==0,$"head {p.head} marks {p.work.Marks.Length} hover {p.timelineHover}");return;}
  if(mode=="changeCue"){
  p.visible=true;p.page=9;p.live=216;p.free=true;p.PlayFile(a);
@@ -1180,9 +2093,21 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.free=false;p.MovementTick();Check(!p.transition.Active);return;}
  if(mode=="preferences"){
  var lab=p.prefs.ShowMovementLab;var mini=p.prefs.AutoMini;
+ Check(!p.prefs.ShowMotifLive&&!JsonSerializer.Deserialize<Preferences>("{}").ShowMotifLive,"Live hidden for new and existing profiles");
+ Frame(p.Sidebar);Check(!widgets.Any(x=>x.Name.Contains("Motif Live")));
+ p.Go(12);Check(p.page!=12&&p.ModeCount==2);
+ p.ChooseRunMode(2);p.ChooseRunMode(3);Check(!p.broadcast);
+ p.page=12;Check(p.PageTour==-1);Frame(p.Content);Check(p.page==6);
+ Hit(p.LabPreference,"check:Show Motif Live");
+ Check(p.prefs.ShowMotifLive&&JsonSerializer.Deserialize<Preferences>(File.ReadAllText(p.prefsPath)).ShowMotifLive);
+ Hit(p.Sidebar,"Motif Live");Check(p.page==12&&p.PageTour==12&&p.ModeCount==4);p.Go(5);
+ p.ChooseRunMode(2);Check(p.broadcast);
+ Hit(p.LabPreference,"check:Show Motif Live");Check(!p.broadcast&&!p.prefs.ShowMotifLive);
+ Check(!JsonSerializer.Deserialize<Preferences>(File.ReadAllText(p.prefsPath)).ShowMotifLive);
  Hit(p.LabPreference,"check:Show Movement");Hit(p.AutoMiniOption,"check:Open Mini");
  Check(p.prefs.ShowMovementLab!=lab&&p.prefs.AutoMini!=mini);
  p.prefsPath=Path.Combine(root,"missing","settings.json");
+ Hit(p.LabPreference,"check:Show Motif Live");Check(!p.prefs.ShowMotifLive&&p.message.Contains("Could not save"));
  Hit(p.LabPreference,"check:Show Movement");Hit(p.AutoMiniOption,"check:Open Mini");
  Check(p.prefs.ShowMovementLab!=lab&&p.prefs.AutoMini!=mini&&p.message.Contains("Could not save"));return;}
  if(mode=="launch"){
@@ -1193,7 +2118,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.OpenSet(r);p.guideSource=0;
  Hit(p.GuidedPicker,"Standard emotes");Check(p.guideSource==1);Hit(p.GuidedPicker,"Performances");Check(p.guideSource==2);
  Hit(p.GuidedPicker,"Mod packs");Check(p.guideSource==0);
- width=1400;p.prefs.GuidedSets=false;p.chosen=-1;Frame(p.LayoutEditor);p.timingTools=true;Frame(p.LayoutEditor);
+ width=1400;p.prefs.GuidedSets=false;p.chosen=-1;Frame(p.LayoutEditor);p.EditSpeed(-1,100);Frame(p.LayoutEditor);Check(p.speedEdit);
  Check(p.work==r);return;}
  if(mode=="levels"){
  p.OpenSet(r);p.broadcast=p.permission=true;p.relayUrl="invalid";Hit(p.BroadcastSetup,"Create broadcast");Check(p.cast==null&&p.castNote!="");
@@ -1261,7 +2186,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  if(p.shapeJob!=null)Check(Task.WhenAny(p.shapeJob,Task.Delay(5000)).GetAwaiter().GetResult()==p.shapeJob,"waveform timeout");
  Check(p.Shape(a)==null&&p.shapes.ContainsKey(a)&&p.shapeJob==null,"corrupt waveform unavailable");return;}
  if(mode=="visibility"){
- p.prefs.Hidden.Clear();Hit(p.Settings,"Hidden mod packs");Frame(p.Settings);Check(p.prefs.Hidden.Count==0);
+ p.prefs.Hidden.Clear();Hit(p.Settings,"Mods");Hit(p.Settings,"Hidden mod packs");Frame(p.Settings);Check(p.prefs.Hidden.Count==0);
  p.page=9;p.prefs.ShowMovementLab=false;Frame(p.Content);Check(p.page==6);return;}
  if(mode=="pairMissing"){
  var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"pair")).FullName);
@@ -1331,7 +2256,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.search="Quick";Hit(p.Browse,"check:All animations");Frame(p.Browse);Check(p.all&&p.cached.Count==1);
  p.search="Quick";p.prefs.Exclusions.Add(new("Key","Evening"));p.cached=null;Frame(p.Browse);Check(p.cached.Count==0);return;}
  if(mode=="returns"){
- p.page=5;Frame(p.Content);Check(widgets.Any(x=>x.Name=="Save and scan"));
+ p.page=5;Frame(p.Content);Check(!widgets.Any(x=>x.Name=="Save and scan"));Hit(p.Content,"Mods");Frame(p.Content);Check(widgets.Any(x=>x.Name=="Save and scan"));
  p.standard=[null];p.danceIds=null;Check(!p.IsDanceId(888)&&p.danceIds==null);
  p.standard=[new(888,"Custom","Dance","/custom"),new(889,"Hum","","/other"),new(890,"Music","","/hum"),new(891,"Rain Dance","","/other"),new(892,"Other","","/dance")];
  foreach(int id in new[]{888,889,890,891,892})Check(p.IsDanceId(id),id.ToString());
@@ -1379,9 +2304,9 @@ public static unsafe void Journey(string root,string mode,string dll){
  Check(p.prefs.Exclusions.Count==1&&p.cached.Count==1&&p.group=="First");Hit(p.Browse,"Groups");Hit(p.Browse,"small:Hide##0");Frame(p.Browse);
  Check(p.prefs.Exclusions.Count==2&&p.group==""&&p.cached.Count==1);return;}
  if(mode=="miniConsistency"){
- width=405;p.page=10;p.OpenSet(r);p.StartSilence(500);p.miniSet=true;
+ r=r with{Wardrobe=[new(3206,OutfitAction.Remove,7)]};width=405;p.page=10;p.OpenSet(r);p.StartSilence(500);p.miniSet=true;
  var run=p.sequence=new Sequence(r,0,false,Intervention.Stop,0);
- run.Current=0;run.Next=1;
+ run.Current=0;run.Next=1;run.Stage.Outfit=new WardrobeRun(7,true,0);
  int effects=0;
  Action shared=()=>p.DrawMiniSet(MiniAudio.PlayerSync,()=>effects++);
  Action local=()=>p.DrawMiniSet(MiniAudio.Local,null);
@@ -1389,24 +2314,43 @@ public static unsafe void Journey(string root,string mode,string dll){
  Frame(draw);Frame(draw);
  return new[]{"Pause","Stop","Open studio"}.Select(name=>widgets.Single(x=>x.Name==name).Center).ToArray();
  }
+ Check(p.MiniSongs(4999).Now.EndsWith("a")&&p.MiniSongs(4999).Next.EndsWith("b"),"first song");
+ Check(p.MiniSongs(5000).Now.EndsWith("b")&&p.MiniSongs(5000).Next=="Final song","song boundary");
+ Check(p.MiniSongs(10000)==("",""),"after music");
+ p.head=10000;Frame(local);p.head=500;
  var positions=Centers(p.MiniSetBody);
  Check(widgets.All(w=>w.Name!="Unmute"),"silent set has no local mute");
  Check(positions.SequenceEqual(Centers(shared))&&effects==2,"PlayerSync transport moved");
  Check(widgets.All(w=>w.Name!="Unmute"),"shared audio should use XIV volume");
  Check(positions.SequenceEqual(Centers(local)),"local transport moved");
+ var active=run.Stage.Outfit;
+ run.Stage.Outfit=null;
+ Check(positions.SequenceEqual(Centers(local)),"disabled Wardrobe moved controls");
+ run.Stage.Outfit=active;
+ p.head=3210;
+ active.Tick(r.Wardrobe,p.head,true,7,()=>"start",(_,_)=>true);
+ Check(positions.SequenceEqual(Centers(shared)),"applied Wardrobe moved controls");
+ active.Seek(0);
+ try{active.Tick(r.Wardrobe,0,true,7,null,(_,_)=>false);Check(false,"restore failure ignored");}
+ catch(InvalidOperationException){Check(active.Failed);}
+ p.wardrobeNotice="Test lock";
+ Check(positions.SequenceEqual(Centers(p.MiniSetBody)),"failed Wardrobe moved controls");
+ run.Stage.Outfit=null;p.wardrobeNotice="";p.head=500;
  Hit(shared,"Pause");Check(!p.paused&&p.hearing,"shared pause must be disabled");
  Hit(shared,"Open studio");Check(!p.miniSet&&p.hearing&&p.sequence==run);
  p.MinimizeSet();Hit(shared,"Stop");Check(!p.hearing&&p.sequence==null);
  return;}
  if(mode is "transportTrial" or "transportSilent" or "transportCancel" or "transportInvalid"){
  bool rehearsal=mode=="transportTrial",silent=mode=="transportSilent";
- p.OpenSet(silent?r with{Audio=[],DanceOnly=true}:r);p.page=10;p.prefs.ShowMovementLab=true;p.tryGroup=rehearsal;
+ p.OpenSet(silent?r with{Audio=[],DanceOnly=true}:r);p.page=10;p.prefs.ShowMovementLab=true;
  Action run=()=>{if(!ImGui.IsPopupOpen("testRun"))ImGui.OpenPopup("testRun");
  ImGui.SetNextWindowSize(new V(900,1100));if(ImGui.BeginPopup("testRun")){p.ShowRun();ImGui.EndPopup();}};
  if(mode=="transportCancel"){Hit(run,"Cancel");Check(!p.hearing&&p.sequence==null);return;}
  if(mode=="transportInvalid"){p.work=r with{Moves=[new(0,"unassigned",0,1000)]};Hit(run,"Back to editor");Check(!p.hearing&&p.sequence==null);return;}
+ Frame(run);
+ Check(!widgets.Any(x=>x.Name.Contains("Group sync test")||x.Name.Contains("Group start")));
  Hit(run,rehearsal?"Rehearse":"Perform in game");var seq=p.sequence;
- Check(p.hearing&&seq!=null&&seq.Rehearsal==rehearsal&&(seq.Trial!=null)==rehearsal,p.feedback);
+ Check(p.hearing&&seq!=null&&seq.Rehearsal==rehearsal&&seq.Trial==null,p.feedback);
  p.MinimizeSet();Check(p.miniSet);Hit(p.MiniSetBody,"Pause");Check(p.paused);
  seq.Suspended=true;seq.SpeedBlocked=true;Hit(p.MiniSetBody,"Music only");Check(!p.paused&&seq.Suspended);
  Hit(p.MiniSetBody,"Pause");Hit(p.MiniSetBody,"Resume cues");Check(!p.paused&&!seq.Suspended);
@@ -1416,7 +2360,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  Hit(p.MiniSetBody,"Open studio");Check(!p.miniSet);return;}
  if(mode is "landingSets" or "landingCreate" or "landingLibrary" or "landingRecent" or "landingEdit" or "landingPlay"){
  p.page=6;p.mixes.Add(mix with{Disabled=true});width=330;Frame(p.Home);width=1200;
- var (label,page)=mode switch{"landingSets"=>("Motif Sets",10),"landingCreate"=>("+  Create performance",0),"landingLibrary"=>("Library",4),"landingRecent"=>("View all",3),"landingEdit"=>("Edit",7),_=>("Play",6)};
+ var (label,page)=mode switch{"landingSets"=>("Motif Sets",10),"landingCreate"=>("Quick Motif Set",10),"landingLibrary"=>("Library",4),"landingRecent"=>("View all",3),"landingEdit"=>("Edit",7),_=>("Play",6)};
  p.packs=MappedFixture(Directory.CreateDirectory(Path.Combine(root,"home")).FullName).packs;
  Hit(p.Home,label);Check(p.page==page&&(label!="Play"||p.playing!=null),label);return;}
  if(mode=="armCue"){
@@ -1429,7 +2373,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  Hit(p.MovementLab,"Cancel test");Check(!p.transition.Active);return;}
  if(mode=="editMark"){
  p.OpenSet(r);p.prefs.GuidedSets=false;p.page=10;p.head=4100;p.zoomSet=float.NaN;p.blockSec=float.NaN;
- Action editor=()=>p.EditorBody(false);Hit(editor,"Timing");Hit(editor,"+ Marker");Check(p.work.Marks.Length==1&&p.feedback.Contains("already"));
+ Action editor=()=>p.EditorBody(false);p.rack=false;Hit(editor,"+ Marker");Check(p.work.Marks.Length==1&&p.feedback.Contains("already"));
  p.head=2400;p.markerName="  Bridge  ";Hit(editor,"+ Marker");Check(p.work.Marks.First().Name=="Bridge");
  p.markIndex=0;p.markerName=" ";Hit(editor,"Rename marker");Check(p.work.Marks.First().Name=="Bridge");
  p.markerName="Break";Hit(editor,"Rename marker");Check(p.work.Marks.First().Name=="Break");
@@ -1453,7 +2397,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.OpenSet(r);p.page=10;p.prefs.GuidedSets=false;p.rack=true;
  p.trackFilter="unknown";Frame(p.RackBody);p.tracks=[];Frame(p.RackBody);p.tracks=[a,b];p.trackFilter="a";
  p.mixes.Add(mix with{Disabled=true});Hit(p.RackBody,"Performances");Check(p.moveShelf&&!p.mapShelf);
- p.moveFilter="missing";Frame(p.RackBody);Hit(p.RackBody,"Movements");Check(p.mapShelf&&!p.moveShelf);
+ p.moveFilter="missing";Frame(p.RackBody);Hit(p.RackBody,"Dance mods");Check(p.mapShelf&&!p.moveShelf);
  Hit(p.RackBody,"Collapse");Hit(p.RackBody,"Standard emotes");Check(p.standardRack);
  Hit(p.RackBody,"Mod packs");Check(!p.standardRack);Hit(p.RackBody,"Songs");Check(!p.moveShelf&&!p.mapShelf);
  Hit(p.RackBody,"Done");Check(!p.rack);return;}
@@ -1463,7 +2407,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  Hit(p.SetPlayer,"Unmute");Check(!p.muted);Hit(p.SetPlayer,"Mute");Check(p.muted);
  var seq=p.sequence=new Sequence(p.work,0,true,Intervention.Stop,0);seq.Suspended=true;
  Hit(p.SetPlayer,"Pause");Hit(p.SetPlayer,"Music only");Check(seq.Suspended&&!p.paused);
- Hit(p.SetPlayer,"Resume cues");Check(!seq.Suspended);
+ seq.Stage.Outfit=new(7,true,0);Hit(p.SetPlayer,"Resume cues");Check(!seq.Suspended);
  Hit(p.SetPlayer,"Mini Player");Check(p.miniSet);p.RestoreSetWindow();
  Hit(p.SetPlayer,"Stop");Check(!p.hearing&&p.sequence==null);return;}
  if(mode=="queueCard"){
@@ -1491,7 +2435,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.Stop();Frame(()=>p.PlaylistDetail(p.book.Lists.Last()));return;}
  if(mode=="restoreMod"){
  var q=MappedFixture(Directory.CreateDirectory(Path.Combine(root,"restore")).FullName);
- q.prefs.Hidden.Add("Venue");Hit(q.Settings,"Browse...");q.picker.Single(true,q.root);
+ q.prefs.Hidden.Add("Venue");Hit(q.Settings,"Mods");Hit(q.Settings,"Browse...");q.picker.Single(true,q.root);
  Hit(q.Settings,"Hidden mod packs");Hit(q.Settings,"small:Restore##Venue");Check(q.scan!=null&&!q.prefs.Hidden.Contains("Venue"));
  q.scan.GetAwaiter().GetResult();q.page=5;Frame(q.Panel);Check(q.scan==null&&q.packs.Count==1&&!q.packs[0].Hidden);
  Hit(q.Settings,"Save and scan");Check(q.scan!=null);q.scan.GetAwaiter().GetResult();return;}
@@ -1515,7 +2459,12 @@ public static unsafe void Journey(string root,string mode,string dll){
  return;}
  if(mode=="trackDetails"){
  p.page=4;Action row=()=>p.TrackRow(a,false);
- p.tags[a]=new Tag("Track","Artist","Album",5500,""){Number=3};Hit(row,"Fav");Check(p.prefs.Favorites.Contains(a));
+ p.tags[a]=new Tag("Track","Artist","Album",5500,""){Number=3};
+ Hit(row,"Edit");Check(p.editingSong==a);p.editSongTitle="Edited";p.editSongNotes="wait for chorus";p.editArtist="New artist";
+ Hit(p.SongEditor,"Save changes");Check(p.editingSong==null&&p.Song(a)=="Edited"&&p.TrackMatch(a,"chorus")&&p.SongArtist(a)=="New artist"&&p.tags[a].Title=="Track");
+ Check(JsonSerializer.Deserialize<Preferences>(File.ReadAllText(p.prefsPath)).SongEdits[a].Notes=="wait for chorus");
+ Hit(row,"+ Playlist");Check(p.adding&&p.picks.Single()==a);p.adding=false;p.picks.Clear();
+ Hit(row,"Fav");Check(p.prefs.Favorites.Contains(a));
  Hit(row,"Fav +");Check(!p.prefs.Favorites.Contains(a));Hit(row,"Play");Check(p.playing!=null);p.Stop();
  p.tags[a]=new Tag("Track","","",5500,"");Hit(row,"Remove");Hit(row,"Cancel");Check(p.removing==null);
  var loose=FixtureWave(p.home,"loose.wav",500);Action single=()=>p.TrackRow(loose,false);Hit(single,"Remove");Hit(single,"Confirm removal");
@@ -1611,7 +2560,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  Check(p.broadcast&&p.musicMode==2&&widgets.Any(x=>x.Name=="Close Run Set"),"outside click dismissed Run Set");
  Hit(editor,"Close Run Set");Frame(editor);Check(!p.broadcast);
  Hit(editor,"Run set");p.OpenSet(r);Check(!p.runSetup);p.OpenSet(r with{Audio=[],DanceOnly=true});
- p.PreviewSet(0);p.sequence=new Sequence(p.work,0,true,Intervention.Stop,0);Hit(editor,"Stop set");Check(!p.hearing);
+ p.PreviewSet(0);p.sequence=new Sequence(p.work,0,true,Intervention.Stop,0);p.feedback="";Hit(editor,"Stop set");Check(!p.hearing&&p.feedback=="Playback stopped.","Editor Stop bypassed performance cleanup");
  p.speedEdit=true;Frame(editor);p.speedEdit=false;p.blockSec=float.NaN;p.mixes.Clear();p.live=0;Hit(editor,"+ Movement");Frame(editor);Check(p.blockSec==8);return;}
  if(mode=="labUI"){
  Frame(p.BeeLab);var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"beeui")).FullName);
@@ -1626,6 +2575,9 @@ public static unsafe void Journey(string root,string mode,string dll){
  bool initial=p.repeat;Hit(switches,"Loop:");Check(initial!=p.repeat);p.PlayFile(a);
  Hit(switches,"Loop:");Check(p.repeat==initial&&p.score.Loop==initial);
  p.selectionListen=true;Hit(switches,"Loop:");Check(p.repeat==initial);p.selectionListen=false;p.preview=false;Frame(switches);
+ p.Stop();p.Listen(mix);p.free=true;
+ bool oldShuffle=p.shuffle,oldFree=p.freeShuffle;
+ Hit(switches,"Shuffle");Check(p.shuffle!=oldShuffle&&p.freeShuffle==oldFree);
  p.Stop();p.StartQueue(pl);int current=p.repeatMode;Hit(switches,"Loop:");Check(current!=p.repeatMode);p.paused=true;Frame(p.Player);return;}
  if(mode is "airUIInvalid" or "airUIAudience" or "airUILeave" or "airUIFailure" or "airUIDrain" or "airUITail" or "airUIHost" or "airUICast" or "airUIOffline" or "airUICopyHost" or "airUICopySet" or "airUIWindow" or "airUIReady" or "airUIHidden" or "airUIUnreadable"){
  using var stop=new CancellationTokenSource();
@@ -1634,7 +2586,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  void Set(string field,object value)=>typeof(AirRoom).GetField(field,System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Public|System.Reflection.BindingFlags.Instance).SetValue(stub,value);
  Set("cancel",stop);Set("Host",host);Set("Buffer",new BufferedWaveProvider(new WaveFormat(44100,16,1)));
  Set("Start",new TaskCompletionSource<int>());stub.Index=1;stub.Status="Test";stub.Ready=true;return stub;}
- p.OpenSet(r);p.page=12;
+ p.OpenSet(r);p.prefs.ShowMotifLive=true;p.page=12;
  if(mode=="airUIOffline"){
  p.air=null;p.cast=Room(true);p.CastTick();Check(p.cast!=null);
  p.cast.Failed=true;p.CastTick();Check(p.broadcast&&p.cast==null&&p.castNote.Contains("unavailable"));return;}
@@ -1663,7 +2615,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  Action bar=()=>p.AudienceBar(false);p.followDance=true;Hit(bar,"Stop following");Check(!p.followDance);
  Hit(bar,"Mini player");Check(!p.visible);p.packs=MappedFixture(root).packs;Hit(()=>p.AudienceBar(true),"Open Motif");Check(p.visible);
  room.SetFormat=true;Hit(bar,"Leave room");Frame(bar);Check(!p.Listening&&stop.IsCancellationRequested);return;}
- if(mode=="airUILeave"){Hit(p.LivePage,"Leave room");Check(!p.Listening&&stop.IsCancellationRequested);return;}
+ if(mode=="airUILeave"){Frame(p.Panel);Hit(p.LivePage,"Leave room");Check(!p.Listening&&stop.IsCancellationRequested);return;}
  if(mode=="airUIFailure"){p.compareActor=1;room.Failed=true;p.LiveTick();Check(p.airNote=="Test"&&p.air==null&&p.compareActor==0);return;}
  if(mode=="airUIDrain"){
  room.SetFormat=true;p.LiveTick();Check(p.speaker==null);room.Done=true;p.drainAt=long.MaxValue;p.LiveTick();Check(p.air!=null);
@@ -1760,7 +2712,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.PlayFile(b);p.output.Stop();p.score.Completed=true;p.Advance(0);Check(p.playing==null);
  p.free=true;p.Listen(mix);p.output.Stop();p.score.Completed=true;p.Advance(0);Check(p.playing==null);return;}
  if(mode=="pushRun"){
- p.ChooseRunMode(1);p.compatConsent=true;
+ p.prefs.ShowMotifLive=true;p.ChooseRunMode(1);p.compatConsent=true;
  foreach(int index in new[]{-1,ModeLabels.Length,1}){p.ChooseRunMode(index);Check(p.RunMode==1&&p.compatConsent);}
  p.cast=(AirRoom)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AirRoom));p.ChooseRunMode(2);Check(p.RunMode==1&&p.compatConsent);p.cast=null;return;}
  if(mode=="pushBeat"){
@@ -1795,7 +2747,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  if(mode is "pushHomeSmall" or "pushHomeCreate"){
  width=mode=="pushHomeSmall"?380:1200;p.tracks=[];p.packs=MappedFixture(root).packs;
  if(mode=="pushHomeSmall"){Hit(p.Home,"Motif Sets");Check(p.page==10);}
- else{Hit(p.Home,"+  Create");Check(p.page==0&&p.edit==null);}return;}
+ else{Frame(p.Home);Check(!widgets.Any(x=>x.Name.Contains("Create performance")));Hit(p.Sidebar,"+  Create");Hit(p.Sidebar,"##create1");Check(p.page==0&&p.edit==null);}return;}
  if(mode=="pushDrop"){
  p.OpenSet(r with{Audio=[]});p.heldFile=a;V pt=default;
  Action lane=()=>{pt=ImGui.GetCursorScreenPos()+new V(100,20);p.EmptyLane();};
@@ -1823,7 +2775,15 @@ public static unsafe void Journey(string root,string mode,string dll){
  if(mode=="pushPairUnlock"){
  typeof(Plugin).GetField("sheets",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).SetValue(q,ServiceDouble.Make(typeof(IDataManager),(m,args)=>throw new IOException("offline")));
  Check(q.ReadyHosts());q.testUnlock=id=>id==q.pendingPair.First.Id;Check(!q.ReadyHosts());
- q.testUnlock=_=>false;Check(!q.ReadyHosts());return;}
+ q.testUnlock=_=>false;Check(!q.ReadyHosts());
+ q.standard=[new(216,"Source","Dance","/source"),new(q.pendingPair.Used[0].Id,"Host","Dance","/host")];
+ q.prefs.MovementCommandFallback=true;
+ Check(q.ReadyHosts(),"Opted-in Soundcheck should accept locked hosts with valid game commands");
+ q.standard=[new(216,"Source","Dance","/source"),new(109,"Bomb","Dance","/bdance")];
+ q.OpenPair(0);Check(q.pendingPair.Used.Single().Id==109&&q.ReadyHosts(),q.feedback);
+ q.testUnlock=id=>id==119;
+ q.OpenPair(0);Check(q.pendingPair.Used.Single().Id==119,"prefer unlocked host");
+ q.testUnlock=_=>false;q.standard=[];Check(!q.ReadyHosts());return;}
  if(mode=="pushPairRollback"){
  q.labConsent=true;q.PrepareSlots(0);Check(q.lab.Applied,q.labInfo);
  var api=(MockRedirect)q.penApi;api.failRemove=true;q.RestoreLab("stop");Check(q.lab.Applied&&q.feedback.Contains("Restore pending"));
@@ -1857,7 +2817,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  }finally{q.Stop();q.shapeJob?.GetAwaiter().GetResult();q.analysis?.GetAwaiter().GetResult();}}
  if(mode=="pushDelete"){Hit(p.SetPage,"Delete");Check(p.listDelete==r.Id&&p.catalog.Sets.Length==1);return;}
  if(mode=="pushPlayer"){
- p.Listen(mix);Hit(p.Player,"Unmute");Check(!p.muted);Hit(p.Player,"Mute");Check(p.muted);
+ p.tags[a]=new Tag("Song","Motif Originals","Album",5500,"");p.master=.1f;Hit(p.Player,"slider:##master");Check(p.master>.3f&&File.Exists(p.prefsPath));p.Listen(mix);Hit(p.Player,"##Unmute");Check(!p.muted);Hit(p.Player,"##Mute");Check(p.muted);
  p.paused=true;Frame(p.Player);p.Stop();p.live=216;p.Begin(mix,false);Frame(p.Player);Check(!p.preview);return;}
  if(mode=="pushWorlds"){
  typeof(Plugin).GetField("sheets",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).SetValue(p,ServiceDouble.Make(typeof(IDataManager),(m,args)=>throw new IOException("offline")));
@@ -1958,7 +2918,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  Check(p.mixes.Count==5&&p.mixes.Count(x=>x.Id==216&&!x.Disabled)==1);
  Check(Short(label)=="Label"&&Short(mix)=="Dance");return;}
  if(mode=="runSettings"){
- Hit(p.Settings,"Browse...");Check(p.picker.Single!=null);p.picker.Single(false,root);Check(p.scan==null);return;}
+ Hit(p.Settings,"Mods");Hit(p.Settings,"Browse...");Check(p.picker.Single!=null);p.picker.Single(false,root);Check(p.scan==null);return;}
  if(mode=="manualRange"||mode=="manualFit"){
  p.OpenSet(r);p.chosen=0;var block=r.Moves[0] with{LoopMs=2000,Timing=mode=="manualFit"?TimingMode.Fit:TimingMode.Fixed};
  Action trim=()=>p.TrimDance(block,2000);Hit(trim,"Trim dance");p.danceStart=200;p.danceEnd=900;
@@ -1978,8 +2938,9 @@ public static unsafe void Journey(string root,string mode,string dll){
  if(mode=="guardSlotsDelay"){
  foreach(var item in q.beeOptions)File.WriteAllBytes(item.Source.File,SlotFixture());
  q.labConsent=true;q.PrepareSlots(100);Check(q.labPhase==10,q.labInfo);
+ var staged=q.slotFile;Check(File.Exists(staged)&&Path.GetDirectoryName(staged)==q.testRoot,"Rebound dance must be inside the Penumbra root");
  var api=(MockRedirect)q.penApi;api.badResolve=true;q.SlotTick(101,true);Check(q.labPhase==10,q.labInfo);
- api.Collection=Guid.NewGuid();q.RestoreLab("Changed collection");Check(!q.lab.Applied);return;}
+ api.Collection=Guid.NewGuid();q.RestoreLab("Changed collection");Check(!q.lab.Applied);Check(!File.Exists(staged)&&File.Exists(q.beeB.Source.File));return;}
  if(mode=="guardSlotsBusy"){
  q.scan=new TaskCompletionSource<List<Pack>>().Task;Frame(q.BeeLab);Frame(q.SlotsPage);q.scan=null;
  q.labPhase=4;Frame(q.BeeLab);Check(!q.lab.Applied);return;}
@@ -2138,7 +3099,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  q.OpenSet(r with{Speeds=[new(0,75)]});var run=q.sequence=new Sequence(q.work,0,false,Intervention.Stop,0);
  run.Step(1000,0,10,_=>true);run.Step(1100,216,110,_=>true);q.live=216;q.head=1100;q.FollowSpeed(run);
  Check(!q.setSpeed&&!run.SpeedBlocked);q.BeginPose(r.Moves[0]);Check(q.poseBlock==null&&q.poseNote.Contains("No local"));
- q.page=10;q.visible=q.hearing=true;run.Suspended=true;q.SequenceTick();Check(run.Suspended);return;}
+ q.page=10;q.visible=q.hearing=true;run.Suspended=true;q.SequenceTick();run.Stage.Outfit=new(7,true,0);q.SequenceTick();Check(run.Suspended);return;}
  if(mode=="quickRun"){
  p.OpenSet(r with{Moves=[r.Moves[0] with{Length=600},r.Moves[1] with{At=1600}]});
  Frame(p.ShowRun);Check(new Sequence(p.work,0,false,Intervention.Stop,0).Review().Contains("quick"));
@@ -2146,7 +3107,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  if(mode=="emptyBrowser"){
  p.packs=[];p.tracks=[];width=360;Frame(p.Home);p.prefs.ShowMovementLab=false;p.Go(9);Check(p.page!=9);return;}
  if(mode=="profileNulls"){
- File.WriteAllText(p.prefsPath,"{\"Hidden\":[null,\"saved\"],\"Removed\":[null],\"Exclusions\":[null,{\"Pack\":null}],\"Favorites\":[null],\"Volume\":1e100}");
+ File.WriteAllText(p.prefsPath,"{\"PoseSharingSets\":null,\"ChatCueSets\":null,\"Hidden\":[null,\"saved\"],\"Removed\":[null],\"Exclusions\":[null,{\"Pack\":null}],\"Favorites\":[null],\"Volume\":1e100}");
  p.LoadProfile();Check(!p.prefsLocked&&p.prefs.Hidden.Single()=="saved"&&p.prefs.Exclusions.Count==0&&p.prefs.Removed.Count==0&&p.master==.65f);return;}
  if(mode=="cleanupQueue"){
  p.LabTick(0,true);Check(p.fault==null&&p.StopReason()!=null);
@@ -2158,7 +3119,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.prefs.ShowMovementLab=true;Hit(p.Sidebar,"Movement Lab");Check(p.page==9);
  p.prefs.ShowMovementLab=false;Frame(p.Content);Check(p.page==6);return;}
  if(mode=="profilesBusy"){
- p.packs=[new("bad","Demo",[],false,"Unreadable")];Frame(p.Settings);p.bridge=new Bridge();Check(p.BackupBusy);p.bridge=null;
+ p.packs=[new("bad","Demo",[],false,"Unreadable")];Hit(p.Settings,"Mods");Frame(p.Settings);p.bridge=new Bridge();Check(p.BackupBusy);p.bridge=null;
  p.testCollection=Guid.NewGuid();Check(p.BackupBusy);p.testCollection=Guid.Empty;
  p.poseBlock=r.Moves[0];Check(p.BackupBusy);p.poseBlock=null;
  using var q=WithServices(Path.Combine(root,"dispose"),new());q.backupJob=Task.FromException<string>(new IOException("backup interrupted"));return;}
@@ -2197,6 +3158,8 @@ public static unsafe void Journey(string root,string mode,string dll){
  var seq=new Sequence(r with{Moves=[new(216,"Expired",-1000,1000)]},0,true,Intervention.Stop,0);Check(seq.Cues.Length==0);return;}
  if(mode=="previewProtection"){
  p.page=10;p.OpenSet(r);p.chosen=0;p.live=216;p.hearing=true;
+ Frame(()=>p.PosePanel(r.Moves[0] with{SourceKey="linked"}));
+ Check(widgets.Any(w=>w.Name=="Start in-game preview"),"linked preview must not attach to another dance on the same emote");
  Hit(()=>p.PosePanel(r.Moves[0]),"Preview current");Check(p.poseBlock==null&&p.poseNote.Contains("Stop"));p.hearing=false;return;}
  if(mode=="scheduledClick"){
  p.page=10;p.EditBooking(r.Id);p.club="First night";p.venue="Stage";
@@ -2320,7 +3283,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.root="";Action menu=()=>{if(!ImGui.IsPopupOpen("new"))ImGui.OpenPopup("new");if(ImGui.BeginPopup("new")){p.CreateMenu();ImGui.EndPopup();}};
  Hit(menu,"##create1");Check(p.page==0&&p.message.Contains("folder"));return;}
  if(mode=="homeNoPacks"){
- p.page=6;p.root="";Hit(p.Home,"+  Create");Check(p.page==0&&p.message.Contains("folder"));return;}
+ p.page=6;p.root="";Hit(p.Sidebar,"+  Create");Hit(p.Sidebar,"##create1");Check(p.page==0&&p.message.Contains("folder"));return;}
  if(mode=="shelfHidden"){
  p.mixes=[mix with{Disabled=true},mix with{Id=0}];p.OpenSet(r);p.prefs.GuidedSets=false;p.chosen=0;
  Frame(()=>p.EditorBody(false));p.libraryNotice="Test";Frame(p.MovementPage);Check(p.work==r);return;}

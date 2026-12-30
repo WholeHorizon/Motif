@@ -2,15 +2,15 @@
   "Author": "Cilian",
   "Name": "Motif",
   "InternalName": "Motif",
-  "AssemblyVersion": "0.8.7.0",
+  "AssemblyVersion": "0.12.1.0",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
   "Punchline": "Every movement deserves a soundtrack.",
-  "Description": "Choreograph dances, build timed sets and share music with an audience in Motif Live. Open /motif to get started. Windows only.",
-  "Changelog": "0.8.7 Alpha adds timed Say, Yell, Shout, custom /em and game emote cues. Review and enable sends for each performance. Rehearsal previews cues locally.",
+  "Description": "Choreograph dances, build timed sets and share soundtracks through PlayerSync. Open /motif to get started. Windows only.",
+  "Changelog": "0.12.1.0 Alpha. Maintenance candidate with Soundcheck verification against the shipping plugin. Existing performance settings are unchanged.",
   "Tags": [
     "music",
     "dance"
   ],
-  "IconUrl": "https://github.com/WholeHorizon/Motif/releases/download/v0.8.7.0/icon.png"
+  "IconUrl": "https://raw.githubusercontent.com/WholeHorizon/Motif/2c8a90790b4b3d03c47838ac95009f2e091f1ff1/icon.png"
 }

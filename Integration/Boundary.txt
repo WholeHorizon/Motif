@@ -30,8 +30,17 @@ struct GameDouble{
  public ushort Last;
  public bool Gold;
  public bool IsEmoteUnlocked(ushort id)=>id==119?Gold:id==216?A:id==174&&B;
- public bool CanExecuteEmote(ushort id)=>IsEmoteUnlocked(id);
- public bool ExecuteEmote(ushort id){Last=id;return Accept;}
+ public bool IdleAllowed,BlockAfterStop,ProbeThrows;
+ public int Executions;
+ public bool CanExecuteEmote(ushort id){
+ if(id==108&&ProbeThrows)throw new InvalidOperationException();
+ return id==108?IdleAllowed:id==999||IsEmoteUnlocked(id);
+ }
+ public bool ExecuteEmote(ushort id){
+ Last=id;Executions++;
+ if(id==999&&Accept&&BlockAfterStop)IdleAllowed=false;
+ return Accept;
+ }
 }
 unsafe ModelDouble* testModel;
 Func<ushort,bool> previewSend;
@@ -62,13 +71,19 @@ struct ClipDouble{public float Duration;}
  sealed class UnreadableTransportError:IOException{
  public override string Message=>throw new InvalidOperationException("Error text unavailable");
  }
+ sealed class HeldEof : MemoryStream {
+ public readonly TaskCompletionSource<int> Finish=new(TaskCreationOptions.RunContinuationsAsynchronously);
+ public override ValueTask<int> ReadAsync(Memory<byte> buffer,CancellationToken ct=default)=>new(Finish.Task.WaitAsync(ct));
+ }
  sealed class RoomReplies(string format,string code,int status) : HttpMessageHandler {
+ public HeldEof Pending;
  public bool Released;
  protected override void Dispose(bool disposing){Released=true;base.Dispose(disposing);}
  protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage req,CancellationToken ct){
  if(status==-1)throw new UnreadableTransportError();
  if(status==0)throw new HttpRequestException("Private transport detail");
  var reply=new HttpResponseMessage((System.Net.HttpStatusCode)status){Content=new StringContent(req.Method==HttpMethod.Post?code:"")};
+ if(Pending!=null&&req.Method==HttpMethod.Get)reply.Content=new StreamContent(Pending);
  if(format!=null)reply.Headers.Add("X-Motif-Format",format);
  return Task.FromResult(reply);
  }
@@ -189,6 +204,23 @@ static void OutcomeMatrix(string root,string mode){
  typeof(AirRoom).GetField("http",flags).SetValue(room,client);
  ((Task)typeof(AirRoom).GetMethod("Run",flags).Invoke(room,[new string('a',32)])).GetAwaiter().GetResult();
  Check(room.Done&&!room.Ready&&room.Failed&&stop.IsCancellationRequested&&room.Status=="Connection lost. Check the relay address and try again.",room.Status);return;}
+ if(mode=="matrixRoomPublisherFirst"){
+ var code=new string('a',64);
+ var room=Room(true);room.SetFormat=room.WithSync=room.WithPosition=false;
+ using var cancel=new CancellationTokenSource();
+ using var eof=new HeldEof();
+ using var client=new HttpClient(new RoomReplies("1",code,200){Pending=eof}){BaseAddress=new Uri("http://127.0.0.1/")};
+ typeof(AirRoom).GetField("http",flags).SetValue(room,client);typeof(AirRoom).GetField("cancel",flags).SetValue(room,cancel);
+ typeof(AirRoom).GetField("Start").SetValue(room,new TaskCompletionSource<int>());
+ var saved=Originals[0];
+ try{
+ Originals[0]=(saved.Title,saved.Root,0);room.Start.SetResult(0);
+ var pending=(Task)typeof(AirRoom).GetMethod("Run",flags).Invoke(room,[code[..32]]);
+ Check(!pending.IsCompleted&&room.Ready,"Wait for listener EOF");
+ eof.Finish.SetResult(0);pending.GetAwaiter().GetResult();
+ Check(room.Done&&!room.Failed&&room.Status=="Room closed.",room.Status);
+ }finally{Originals[0]=saved;cancel.Cancel();}
+ return;}
  if(mode=="matrixRoomNegotiate"){
  var code=new string('a',64);
  foreach(var format in new[]{"2","3","4"}){
@@ -415,6 +447,30 @@ public static unsafe void Boundary(string root,string mode){
  task.GetAwaiter().GetResult();q.indexing?.GetAwaiter().GetResult();
  q.SelectArchive(Path.Combine(root,"missing.zip"));Check(q.backupNote.Contains("Cannot open"));
  q.reloadNeeded=true;q.visible=false;q.Show();Check(q.visible);return;}
+ if(mode=="idleGate"){
+ // Synthetic face 999 temporarily blocks standing pose 108. No extra emote
+ // may be sent by the probes, even when the eligibility check throws.
+ Check(TryEmote(108,true)==EmoteResult.ManagerUnavailable);
+ GameDouble game=new(){IdleAllowed=true,Accept=true,BlockAfterStop=true};testGame=&game;
+ try{
+ var blocked=SendSoundStop(999,108);
+ Check(blocked==(EmoteResult.Eligible,EmoteResult.Accepted,EmoteResult.CanExecuteDenied));
+ Check(TryEmote(108,true)==EmoteResult.CanExecuteDenied&&game.Last==999&&game.Executions==1);
+ game.IdleAllowed=true;game.Accept=false;
+ Check(TryEmote(108,true)==EmoteResult.ExecuteDeclined&&game.Last==108&&game.Executions==2);
+ Check(SendSoundStop(999,108)==(EmoteResult.Eligible,EmoteResult.ExecuteDeclined,EmoteResult.Eligible));
+ Check(game.Executions==3&&game.Last==999);
+ game.Accept=true;game.BlockAfterStop=false;
+ Check(SendSoundStop(999,108)==(EmoteResult.Eligible,EmoteResult.Accepted,EmoteResult.Eligible));
+ Check(game.Executions==4&&game.Last==999);
+ Check(TryEmote(108,true)==EmoteResult.Accepted&&game.Last==108&&game.Executions==5);
+ game.ProbeThrows=true;
+ Check(SendSoundStop(999,108)==(EmoteResult.ProbeFailed,EmoteResult.Accepted,EmoteResult.ProbeFailed));
+ Check(game.Executions==6&&game.Last==999);
+ Check(SendSoundStop(999,0)==(EmoteResult.NoTarget,EmoteResult.Accepted,EmoteResult.NoTarget));
+ Check(TryEmote(0,true)==EmoteResult.NoTarget&&game.Executions==7);
+ }finally{testGame=null;}
+ return;}
  if(mode=="game"){
  Check(!BothUnlocked()&&!Available(216)&&!SendDance(216));
  GameDouble game=default;testGame=&game;

@@ -31,3 +31,9 @@ test('raw branch inventory reconciles unlisted offsets and rejects mismatched re
   write();
   assert.notEqual(run().status,0);
 });
+
+test('shipping panel edits need Windows tests',()=>{
+ const path='Experiments/Soundtrack/Panel.txt';
+ assert.deepEqual(missing([path]),['Windows plugin']);
+ assert.deepEqual(missing([path,'Integration/Shipping/ShippingTests.cs']),[]);
+});

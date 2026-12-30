@@ -53,6 +53,15 @@ static Sequence TestRun(Intervention policy=Intervention.Stop,bool rehearsal=fal
  return new Sequence(Routine.New("test") with{Moves=[new(216,"A",0,2000),new(103,"B",2000,2000)]},from,rehearsal,policy,0);
 }
 public static void ConfirmationContract(){
+ foreach(var scenario in new[]{"success","late","manual","boundary"}){
+ var q=TestRun();int calls=0;
+ bool Attempt(ushort id){calls++;return calls>1;}
+ q.Step(0,0,1,Attempt);
+ if(scenario=="manual"){q.Step(300,42,301,Attempt);RequirePerformance(q.Stopped&&calls==1,"manual cancels retry");}
+ if(scenario=="success"){q.Step(300,0,301,Attempt);q.Step(620,0,621,Attempt);q.Step(650,216,651,Attempt);RequirePerformance(calls==2&&!q.Waiting&&!q.Suspended,"accepted retry");}
+ if(scenario=="late"){q.Step(300,216,301,Attempt);RequirePerformance(calls==1&&!q.Waiting&&!q.Suspended,"late confirmation");}
+ if(scenario=="boundary"){q.Step(2000,0,2001,Attempt);RequirePerformance(calls==2&&q.Expected==103,"no stale retry");}
+ }
  foreach(var policy in Enum.GetValues<Intervention>()){
  var run=TestRun(policy);int sent=0;bool Send(ushort id){sent++;return true;}
  run.Step(0,0,1,Send);run.Step(100,216,101,Send);run.Step(400,42,401,Send);
@@ -63,6 +72,13 @@ public static void ConfirmationContract(){
  foreach(var mode in new[]{"throw","decline","timeout","manual"}){
  var run=TestRun(Intervention.Rejoin);var log=new List<string>();run.Trace=log.Add;
  run.Step(0,0,100,_=>mode=="throw"?throw new IOException():mode!="decline");
+ if(mode=="decline"){
+ run.Step(299,0,399,_=>throw new Exception("early retry"));
+ RequirePerformance(run.Waiting&&!run.Suspended,"retry pending");
+ run.Step(300,0,400,_=>false);
+ RequirePerformance(run.Waiting&&!run.Suspended,"last retry pending");
+ run.Step(600,0,700,_=>false);
+ }
  if(mode=="timeout"){
  run.Step(500,0,3099,_=>false);RequirePerformance(run.Waiting,"early timeout");
  run.Step(501,0,3100,_=>false);
@@ -99,6 +115,72 @@ public static void IdleContract(){
  handoff.Step(1800,0,1800,Push);handoff.Step(1850,216,1850,Push);
  handoff.Step(1999,0,1999,Push);handoff.Step(2000,0,2000,Push);
  RequirePerformance(sentIds.SequenceEqual(new[]{216,103})&&!handoff.Stopped,"brief idle at transition");
+}
+public static void StandingStartContract(){
+ foreach(int from in new[]{0,950}){
+ var q=TestRun(from:from);int sent=0;bool Send(ushort id){sent++;return id==216;}
+ q.Step(from,108,100,Send);q.Step(from+10,91,110,Send);q.Step(from+20,216,120,Send);
+ RequirePerformance(!q.Suspended&&!q.Waiting&&q.Expected==216&&sent==1,"standing pose during countdown or confirmation");
+ q.Step(from+50,108,150,Send);
+ RequirePerformance(q.Stopped,"switching out of a confirmed looping dance must still interrupt");
+ }
+ var manual=TestRun();manual.Step(0,42,100,_=>throw new Exception("sent over manual emote"));
+ RequirePerformance(manual.Stopped,"unrelated emote during countdown");
+ var active=ShortRun(211,6000,42);active.Step(0,108,100,_=>false);
+ RequirePerformance(active.Stopped,"an active emote at setup is not a standing pose");
+ var standing=ShortRun(45,6000,108);standing.Step(0,0,100,_=>true);
+ RequirePerformance(standing.Waiting&&!standing.Suspended,"standing pose to plain idle");
+}
+static Sequence ShortRun(int id,int length=6000,int initial=0)=>
+ new(Routine.New("fixture") with{Moves=[new(id,"A",0,length),new(67,"B",length,4000)]},0,false,Intervention.Stop,initial);
+public static void ShortEmoteContract(){
+ foreach(var (id,idle) in new[]{(211,0),(45,108)}){
+ var q=ShortRun(id);var sent=new List<int>();var log=new List<string>();q.Trace=log.Add;
+ bool Send(ushort emote){sent.Add(emote);return true;}
+ q.Step(0,0,0,Send);q.Step(15,id,15,Send);
+ q.Step(4297,idle,4297,Send);q.Step(4609,idle,4609,Send);q.Step(5999,108,5999,Send);
+ RequirePerformance(q.Expected==0&&!q.Suspended&&!q.Waiting&&sent.Count==1&&log.Any(s=>s.Contains("one-shot complete")),"short emote finished into idle");
+ q.Step(6000,108,6000,Send);q.Step(6010,67,6010,Send);
+ RequirePerformance(!q.Suspended&&!q.Waiting&&sent.SequenceEqual(new[]{id,67}),"next cue on schedule");
+ }
+ var cancelled=ShortRun(211);cancelled.Step(0,0,0,_=>true);cancelled.Step(10,211,10,_=>true);
+ cancelled.Step(1509,0,1509,_=>true);cancelled.Step(1809,0,1809,_=>true);
+ RequirePerformance(cancelled.Stopped,"early idle cannot age into a completed emote");
+ var resumed=ShortRun(45,6000,45);resumed.Step(0,45,5000,_=>false);
+ resumed.Step(1500,0,6500,_=>false);resumed.Step(1550,45,6550,_=>false);
+ RequirePerformance(!resumed.Suspended&&resumed.Expected==45,"short idle frame recovered");
+ resumed.Step(1700,42,6700,_=>false);RequirePerformance(resumed.Stopped,"explicit emote switch overrides one-shot");
+ var loop=ShortRun(173);loop.Step(0,0,0,_=>true);loop.Step(15,173,15,_=>true);
+ loop.Step(4297,0,4297,_=>true);loop.Step(4609,0,4609,_=>true);
+ RequirePerformance(loop.Stopped,"long-running loop cancellation still respected");
+ var boundary=ShortRun(45);boundary.Step(0,0,0,_=>true);boundary.Step(15,45,15,_=>true);
+ boundary.Step(5999,0,5999,_=>false);boundary.Step(6000,108,6000,id=>id==67);
+ RequirePerformance(boundary.Expected==67&&boundary.Waiting&&!boundary.Stopped,"idle grace cannot delay a due movement");
+ var final=new Sequence(Routine.New("fixture") with{Moves=[new(211,"A",0,10000)],DanceOnly=true},0,false,Intervention.Stop,0);
+ final.Step(0,0,0,_=>true);final.Step(15,211,15,_=>false);final.Step(4300,0,4300,_=>false);
+ final.Step(4600,0,4600,_=>false);
+ RequirePerformance(final.Expected==0&&!final.Suspended,"final one-shot leaves remaining timeline intact");
+ var plugin=new Plugin("test"){sequence=final,work=final.Timeline,hearing=true,silentClock=true,visible=true,page=10};
+ plugin.StopMini();RequirePerformance(!plugin.hearing&&plugin.sequence==null,"Stop during idle still ends playback");
+}
+public static void RetryIdleContract(){
+ foreach(int last in new[]{108,42,67}){
+ var q=ShortRun(45,2000);var log=new List<string>();q.Trace=log.Add;int attempts=0;
+ bool Send(ushort id)=>id==45||++attempts==3;
+ q.Step(0,0,0,Send);q.Step(15,45,15,Send);
+ q.Step(2000,45,2000,Send);q.Step(2313,45,2313,Send);q.Step(2391,0,2391,Send);
+ RequirePerformance(q.Waiting&&!q.Suspended&&attempts==2,"idle between declines must not cancel retry");
+ q.Step(2613,last,2613,Send);
+ if(last==42){
+ RequirePerformance(q.Stopped&&attempts==2&&log.Last().Contains("retry")&&log.Last().Contains("expected=67 live=42")&&log.Last().Contains("previous=45"),"manual change while retrying needs a reason");
+ continue;
+ }
+ q.Step(2620,67,2620,Send);
+ RequirePerformance(!q.Waiting&&!q.Suspended&&q.Expected==67&&attempts==(last==67?2:3),"bounded retry or late confirmation");
+ }
+ var expired=ShortRun(45);expired.Step(0,0,0,_=>true);expired.Step(15,45,15,_=>true);
+ expired.Step(6000,45,6000,_=>false);expired.Step(10000,108,10000,_=>throw new Exception("stale retry"));
+ RequirePerformance(!expired.Waiting&&!expired.Suspended&&expired.Expected==0,"idle at cue expiry");
 }
 public static void SeekContract(){
  var p=new Plugin("test"){visible=true,page=10,live=0};

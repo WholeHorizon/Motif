@@ -9,6 +9,7 @@
 <Compile Include="../../Core/Timing.cs"/>
 <Compile Include="obj/Instrumented.cs;obj/Harness.cs"/>
 <Reference Include="../../NAudio*.dll"/>
+<Reference Include="Newtonsoft.Json"><HintPath>$(MotifDev)/Newtonsoft.Json.dll</HintPath></Reference>
 <Reference Include="Dalamud"><HintPath>$(MotifDev)/Dalamud.dll</HintPath></Reference>
 <Reference Include="Dalamud.Bindings.ImGui"><HintPath>$(MotifDev)/Dalamud.Bindings.ImGui.dll</HintPath></Reference>
 <Reference Include="FFXIVClientStructs"><HintPath>$(MotifDev)/FFXIVClientStructs.dll</HintPath></Reference>

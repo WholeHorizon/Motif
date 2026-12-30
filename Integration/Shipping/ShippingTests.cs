@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Load the actual release build. Never construct the live plugin or invoke game services.
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Runtime.Loader;
+using System.Text.Json;
+
+static class ShippingTests {
+    const BindingFlags Flags = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+    static Type plugin;
+    static Assembly image;
+    static int passed;
+    static FieldInfo Field(object obj,string name) => obj.GetType().GetField(name,Flags)
+        ?? throw new MissingFieldException(name);
+    static void Set(object obj,string name,object value) => Field(obj,name).SetValue(obj,value);
+    static object Get(object obj,string name) => Field(obj,name).GetValue(obj);
+    static object Empty(Type type) => RuntimeHelpers.GetUninitializedObject(type);
+    static object Init(object obj,string name) {
+        var value=Empty(Field(obj,name).FieldType);
+        Set(obj,name,value);
+        return value;
+    }
+    static void Expect(bool ok,string reason) {
+        if(!ok) throw new Exception(reason);
+    }
+    static void Main() {
+        string root=Environment.CurrentDirectory;
+        string dev=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "XIVLauncher","addon","Hooks","dev");
+        AssemblyLoadContext.Default.Resolving+=(context,name)=>{
+            foreach(var dir in new[]{root,dev}){
+                string file=Path.Combine(dir,name.Name+".dll");
+                if(File.Exists(file))return context.LoadFromAssemblyPath(file);
+            }
+            return null;
+        };
+        image=AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.Combine(root,"Motif.dll"));
+        var version=JsonDocument.Parse(File.ReadAllText("Motif.json")).RootElement.GetProperty("AssemblyVersion").GetString();
+        Expect(image.GetName().Version.ToString()==version,"Wrong plugin image");
+        plugin=image.GetType("Motif.Plugin",true);
+        foreach(bool slots in new[]{false,true})
+            foreach(string scenario in new[]{"complete","timeout","declined","context","actor","cancel","long","changed"})
+                Run(slots,scenario);
+        Console.WriteLine($"Shipping Soundcheck {version}: {passed} passed");
+    }
+    static void Run(bool slots,string scenario){
+        string label=(slots?"slots":"packs")+" / "+scenario;
+        var p=Empty(plugin);
+        var clock=Activator.CreateInstance(image.GetType("PerformanceClock",true));
+        var check=Activator.CreateInstance(image.GetType("DanceCheck",true),
+            new object[]{new Func<int,long,bool>((_,_)=>false)});
+        Set(p,"danceCheck",check);
+        Set(p,"soundClock",clock);
+        Set(p,"history",new Queue<string>());
+        Set(p,"visible",true);
+        Set(p,"page",10);
+        Set(p,"checkSeconds",1);
+        Init(p,"work");
+        Set(p,"animationRows",Array.CreateInstance(Field(p,"animationRows").FieldType.GetElementType(),0));
+        if(slots){
+            Init(p,"pendingPair");
+            Init(Init(p,"lab"),"Ticket");
+            Set(p,"labConsent",true);
+        }else Init(p,"preparedRun");
+        Set(p,"labPhase",slots?10:22);
+        var move=Field(p,"checkList").FieldType.GetElementType();
+        int count=scenario=="long"?301:2;
+        var moves=Array.CreateInstance(move,count);
+        for(int i=0;i<count;i++)
+            moves.SetValue(Activator.CreateInstance(move,1000+i,"Fixture",0,4000,false,0),i);
+        void Call(string name,params object[] args) => plugin.GetMethod(name,Flags).Invoke(p,args);
+        bool Active() => (bool)check.GetType().GetProperty("Active").GetValue(check);
+        string deadline=slots?"slotLimit":"labDue";
+        long Limit() => (long)Get(p,deadline);
+        long now=10000;
+        Call("BeginDanceCheck",moves,false,7UL,now);
+        long budget=now+300000+count*4000L;
+        Expect(Active()&&Limit()==budget,label+" arm budget");
+        var sent=new List<ushort>();
+        Action<long> validate=_=>{if(scenario=="context")throw new IOException("Collection changed.");};
+        Func<ushort,bool> send=id=>{sent.Add(id);return scenario!="declined";};
+        void Tick(int live,ulong actor=7){
+            Set(p,"live",live);
+            Call("AdvanceDanceCheck",now,actor,validate,send);
+        }
+        if(slots){
+            Tick(0); Set(p,"labPhase",11); Tick(0);
+            Expect(Active()&&sent.Count==0,label+" request during redraw");
+            Set(p,"labPhase",12); Set(p,"slotReady",true);
+        }
+        if(scenario=="changed") Init(p,slots?"pendingPair":"preparedRun");
+        Tick(0,scenario=="actor"?8UL:7UL);
+        if(scenario is "complete" or "long"){
+            for(int i=0;i<count;i++){
+                int host=1000+i;
+                if(i>0)Tick(host-1);
+                Expect(sent.Count==i+1&&sent[i]==host,label+" wrong request");
+                now+=20; Tick(host);
+                now+=999; Tick(host);
+                Expect(Active()&&Limit()==budget,label+" early completion");
+                now++; Tick(host);
+            }
+            Expect(!Active()&&Limit()==now+300000,label+" completion deadline");
+            Expect((long)Get(p,slots?"labDue":"slotLimit")==0,label+" changed other deadline");
+            Expect(((Queue<string>)Get(p,"history")).Any(x=>x.Contains("audience unconfirmed")),label+" evidence");
+        }else{
+            if(scenario=="timeout"){now+=3000;Tick(0);}
+            if(scenario=="cancel")Call("ResetCheck");
+            int expected=scenario is "timeout" or "declined" or "cancel"?1:0;
+            Expect(!Active()&&Limit()==budget&&sent.Count==expected,label+" interrupted");
+            now+=5000;Tick(0);
+            Expect(sent.Count==expected&&Limit()==budget,label+" restarted after stop");
+        }
+        Console.WriteLine("PASS "+label);
+        passed++;
+    }
+}

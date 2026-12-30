@@ -121,13 +121,13 @@ public static unsafe void TimelinePointer(string d,string root){
  Drag(5100,5100,50);
  EditCheck(p.TrimTarget()==1&&p.chosen==-1,"song click");
  p.work=p.work with{Stage=[new(1000,StageKind.Say,"Welcome")]};
- Drag(1100,2100,160);
+ Drag(1000,2000,160);
  EditCheck(Math.Abs(p.work.Stage.Single().At-2000)<25&&p.work.Marks[0].At==4100,"cue drag "+width);
  p.Travel(false);EditCheck(p.work.Stage.Single().At==1000,"undo cue drag");
- Drag(4100,4600,196);
+ Drag(4100,4600,232);
  EditCheck(Math.Abs(p.work.Marks[0].At-4600)<25,"marker drag");
  p.work=p.work with{Speeds=[new(8000,125,500,true)]};
- Drag(8000,8500,236);
+ Drag(8000,8500,272);
  EditCheck(p.work.Speeds.Single()==new SpeedKey(8500,125,500,true),"speed key drag "+width+" "+p.work.Speeds[0].At);
  p.Travel(false);EditCheck(p.work.Speeds[0].At==8000,"undo speed drag");
  var snapshot=p.work;
@@ -155,16 +155,16 @@ public static unsafe void TimelinePointer(string d,string root){
  EditCheck(p.chosen==0&&p.work.Moves[0]==(featured with{At=0})&&p.work.Valid(),"cross two blocks to timeline start");
  p.work=EditFixture() with{Stage=[new(1000,StageKind.Say,"Test")]};
  p.cueOriginal=p.work.Stage[0];
- Drag(1100,1100,160);EditCheck(p.cueOriginal!=null,"select cue");
+ Drag(1000,1000,160);EditCheck(p.cueOriginal!=null,"select cue");
  Frame(0,0,1);Frame(0,0,0);
  p.cueDrag=new(500,StageKind.Say,"missing");Frame(0,0);
  p.cueDrag=p.work.Stage[0];Frame(0,0,-1,true);
  p.work=p.work with{Stage=[new(9990,StageKind.Say,"end")]};
  Frame(9995,160);
  p.work=p.work with{Stage=[new(1000,StageKind.Say,"Test")]};
- int blank=1000+(int)(110*10000/span);
+ p.snapSet=false;int blank=1000+(int)(14*10000/span);
  Drag(blank,blank,160);
- EditCheck(p.cueOriginal==null&&Math.Abs(p.cueAt-blank)<25&&p.cueText=="","blank space after short cue adds a new cue "+width);
+ EditCheck(p.cueOriginal==null&&Math.Abs(p.cueAt-blank)<25&&p.cueText=="","label beside marker adds a new cue "+width);
  Frame(0,0,1);Frame(0,0,0);
  }
  }finally{ImGui.DestroyContext();}

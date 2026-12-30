@@ -75,11 +75,76 @@ static class PreparationChecks {
             Check(p.Busy&&File.Exists(recoverySlot),"retain animation until Penumbra releases redirects");
             p.SlotsPending=()=>false;Wait(()=>!p.Busy);Clean();
             p.Start(owner,Fake);Wait(()=>p.Ready);current=Guid.NewGuid();Wait(()=>!p.Busy);Clean();current=owner;
+            p.Start(owner,Fake);Wait(()=>p.Ready);
+            var reports=new List<string>();
+            p.Report=(text,warning)=>reports.Add(text);
+            using(var held=File.OpenRead(active["sound/sfx/mtplay.scd"])){
+                conflict=true;
+                Wait(()=>!p.Ready);
+                conflict=false;
+                Check(p.Busy&&File.Exists(Path.Combine(root,"active")),"retain recovery while locked");
+                p.RetryCleanup();
+                Check(reports.Count==2&&reports[0].Contains("resolve")&&reports[1].Contains("in use")&&!reports.Any(t=>t.Contains(mods)),"both errors recorded once without paths");
+                Check(p.Status.Contains("resolve")&&p.Status.Contains("in use"),"show original failure alongside file lock: "+p.Status);
+            }
+            Wait(()=>!p.Busy);Clean();
+            Check(p.Status.Contains("resolve")&&!p.Status.Contains("Retrying"),"clear stale retry after recovery");
+            Check(reports.Count==3&&!p.CleanupBlocked,"automatic recovery reported");
+            p.Start(owner,Fake);Wait(()=>p.Ready);
+            var readOnly=active["sound/sfx/mtplay.scd"];
+            File.SetAttributes(readOnly,FileAttributes.ReadOnly);
+            try{
+                p.Stop("done");
+                Check(p.CleanupBlocked&&p.Status.Contains("Access denied")&&!p.Status.Contains("resolve"),"permission error on next run");
+                Check(File.ReadAllText(readOnly)=="test","preserve read-only asset");
+            }finally{File.SetAttributes(readOnly,FileAttributes.Normal);}
+            p.RetryCleanup();Clean();
+            Check(!p.CleanupBlocked&&p.Status.Contains("Cleanup complete"),"manual recovery");
+            // Windows can deny removal of a directory after every file has gone.
+            // Recreate both normal teardown and startup recovery on disposable data.
+            foreach(bool restart in new[]{false,true}){
+                p.Start(owner,Fake);Wait(()=>p.Ready);
+                string old=Path.GetDirectoryName(active.Values.First())!;
+                string keep=Path.Combine(old,"unknown.txt");
+                File.WriteAllText(keep,"keep");
+                File.SetAttributes(keep,FileAttributes.Hidden);
+                p.Stop("done");
+                Check(p.CleanupBlocked&&File.Exists(Path.Combine(root,"active"))&&File.ReadAllText(keep)=="keep","hidden files must block retirement");
+                File.Delete(keep);
+                File.SetAttributes(old,FileAttributes.ReadOnly);
+                try{
+                    reports.Clear();
+                    if(restart){p=Session();p.Report=(text,warning)=>reports.Add(text);p.Recover();}
+                    else p.RetryCleanup();
+                    Check(!p.Busy&&!p.CleanupBlocked&&!File.Exists(Path.Combine(root,"active")),"empty directory blocked preparation: "+p.Status);
+                    Check(!Directory.EnumerateFileSystemEntries(old).Any()&&File.GetAttributes(old).HasFlag(FileAttributes.ReadOnly),"leave folder permissions intact");
+                    Check(reports.Any(t=>t.Contains("empty")&&t.Contains("0x80131620"))&&!reports.Any(t=>t.Contains(mods)),"report empty directory without paths");
+                    p.Start(owner,Fake);Wait(()=>p.Ready);
+                    Check(Path.GetDirectoryName(active.Values.First())!=old,"use a fresh soundtrack folder");
+                    p.Stop("done");Check(!p.Busy,"second set closes normally");
+                }finally{if(Directory.Exists(old)){File.SetAttributes(old,FileAttributes.Normal);Directory.Delete(old);}}
+                Clean();
+            }
+            p.Report=null!;
             string log=Path.Combine(root,"test.log");
             const string hash="A94A8FE5CCB19BA61C4C0873D391E987982FBBD3";
             string prefix="[INF] [MareSempiterne] [FileUp...anager]{2} [UploadUnverifiedFiles() uploading "+hash+"]: ";
             string begin=prefix+"Starting.\r\n",end=prefix+"2.7904902 seconds.\r\n";
             File.WriteAllText(log,begin+end);
+            using(var cancel=new CancellationTokenSource()){
+                string a=Path.Combine(root,"host109.pap"),b=Path.Combine(root,"direct.pap");
+                File.WriteAllText(a,"test");File.WriteAllText(b,"other");
+                var rows=UploadWatch.Animations(log,[a,b,a,a+".missing"],cancel.Token);
+                File.AppendAllText(log,begin+end);
+                Wait(()=>rows[2].State==UploadWatch.Phase.Ended&&rows[3].State==UploadWatch.Phase.Unavailable);
+                Check(rows[0].Attempts==1&&rows[1].Attempts==0&&rows[1].Activity=="No upload observed","per-file events ignore history and unrelated hosts");
+                Check(rows[0].Activity=="Upload attempt ended"&&!rows[0].Summary.Contains(hash),"no receipt or file identifier");
+                File.AppendAllText(log,begin.Replace("UploadUnverifiedFiles","UploadStreams"));
+                Wait(()=>rows[0].Activity=="Upload started");
+                cancel.Cancel();
+                Check(UploadWatch.Animations(log+".missing",[a],cancel.Token)[0].Activity=="Observation unavailable","missing log");
+                File.Delete(a);File.Delete(b);
+            }
             p.Start(owner,Fake,log);Wait(()=>p.Ready);
             var watch=p.Watch;
             Check(watch.State==UploadWatch.Phase.Waiting,"ignore history");
@@ -87,11 +152,13 @@ static class PreparationChecks {
             File.AppendAllText(log,rebuild.Replace("MareSempiterne","Other")+rebuild+rebuild);
             Wait(()=>watch.Rebuilds==2);
             Check(watch.State==UploadWatch.Phase.Waiting,"character data alone never proves transfer");
+            Check(watch.Summary.StartsWith("No matching upload observed")&&watch.Attempts==0,"no upload inference");
             File.AppendAllText(log,end+(begin+end).Replace(hash,new string('B',40))+begin[..^2]);
             Thread.Sleep(650);
             Check(watch.State==UploadWatch.Phase.Waiting,"ignore unmatched, unrelated and partial lines");
             File.AppendAllText(log,"\r\n"+prefix+"invalid seconds.\n");
             Wait(()=>watch.State==UploadWatch.Phase.Sending);
+            Check(watch.Summary.StartsWith("Upload started")&&watch.Attempts==1,"upload in progress");
             File.AppendAllText(log,end);
             Wait(()=>watch.State==UploadWatch.Phase.Ended);
             File.AppendAllText(log,begin);
@@ -99,18 +166,26 @@ static class PreparationChecks {
             File.AppendAllText(log,end.Replace("UploadUnverifiedFiles","UploadStreams"));
             Wait(()=>watch.State==UploadWatch.Phase.Ended);
             Check(watch.Rebuilds==2,"keep local activity separate");
+            Check(watch.Summary=="Upload attempt ended (server acceptance unknown) | attempts=2 ended=2 last=2.790s | local rebuilds=2","safe summary for retry and elapsed time");
+            Check(!watch.Summary.Contains(hash)&&!watch.Summary.Contains(log),"no file identifiers");
             p.Stop("done",true);File.Delete(log);Clean();
             Check(p.Watch==null&&p.ReadySince==0,"clear previous attempt");
             p.Start(owner,Fake,log);Wait(()=>p.Ready);
             Check(p.Watch?.State==UploadWatch.Phase.Unavailable,"missing log cannot block prep");
+            Check(p.Watch.Summary.StartsWith("Upload log unavailable"),"missing log diagnostic");
             p.Stop("done",true);Clean();
             var original=File.ReadAllBytes("Assets/smirk.tmb");
             var beam=File.ReadAllBytes("Assets/beam.tmb");
             // A smirk-only preparation never requests the actual performance expression.
-            var cue=PreloadCue.Build(beam);
+            foreach(int seconds in new[]{3,6,10,15}){
+                var timer=new PerformanceClock();
+                timer.Configure(seconds);
+                Check(BitConverter.ToUInt16(PreloadCue.Build(beam,timer.CueFrame),182)==seconds*30,"configured start frame");
+            }
+            var cue=PreloadCue.Build(beam,new PerformanceClock().CueFrame);
             Check(BitConverter.ToUInt16(cue,182)==180&&BitConverter.ToUInt16(beam,182)==0,"six-second start only for preload mode");
             Check(cue.Length==beam.Length&&cue.Where((v,i)=>v!=beam[i]&&i!=182&&i!=183).Count()==0,"only cue time changed");
-            try{PreloadCue.Build(original);throw new Exception("smirk accepted");}catch(InvalidDataException){}
+            try{PreloadCue.Build(original,180);throw new Exception("smirk accepted");}catch(InvalidDataException){}
             int fired=0;
             const string bossy="chara/action/facial/pose/bossy.tmb",startPath="chara/action/facial/pose/satisfied.tmb";
             void CheckPaths(){
@@ -150,6 +225,38 @@ static class PreparationChecks {
             var baseline=File.ReadAllBytes("Assets/match.scd");
             var ogg=baseline.AsSpan(592+BitConverter.ToInt32(baseline,584),BitConverter.ToInt32(baseline,560)).ToArray();
             var expected=SetBank.Wrap(header,ogg,28000);
+            var routes=new[]{SoundtrackRoute.Jingle,SoundtrackRoute.Enhanced};
+            Check(routes.Select(r=>(r.Bus,r.Priority)).SequenceEqual(new (byte,byte)[]{
+                (9,180),(2,220)
+            }),"Run Set soundtrack choices");
+            Check(SoundtrackRoute.Preferred(false)==SoundtrackRoute.Enhanced,"default to enhanced SFX");
+            foreach(var route in routes){
+                Check(SoundtrackRoute.Preferred(route.Bgm)==route,"remember the prepared channel");
+                Check(route.Bgm==(route.Bus!=2),"channel volume controls");
+                var play=SetBank.Wrap(SetBank.Route(header,route),ogg,28000);
+                var stop=SetBank.Route(baseline,route);
+                foreach(var (actualBank,originalBank) in new[]{(play,expected),(stop,baseline)}){
+                    var reference=(byte[])originalBank.Clone();
+                    reference[289]=route.Bus;
+                    reference[290]=route.Priority;
+                    if(route.Bgm&&originalBank==expected){
+                        reference.AsSpan(292,4).Clear();
+                        reference.AsSpan(304,16).Clear();
+                    }
+                    Check(actualBank.SequenceEqual(reference),"only route metadata changes, retain commands and audio "+route.Details);
+                }
+                Check(header[289]==2&&baseline[289]==2&&header[290]==180&&baseline[290]==180&&
+                    BitConverter.ToUInt32(header,292)==1024,"shared banks must never be modified");
+            }
+            var jingle=routes.Single(r=>r.Bus==9);
+            var malformed=(byte[])header.Clone();
+            malformed[304]=0;
+            var wrongFlags=(byte[])header.Clone();
+            wrongFlags[292]=1;
+            foreach(var invalid in new[]{Array.Empty<byte>(),SetBank.Route(header,jingle),new byte[640],malformed,wrongFlags,header[..304]}){
+                try{SetBank.Route(invalid,jingle);throw new Exception("invalid BGM template accepted");}
+                catch(InvalidDataException){}
+            }
             Check(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(expected))==
                 "7D0D866B4E78FBC39A8619617C44773E8BE0DB9761F6AECDA8B2F80FA7CDDEC7","B preset match");
             foreach(var bad in new[]{ogg[..^1],Array.Empty<byte>(),new byte[50]}){
@@ -168,6 +275,19 @@ static class PreparationChecks {
             try{SetBank.Wrap(header,encoded,101);throw new Exception("incorrect encoded duration accepted");}
             catch(InvalidDataException){}
             File.Delete(mix);
+            foreach(var route in routes){
+                p.Start(owner,(folder,ct)=>{
+                    Fake(folder,ct);
+                    SetBank.RenderPair(shortSet,demo,folder,header,baseline,route,ct);
+                });
+                Wait(()=>p.Ready);
+                var bank=File.ReadAllBytes(active["sound/sfx/mtplay.scd"]);
+                var quit=File.ReadAllBytes(active["sound/sfx/mtquit.scd"]);
+                Check(bank[289]==route.Bus&&quit[289]==route.Bus&&bank[290]==route.Priority&&
+                    quit[290]==route.Priority&&BitConverter.ToInt32(bank,416)==100,"paired routing and timing "+route.Details);
+                p.Stop("done");Clean();
+            }
+            Console.WriteLine("PASS remembered routing, play/stop parity, both prepared soundtracks and cleanup");
             p.Start(owner,(folder,ct)=>{
                 Fake(folder,ct);
                 SetBank.Render(set,demo,folder,header,ct);

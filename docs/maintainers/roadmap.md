@@ -2,6 +2,25 @@
 
 Baseline v0.12.0.10 · 30 December 2026 · [Audit](README.md) · [Evidence](verification.md)
 
+## Backend improvements
+
+Working notes for the release author. Live observations are tracked separately from automated checks.
+
+### 0.12.2 | Development
+
+- **Shared performance lifecycle.** Pack and replacement slot preparation now share code for redraw, readiness, Soundcheck deadlines and starting playback. A completed Soundcheck still grants a fresh five minutes. The routes retain their distinct preparation timeouts.
+- **Exact expiry.** Pack Soundcheck could request movement at the deadline. Both routes now reject new checks and late confirmations at expiry. Compiled plugin tests cover the final valid millisecond and the cutoff.
+- **Isolated cleanup retries.** If Penumbra removal fails, Motif immediately clears readiness and keeps its recovery ticket and temporary animation files. It retries removal every five seconds without repeating playback shutdown.
+- **Recovery feedback.** Successful retries clear the pending message and preserve the reason a set failed to start. A newer editor message takes priority.
+- **Regression coverage.** Compiled Soundcheck scenarios increased from 16 to 22. Windows fixtures cover the phase sequence on both routes and repeated removal failures followed by success. See [test evidence](release-record.md).
+- **Live verification pending.** Check native redraw, movement and audio with a paired observer. Test stopping and natural completion separately and verify that original animations and music return.
+
+### 0.12.1 | Alpha live testing
+
+- Reconciled source history while preserving artwork and the download dashboard.
+- Added a compiled plugin check to the release process. Deliberately removing either route's deadline refresh failed its corresponding check.
+- Added a maintainer guide, recovery runbook and release evidence record. Existing routines and preferences keep their formats.
+
 ## 0.12.1 · Maintenance candidate
 
 - [x] Compare remote main, source tag and Alpha feed. Reconcile both histories on a review branch.
@@ -12,14 +31,14 @@ Baseline v0.12.0.10 · 30 December 2026 · [Audit](README.md) · [Evidence](veri
 - [x] Pass Windows release checks without exceptions. See [candidate evidence](release-record.md).
 - [x] Reviewed and merged in [PR #15](https://github.com/WholeHorizon/Motif/pull/15).
 - [ ] Verify native redraw, emote requests, restoration and audience results with two clients.
-- [ ] Record the approved release digest, immutable tag and distribution revision after approval.
+- [x] Recorded the Alpha ZIP digest and pinned distribution revision in the [release record](release-record.md).
 
 ## Next engineering increments
 
 - [x] 0.12.2 tests cover pack and slot expiry at the exact boundary, failed restoration, and automatic retry. See [evidence](release-record.md).
 
 - [ ] Triage five nullable warnings and one extracted playback field warning in the soundtrack project.
-- [ ] 0.12.2 · Characterize the full lifecycle before extracting phase ownership.
+- [x] 0.12.2 · Characterized both preparation routes and extracted phase and deadline management.
 - [ ] 0.12.3 · Retain per-host evidence beyond 250 events. Keep remote results unknown without an observer.
 - [ ] 0.12.4 · Replace fragile source substitutions incrementally. Start with service adapters and expected anchor counts.
 - [ ] Before feature work resumes, reassess risk and verify a clean checkout can reproduce the current candidate.

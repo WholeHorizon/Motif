@@ -39,7 +39,7 @@ static class ShippingTests {
         Expect(image.GetName().Version.ToString()==version,"Wrong plugin image");
         plugin=image.GetType("Motif.Plugin",true);
         foreach(bool slots in new[]{false,true})
-            foreach(string scenario in new[]{"complete","timeout","declined","context","actor","cancel","long","changed"})
+            foreach(string scenario in new[]{"complete","timeout","declined","context","actor","cancel","long","changed","expired","lateArm","beforeExpiry"})
                 Run(slots,scenario);
         Console.WriteLine($"Shipping Soundcheck {version}: {passed} passed");
     }
@@ -62,7 +62,8 @@ static class ShippingTests {
             Init(Init(p,"lab"),"Ticket");
             Set(p,"labConsent",true);
         }else Init(p,"preparedRun");
-        Set(p,"labPhase",slots?10:22);
+        var lifecycle=Init(p,"performance");
+        Set(lifecycle,"Phase",slots?10:22);
         var move=Field(p,"checkList").FieldType.GetElementType();
         int count=scenario=="long"?301:2;
         var moves=Array.CreateInstance(move,count);
@@ -70,9 +71,16 @@ static class ShippingTests {
             moves.SetValue(Activator.CreateInstance(move,1000+i,"Fixture",0,4000,false,0),i);
         void Call(string name,params object[] args) => plugin.GetMethod(name,Flags).Invoke(p,args);
         bool Active() => (bool)check.GetType().GetProperty("Active").GetValue(check);
-        string deadline=slots?"slotLimit":"labDue";
-        long Limit() => (long)Get(p,deadline);
+        string deadline=slots?"SlotLimit":"Due";
+        long Limit() => (long)Get(lifecycle,deadline);
         long now=10000;
+        if(scenario=="lateArm"){
+            Set(lifecycle,deadline,now);
+            Call("BeginDanceCheck",moves,false,7UL,now);
+            Expect(!Active()&&Limit()==now,label+" revived expired preparation");
+            Console.WriteLine("PASS "+label);passed++;return;
+        }
+        Set(lifecycle,deadline,now+120000L);
         Call("BeginDanceCheck",moves,false,7UL,now);
         long budget=now+300000+count*4000L;
         Expect(Active()&&Limit()==budget,label+" arm budget");
@@ -84,9 +92,17 @@ static class ShippingTests {
             Call("AdvanceDanceCheck",now,actor,validate,send);
         }
         if(slots){
-            Tick(0); Set(p,"labPhase",11); Tick(0);
+            Tick(0); Set(lifecycle,"Phase",11); Tick(0);
             Expect(Active()&&sent.Count==0,label+" request during redraw");
-            Set(p,"labPhase",12); Set(p,"slotReady",true);
+            Set(lifecycle,"Phase",12); Set(p,"slotReady",true);
+        }
+        if(scenario=="expired")now=budget;
+        if(scenario=="beforeExpiry"){
+            now=budget-1;Tick(0);
+            Expect(Active()&&sent.SequenceEqual(new ushort[]{1000}),label+" blocked early");
+            now=budget;Tick(1000);
+            Expect(!Active()&&Limit()==budget&&sent.Count==1,label+" accepted late confirmation");
+            Console.WriteLine("PASS "+label);passed++;return;
         }
         if(scenario=="changed") Init(p,slots?"pendingPair":"preparedRun");
         Tick(0,scenario=="actor"?8UL:7UL);
@@ -101,7 +117,7 @@ static class ShippingTests {
                 now++; Tick(host);
             }
             Expect(!Active()&&Limit()==now+300000,label+" completion deadline");
-            Expect((long)Get(p,slots?"labDue":"slotLimit")==0,label+" changed other deadline");
+            Expect((long)Get(lifecycle,slots?"Due":"SlotLimit")==0,label+" changed other deadline");
             Expect(((Queue<string>)Get(p,"history")).Any(x=>x.Contains("audience unconfirmed")),label+" evidence");
         }else{
             if(scenario=="timeout"){now+=3000;Tick(0);}

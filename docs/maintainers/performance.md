@@ -2,6 +2,12 @@
 
 [Guide](README.md) · Alpha 0.12.0.10
 
+## Changes in 0.12.2
+
+PerformanceLifecycle in Motif.cs owns the phase and deadline values. The numeric phase identifiers below remain compatible with the soundtrack adapter. BeginDanceCheck and AdvanceDanceCheck both check expiry before a prepared route can send another movement. A check without a prepared route has no preparation deadline.
+
+RestoreLab ends playback ownership once and clears readiness. While a redirect ticket remains, LabTick calls AttemptRestore with the original collection and the current monotonic time. Failed retries retain the journal and postpone the next attempt by five seconds. Successful removal allows file release and redraw. Only the pending recovery notice is replaced. A successful removal does not establish what another client saw.
+
 ## Locate the transition
 
 | Route | Applying | Redraw | Ready | Running | Deadline |

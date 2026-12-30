@@ -1,6 +1,6 @@
 # Motif user guide
 
-**0.12.1 · Alpha · By Cilian**
+**0.12.2 · Alpha · By Cilian**
 
 For a silent shared performance, enable **Watch PlayerSync uploads for this soundtrack** before preparing. The diagnostic report counts matching local upload starts and ends, shows the last reported duration and records local character rebuilds. A cached file may have no upload event. Ask listeners to check Transfers and confirm playback separately.
 
@@ -28,7 +28,7 @@ On Home, expand **Your first set** for a short walkthrough. **Continue editing**
 
 1. Unload Motif and copy your entire profile, including Music and Backups. Use the Alpha feed linked in the official release announcement once available. Disable the Pre-Alpha feed before adding Alpha in Dalamud’s custom plugin repositories. Install or update Motif, then check your sets before saving edits.
 2. For a manual development build, extract the **plugin ZIP** into a dedicated folder. Keep the files together. Add the extracted `Motif.dll` to Dalamud’s development plugin locations and enable the plugin. Avoid loading a second copy from the tester feed.
-3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.12.1. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
+3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.12.2. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
 4. Before changing versions, [back up your library](#backup-and-recovery). If you use a manual build, keep the last working folder until you verify the new one.
 
 ### Choose what you need
@@ -917,6 +917,8 @@ Open **About Motif** below Settings to check the installed version, read the cre
 With thanks to Yuuki S., Sebastriel S., and anyone who has ever heard a song and been unable to stop themselves from moving.
 
 ## Release notes
+
+**0.12.2 Alpha** stops Soundcheck at the preparation deadline. If Penumbra removal fails, Motif clears readiness immediately and retries cleanup every five seconds. Keep Penumbra enabled until restoration finishes.
 
 **0.12.1 Alpha** adds developer checks for Soundcheck preparation and recovery. No changes to saved routines are required.
 

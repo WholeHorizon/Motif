@@ -1560,6 +1560,23 @@ public static unsafe void Journey(string root,string mode,string dll){
  q.musicMode=2;SetMusic(single);foreach(var k in item.Source.Paths)api.Map[k]=item.Source.File;
  api.Map["sound/test.scd"]="music/on/song.scd";Hit(q.ShowRun,"Prepare temporary pack settings");
  q.PackTick(0,true);Check(q.labPhase==21&&q.mutedPaths.Length==0,q.feedback);q.RestoreLab("Done");return;}
+ if(mode is "slotLifecycle" or "packLifecycle"){
+ bool slots=mode=="slotLifecycle";
+ var state=new PerformanceLifecycle();
+ if(slots)state.BeginSlots(100);else state.BeginPacks(100);
+ Check(state.Phase==(slots?10:20)&&state.Due==(slots?4100:5100));
+ state.Redraw(200,slots?11:21);
+ Check(state.Phase==(slots?11:21)&&state.Due==3700);
+ if(slots)state.VerifySlots(3700,true);else state.VerifyPacks(3700);
+ Check(state.Phase==(slots?12:22)&&state.Expired(303700,slots));
+ state.BudgetCheck(slots,4000,400000);
+ Check(!state.Expired(703999,slots)&&state.Expired(704000,slots));
+ state.CompleteCheck(slots,405000);
+ Check(!state.Expired(704999,slots)&&state.Expired(705000,slots));
+ if(slots)state.RunSlots();else state.RunPacks();
+ Check(state.Phase==(slots?14:23));
+ state.End();Check(state.Phase==0&&state.SlotLimit==0&&state.Due==0);
+ return;}
  if(mode=="temporaryPacks"){
  var dir=Directory.CreateDirectory(Path.Combine(root,"packs")).FullName;
  var q=MakeBee(dir);var api=(MockRedirect)q.penApi;var id=api.Collection;
@@ -1637,7 +1654,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  Check(q.labPhase==0&&q.preparedRun==null&&!q.hearing&&q.lab.Applied&&q.feedback.Contains("Restore pending"),q.feedback);
  api.deny=false;long retry=q.nextRetry;
  q.LabTick(retry-1,true);Check(q.lab.Applied&&!q.hearing);
- q.LabTick(retry,true);Check(!q.lab.Applied&&api.activeKey==0&&!q.hearing);
+ q.LabTick(retry,true);Check(!q.lab.Applied&&api.activeKey==0&&!q.hearing);Check(!q.feedback.Contains("Restore pending")&&q.packReturn.Contains("expired"),q.feedback);
  Prep();q.LabTick(5,false);Check(!q.lab.Applied);
  Prep();q.visible=false;q.LabTick(1,true);q.visible=true;Check(!q.lab.Applied);
  Prep();q.page=9;q.LabTick(1,true);q.page=10;Check(!q.lab.Applied);
@@ -1769,9 +1786,9 @@ public static unsafe void Journey(string root,string mode,string dll){
  q.LabTick(expires-1,true);Check(q.slotReady&&q.labPhase==12&&q.lab.Applied&&!q.pairLive);
  api.failRemove=true;q.LabTick(expires,true);
  Check(q.labPhase==0&&q.pendingPair==null&&!q.pairLive&&q.lab.Applied&&q.feedback.Contains("Restore pending"),q.feedback);
- api.failRemove=false;long retry=q.nextRetry;
+ Check(!q.slotReady&&!q.slotsVerifiedA&&!q.slotsVerifiedB,"Expired slots still marked ready");api.failRemove=false;long retry=q.nextRetry;
  q.LabTick(retry-1,true);Check(q.lab.Applied&&!q.pairLive);
- q.LabTick(retry,true);Check(!q.lab.Applied&&!q.pairLive);
+ q.LabTick(retry,true);Check(!q.lab.Applied&&!q.pairLive&&!q.feedback.Contains("Restore pending"),q.feedback);
  Check(api.Map.Count==0&&q.work.Moves.Single()==first);Frame(q.ShowRun);
  q.links[first.SourceKey]=new(65535,"",5,false);
  q.work=q.work with{Moves=[first with{Id=65535}]};q.CheckDances();Check(q.danceIssues.Count==1);

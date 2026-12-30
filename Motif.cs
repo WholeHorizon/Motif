@@ -23,7 +23,7 @@ using Dalamud.Plugin.Services;
 using Dalamud.Game.Command;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-[assembly:System.Reflection.AssemblyVersion("0.12.1.0")]
+[assembly:System.Reflection.AssemblyVersion("0.12.2.0")]
 namespace Motif;
 // Scan results describe a file and its targets. Multiple race variants may refer to one physical file.
 // Keep per-user edits in MovementLink so a rescan cannot erase a nickname or explicit ID.
@@ -448,10 +448,10 @@ public sealed partial class Plugin:IDalamudPlugin {
  try{
  var player=objects.LocalPlayer;
 #if SOUNDTRACK_LAB
- if(player==null&&danceCheck.Active&&labPhase!=11)ResetCheck();
+ if(player==null&&danceCheck.Active&&labPhase!=PerformanceLifecycle.SlotsRedraw)ResetCheck();
 #endif
  if(!setSpeed)RateTick();else if(paused||!visible||sequence==null||page!=10)EndRate("Set inactive.");if(player==null){EndBridge(true);EndCast();LeaveLive();ReleasePose();LabTick(Environment.TickCount64,false);CancelTest();if(playing!=null||hearing)Stop();live=blocked=0;return;}
- if(!visible){EndCast();if(!Listening)LeaveLive();}if(visible||Listening)LiveTick();int observedEmote=((Character*)player.Address)->EmoteController.EmoteId;if(poseBlock!=null)PoseTick(observedEmote,player.Address,Environment.TickCount64);else if((labPhase>=10||PairMode
+ if(!visible){EndCast();if(!Listening)LeaveLive();}if(visible||Listening)LiveTick();int observedEmote=((Character*)player.Address)->EmoteController.EmoteId;if(poseBlock!=null)PoseTick(observedEmote,player.Address,Environment.TickCount64);else if((labPhase>=PerformanceLifecycle.SlotsApplying||PairMode
 #if SOUNDTRACK_LAB
  ||danceCheck.Active
 #endif
@@ -1849,6 +1849,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  string settingsTab="Appearance";
  bool announceUpdate,showChangelog;
  static readonly (string Title,string Detail)[] Releases=[
+ ("0.12.2   /   Performance recovery","Expired preparations stop accepting Soundcheck requests. Motif retries pending cleanup without restarting playback."),
  ("0.12.1   /   Maintenance","Added automated checks for Soundcheck against the compiled plugin. Your settings and saved routines are unchanged."),
  ("0.12.0.10   /   Emote Bypass compatibility","Soundcheck, individual dance tests and performances now use the same request path. Enable Emote Bypass compatibility in Playback settings to use game commands for locked movements. Emote Replacements prefers unlocked spare hosts. Prepared sets now stay ready for five minutes."),
  ("0.12.0.9   /   Dance sharing","Dance Only stages temporary animation copies inside Penumbra's mod folder. Enable Watch PlayerSync animation uploads before preparing replacements to compare local Soundcheck results with upload activity. Ask a listener to confirm each dance."),
@@ -4001,8 +4002,52 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  Guid testCollection;
  string collectionName="",testRoot="";
  string[] labPaths=[];
- int labPhase;
- long labDue,lastContextCheck,nextRetry;
+ // A redirect ticket can outlive the active performance. Retrying it must never
+ // re-enter playback shutdown or grant another start window.
+ sealed class PerformanceLifecycle {
+ public const int SlotsApplying=10,SlotsRedraw=11,SlotsReady=12,SlotsTesting=13,SlotsRunning=14;
+ public const int PacksApplying=20,PacksRedraw=21,PacksReady=22,PacksRunning=23;
+ public int Phase;
+ public long Due,SlotLimit,RetryAt;
+ public void BeginSlots(long now){
+ Phase=SlotsApplying;Due=now+4000;SlotLimit=now+120000;
+ }
+ public void BeginPacks(long now){Phase=PacksApplying;Due=now+5000;}
+ public void Redraw(long now,int phase){Phase=phase;Due=now+3500;}
+ public void VerifySlots(long now,bool paired){
+ Phase=SlotsReady;
+ if(paired)SlotLimit=Math.Max(SlotLimit,now+PreparedWindowMs);
+ }
+ public void VerifyPacks(long now){Phase=PacksReady;Due=now+PreparedWindowMs;}
+ public void RunSlots(){Phase=SlotsRunning;SlotLimit=long.MaxValue;}
+ public void RunPacks(){Phase=PacksRunning;}
+ public bool Expired(long now,bool slots)=>now>=(slots?SlotLimit:Due);
+ public void BudgetCheck(bool slots,long now,long extra){
+ long budget=now+PreparedWindowMs+extra;
+ if(slots)SlotLimit=Math.Max(SlotLimit,budget);
+ else Due=Math.Max(Due,budget);
+ }
+ public void CompleteCheck(bool slots,long now){
+ if(slots)SlotLimit=now+PreparedWindowMs;
+ else Due=now+PreparedWindowMs;
+ }
+ public void End(){Phase=0;Due=SlotLimit=0;}
+ }
+ readonly PerformanceLifecycle performance=new();
+ ref int labPhase=>ref performance.Phase;
+ ref long labDue=>ref performance.Due;
+ ref long slotLimit=>ref performance.SlotLimit;
+ long nextRetry=>performance.RetryAt;
+ long lastContextCheck;
+ const string RestorePending="Restore pending. Enable Show Movement Lab in Settings to check recovery.";
+ void AttemptRestore(long now,Guid collection){
+ bool restored=lab.Restore();
+ performance.RetryAt=restored?0:now+5000;
+ if(slotFile!=null||redrawSent)ReleaseSlots(collection);
+ if(restored&&feedback.EndsWith(RestorePending,StringComparison.Ordinal))
+ feedback=feedback[..^RestorePending.Length]+"Temporary settings restored. "+slotCleanup;
+ }
+
  void InitLab(){
  hostExists=path=>sheets.FileExists(path);redrawPlayer=()=>pi.GetIpcSubscriber<int,int,object>("Penumbra.RedrawObject.V5").InvokeAction(0,0);penApi=new PenumbraRedirect(pi);
  lab=new(penApi,Path.Combine(Path.GetDirectoryName(home),"motif-lab-recovery.json"));
@@ -4018,14 +4063,16 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  StopAnimationWatch();
  ResetCheck();
 #endif
- bool wasPack=labPhase>=20;
- bool preparingPacks=labPhase is 20 or 21 or 22;
+ bool wasPack=labPhase>=PerformanceLifecycle.PacksApplying;
+ bool preparingPacks=labPhase is PerformanceLifecycle.PacksApplying or PerformanceLifecycle.PacksRedraw or PerformanceLifecycle.PacksReady;
  if(wasPack){preparedRun=null;EndSetAudio();EndCast();feedback=reason;}
  bool wasPair=PairMode;if(wasPair){compatChoice=compatConsent=false;EndCast();}if(wasPair){pendingPair=null;pairLive=false;blocked=live;EndSetAudio();}if(syncView){ClearSync();syncView=false;}EndRate(reason);
  if(lab==null)return;
  Guid originalCollection=lab.Ticket?.Collection??testCollection;bool active=labPhase!=0||lab.Applied;
- labPhase=0;labConsent=false;triggerBee=false;testCollection=Guid.Empty;
- if(active){labInfo=reason;lab.Restore();nextRetry=Environment.TickCount64+5000;}if(slotFile!=null||redrawSent)ReleaseSlots(originalCollection);if(wasPair||wasPack)feedback=reason+" "+(lab.Applied?"Restore pending. Enable Show Movement Lab in Settings to check recovery.":slotCleanup);
+ performance.End();slotReady=slotsVerifiedA=slotsVerifiedB=false;labConsent=false;triggerBee=false;testCollection=Guid.Empty;
+ if(active)labInfo=reason;
+ AttemptRestore(Environment.TickCount64,originalCollection);
+ if(wasPair||wasPack)feedback=reason+" "+(lab.Applied?RestorePending:slotCleanup);
  if(preparingPacks){
  // Keep preflight failures separate from the editor's transient feedback.
  packReturn=reason;
@@ -4112,13 +4159,13 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  try{CancelTest();ApplyBee(false,now);}
  catch(Exception e){RestoreLab("Test failed. "+e.Message);labInfo="Test failed. "+e.Message;}
  }
- void LabTick(long now,bool loggedIn){if(PairMode){if(!visible||page!=10||(!loggedIn&&labPhase!=11)){RestoreLab("Set unavailable.");return;}if(pairLive&&(!hearing||sequence==null)){RestoreLab("Slot playback ended. "+feedback);return;}}
+ void LabTick(long now,bool loggedIn){if(PairMode){if(!visible||page!=10||(!loggedIn&&labPhase!=PerformanceLifecycle.SlotsRedraw)){RestoreLab("Set unavailable.");return;}if(pairLive&&(!hearing||sequence==null)){RestoreLab("Slot playback ended. "+feedback);return;}}
  if(lab==null)return;
  if(labPhase==0){
- if(lab.Applied&&!poseRedirect&&now>=nextRetry)RestoreLab("Retrying cleanup.");
+ if(lab.Applied&&!poseRedirect&&now>=nextRetry)AttemptRestore(now,lab.Ticket.Collection);
  return;}
- if(labPhase>=20){PackTick(now,loggedIn);return;}
- if(labPhase>=10){SlotTick(now,loggedIn);return;}if(!loggedIn||!visible||page!=9||!beeView){RestoreLab("Test ended.");return;}
+ if(labPhase>=PerformanceLifecycle.PacksApplying){PackTick(now,loggedIn);return;}
+ if(labPhase>=PerformanceLifecycle.SlotsApplying){SlotTick(now,loggedIn);return;}if(!loggedIn||!visible||page!=9||!beeView){RestoreLab("Test ended.");return;}
  try{
  if(now-lastContextCheck>=400){CheckContext();lastContextCheck=now;}
  if(labPhase==1||labPhase==3){
@@ -4232,7 +4279,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  return copy;
  }
  bool slotView,slotsVerifiedA,slotsVerifiedB,redrawSent,slotReady;
- long slotLimit,requestUntil,slotStart;
+ long requestUntil,slotStart;
  int slotStep;
  string slotFile,slotHistory="",slotCleanup="";
  Dictionary<string,string> slotA,slotB;
@@ -4286,7 +4333,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  // Keep rebound PAPs inside the verified mod root, outside every installed source pack.
  slotA=paths.ToDictionary(k=>Dest(k,pendingPair?.First??DanceHosts[0]),k=>beeA.Source.File);slotB=new();
  SongbirdStarts(slotA,paths,pendingPair?.First,beeA,beeA.Source.File);
- labPhase=10;
+ labPhase=PerformanceLifecycle.SlotsApplying;
  int n=0;
  foreach(var host in ActiveHosts){
  var file=(pendingPair==null?beeB:pendingPair.Items[n+1]).Source.File;
@@ -4315,7 +4362,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 
  slotsVerifiedA=slotsVerifiedB=slotReady=redrawSent=false;
- slotHistory=slotCleanup="";CancelTest();labPhase=10;
+ slotHistory=slotCleanup="";CancelTest();labPhase=PerformanceLifecycle.SlotsApplying;
  mutedPaths=[];
  var redirects=slotA.Concat(slotB).ToDictionary(x=>x.Key,x=>x.Value,StringComparer.OrdinalIgnoreCase);
  var changes=PairMode?SlotChanges():null;
@@ -4329,7 +4376,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  StartAnimationWatch(paths[0]);
 #endif
  lab.Apply(testCollection,redirects,changes);
- labDue=now+4000;lastContextCheck=now;slotLimit=now+120000;
+ performance.BeginSlots(now);lastContextCheck=now;
  labInfo="Checking all redirects before redraw...";
  }catch(Exception e){RestoreLab("Preparation stopped. "+e.Message);labInfo="Preparation stopped. "+e.Message;}
  }
@@ -4346,31 +4393,30 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  slotReady=slotsVerifiedA=slotsVerifiedB=false;
  }
  void StartSlots(long now){
- if(!slotReady||labPhase!=12||!triggerBee)return;
- slotStep=0;requestUntil=0;labDue=now;labPhase=13;slotHistory="";labInfo="Starting A - B - A";
+ if(!slotReady||labPhase!=PerformanceLifecycle.SlotsReady||!triggerBee)return;
+ slotStep=0;requestUntil=0;labDue=now;labPhase=PerformanceLifecycle.SlotsTesting;slotHistory="";labInfo="Starting A - B - A";
  }
  void SlotTick(long now,bool logged){
  if(!visible||(PairMode?page!=10:page!=9||!slotView)){RestoreLab("Left the slot lab.");return;}
- if(now>=slotLimit){RestoreLab("Preparation timed out.");return;}
- if(labPhase==11&&now<labDue)return;
+ if(performance.Expired(now,true)){RestoreLab("Preparation timed out.");return;}
+ if(labPhase==PerformanceLifecycle.SlotsRedraw&&now<labDue)return;
  if(!logged){RestoreLab("Character unavailable.");return;}
  try{
- if(labPhase==10||labPhase==11||now-lastContextCheck>=500){
+ if(labPhase==PerformanceLifecycle.SlotsApplying||labPhase==PerformanceLifecycle.SlotsRedraw||now-lastContextCheck>=500){
  CheckContext();lastContextCheck=now;
  if(PairMode&&(!ReadyHosts()||pendingPair.Items.Any(i=>!File.Exists(i.Source.File))||slotB.Values.Any(f=>!File.Exists(f)))){RestoreLab("A host or movement file became unavailable.");return;}slotsVerifiedA=lab.Matches(slotA);slotsVerifiedB=lab.Matches(slotB);
  if(!slotsVerifiedA||!slotsVerifiedB){
- if(labPhase==10&&now<labDue)return;
+ if(labPhase==PerformanceLifecycle.SlotsApplying&&now<labDue)return;
  RestoreLab("Slot path check failed. No more requests.");return;
  }
- if(!MusicReady(now,10))return;}
- if(labPhase==10){
- redrawPlayer();Diagnostic("Preparation","Redraw requested");redrawSent=true;labPhase=11;labDue=now+3500;
+ if(!MusicReady(now,PerformanceLifecycle.SlotsApplying))return;}
+ if(labPhase==PerformanceLifecycle.SlotsApplying){
+ redrawPlayer();Diagnostic("Preparation","Redraw requested");redrawSent=true;performance.Redraw(now,PerformanceLifecycle.SlotsRedraw);
  labInfo="Preparation redraw requested. Wait for your character to return.";return;
  }
- if(labPhase==11){labPhase=12;slotReady=true;
- if(PairMode)slotLimit=Math.Max(slotLimit,now+PreparedWindowMs);
+ if(labPhase==PerformanceLifecycle.SlotsRedraw){performance.VerifySlots(now,PairMode);slotReady=true;
  labInfo="Check your character is fully visible, then start from idle.";return;}
- if(labPhase!=13)return;
+ if(labPhase!=PerformanceLifecycle.SlotsTesting)return;
  int expected=slotStep==2?174:216;
  if(requestUntil!=0){
  if(live==expected){slotHistory+=(slotStep==2?"B":"A")+" observed   ";requestUntil=0;}
@@ -4395,19 +4441,19 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  void SlotsPage(){
  Tint("EMOTE REPLACEMENTS   /   Experimental",Violet);
  if(lab==null)return;
- if(lab.Applied||labPhase>=10){
+ if(lab.Applied||labPhase>=PerformanceLifecycle.SlotsApplying){
  if(MainButton("Restore original settings")){RestoreLab("Manual restore.");return;}
  Same();Tint(Fit(collectionName,W-10*s));
  SlotStatus("A   Bee's Knees 216",beeA,slotsVerifiedA);
  SlotStatus("B   Side Step 174",beeB,slotsVerifiedB);
  Tint("Verified means Penumbra resolved the paths. Check the dance visually.");
- if(labPhase==12){
+ if(labPhase==PerformanceLifecycle.SlotsReady){
  ImGui.Checkbox("Request real emotes visible to others",ref triggerBee);
  ImGui.BeginDisabled(!triggerBee||live!=0);
  if(MainButton("Start A - B - A"))StartSlots(Environment.TickCount64);
  ImGui.EndDisabled();Same();Tint("8 seconds each. Start idle.");
  }
- if(labPhase>=10)Tint($"Auto-restore in {Math.Max(0,(slotLimit-Environment.TickCount64)/1000)}s maximum",Amber);
+ if(labPhase>=PerformanceLifecycle.SlotsApplying)Tint($"Auto-restore in {Math.Max(0,(slotLimit-Environment.TickCount64)/1000)}s maximum",Amber);
  }else{
  if(scan!=null){Tint("Scanning...");return;}
  beeOptions??=LibraryItems().Where(x=>x.Source.Paths.Any(BeePath)&&EffectiveId(x)==216).OrderBy(DisplayMovement).ToArray();
@@ -4513,7 +4559,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  bool CanWriteRate(int idNow,bool automatic){
  if(idNow==0||transition.Active)return false;
  if(!PairMode)return labPhase==0&&lab?.Applied!=true;
- return automatic&&pairLive&&labPhase==14&&lab?.Applied==true&&triggerBee&&slotReady
+ return automatic&&pairLive&&labPhase==PerformanceLifecycle.SlotsRunning&&lab?.Applied==true&&triggerBee&&slotReady
  &&slotsVerifiedA&&slotsVerifiedB&&visible&&page==10&&hearing&&!paused
  &&sequence is {Rehearsal:false,Suspended:false,Stopped:false,SpeedBlocked:false}
  &&sequence.Expected==idNow;
@@ -8188,7 +8234,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
 #if SOUNDTRACK_LAB
  FinishNotice();
 #endif
- if(runSetup){RunSetupPanel();return;}if(labPhase>=20){PackPanel();return;}if(PairMode&&!pairLive){PairPanel();return;}if(pairLive){Tint("EMOTE REPLACEMENTS   /   LIVE",Mint);Same();if(Btn("Stop and restore")){StopMini();return;}SlotStatus($"A   {pendingPair.First.Name} {pendingPair.First.Id}",beeA,slotsVerifiedA);ShowHosts();SetTimelineReadOnly();return;}
+ if(runSetup){RunSetupPanel();return;}if(labPhase>=PerformanceLifecycle.PacksApplying){PackPanel();return;}if(PairMode&&!pairLive){PairPanel();return;}if(pairLive){Tint("EMOTE REPLACEMENTS   /   LIVE",Mint);Same();if(Btn("Stop and restore")){StopMini();return;}SlotStatus($"A   {pendingPair.First.Name} {pendingPair.First.Id}",beeA,slotsVerifiedA);ShowHosts();SetTimelineReadOnly();return;}
  if(setError!=""){ImGui.TextWrapped(setError);if(Btn("Retry loading sets"))ReadSets();return;}
  if(work==null){
  if(review!=null){ImportPanel();return;}
@@ -9052,7 +9098,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  PairRow("Timeline",pairTiming,$"{work.Moves.Length} movements / {work.Speeds.Length} speed keys in set");
  if(pairTiming==""&&pairReview!="")Tint(pairReview,Amber);PairRow("Movement files",testCollection==Guid.Empty?labInfo:"","All source files found in the mods folder");
  PairRow("Emotes",pairHosts,"Eligible hosts and compatible paths found");
- }else Tint(labPhase==12?"3   Confirm and perform":"2   Preparing slots and verifying paths",Violet);
+ }else Tint(labPhase==PerformanceLifecycle.SlotsReady?"3   Confirm and perform":"2   Preparing slots and verifying paths",Violet);
  Gap();
  if(labPhase==0){
  if(Btn("Rehearse without changes")){
@@ -9075,7 +9121,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }
  }else{
  Tint("Path verification checks file routing. Confirm the visible dances during playback.");
- if(labPhase==12){
+ if(labPhase==PerformanceLifecycle.SlotsReady){
 #if SOUNDTRACK_LAB
  if(DanceRun&&slotReady&&OfferCheck(pair.Routed,pairFrom,false))return;
 #endif
@@ -9089,14 +9135,14 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(labPhase!=0&&!string.IsNullOrEmpty(labInfo))ImGui.TextWrapped(labInfo.Replace("%","%%"));
  }
  void LaunchPair(){
- if(!PairMode||pairLive||!triggerBee||!LaunchIdle(live)||labPhase!=12||!slotReady)return;
+ if(!PairMode||pairLive||!triggerBee||!LaunchIdle(live)||labPhase!=PerformanceLifecycle.SlotsReady||!slotReady)return;
  try{
  CheckContext();
- MusicReady(0,10);CheckPairAudio();CheckPairTiming();if(!ReadyHosts()||!lab.Matches(slotA)||!lab.Matches(slotB)||Environment.TickCount64>=slotLimit)throw new IOException("Slot check expired or changed.");
+ MusicReady(0,PerformanceLifecycle.SlotsApplying);CheckPairAudio();CheckPairTiming();if(!ReadyHosts()||!lab.Matches(slotA)||!lab.Matches(slotB)||performance.Expired(Environment.TickCount64,true))throw new IOException("Slot check expired or changed.");
  var run=new Sequence(pendingPair.Routed,pairFrom,false,intervention,live,allowRanges);
  StartSet(run,pairFrom);
  if(!hearing||sequence!=run)throw new IOException(feedback);
- pairLive=true;labPhase=14;slotLimit=long.MaxValue;
+ pairLive=true;performance.RunSlots();
  }catch(Exception ex){RestoreLab("Could not start. "+ex.Message);}
  }
 
@@ -9339,11 +9385,11 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  foreach(var change in changes)if(!api.Free(ctx.Id,change.Pack))throw new IOException("Existing temporary settings on "+change.Pack+". Restore them first.");
  testCollection=ctx.Id;testRoot=ctx.Folder;CheckContext();
  mutedPaths=musicMode==1?MusicPaths(items):[];
- preparedRun=plan;preparedFrom=at;labPhase=20;labDue=now+5000;
+ preparedRun=plan;preparedFrom=at;performance.BeginPacks(now);
  lab.Activate(ctx.Id,changes,paths);
  labInfo="Verifying selected animations before redraw...";
  }catch(Exception e){
- if(labPhase==20)RestoreLab(e.Message);
+ if(labPhase==PerformanceLifecycle.PacksApplying)RestoreLab(e.Message);
  packNotice=e.Message;
  }
  }
@@ -9351,17 +9397,17 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  void PackTick(long now,bool logged){
  try{
  if(!visible||page!=10)throw new IOException("Left Motif Sets.");
- if(labPhase==21&&now<labDue)return;
+ if(labPhase==PerformanceLifecycle.PacksRedraw&&now<labDue)return;
  if(!logged)throw new IOException("Character unavailable.");
- if(labPhase==23){
+ if(labPhase==PerformanceLifecycle.PacksRunning){
  if(!hearing||sequence!=preparedRun)throw new IOException("Performance ended.");
  if(now-lastContextCheck<500)return;
- }else if(now>=labDue&&labPhase==22)throw new IOException("Preparation expired. Prepare the set again and start within five minutes.");
+ }else if(performance.Expired(now,false)&&labPhase==PerformanceLifecycle.PacksReady)throw new IOException("Preparation expired. Prepare the set again and start within five minutes.");
  CheckContext();lastContextCheck=now;
  foreach(var path in lab.Active){
  if(RedirectSession.Same(penApi.Resolve(path.Key),path.Value))continue;
- if(labPhase==20&&now<labDue)return;
- if(labPhase==20&&!lab.Ticket.WithSlots&&SlotPath(path.Key)){
+ if(labPhase==PerformanceLifecycle.PacksApplying&&now<labDue)return;
+ if(labPhase==PerformanceLifecycle.PacksApplying&&!lab.Ticket.WithSlots&&SlotPath(path.Key)){
  var loops=lab.Active.Where(p=>SlotPath(p.Key)&&!RedirectSession.Same(penApi.Resolve(p.Key),p.Value)).ToDictionary(p=>p.Key,p=>p.Value);
  foreach(var file in loops.Values)CheckPap(testRoot,file);
  lab.PinLoops(loops);
@@ -9371,10 +9417,10 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  var affected=work?.Moves.FirstOrDefault(m=>!string.IsNullOrEmpty(m.SourceKey)&&ItemByKey(m.SourceKey) is {} linked&&RedirectSession.Same(linked.Source.File,path.Value));
  throw new IOException("Penumbra did not resolve the selected animation for "+(affected==null?"":DanceLabel(affected).Title+" | ")+path.Key+". Check the winning mod and option in Penumbra, then recheck dances.");
  }
- if(!MusicReady(now,20))return;
- if(labPhase==20){
- redrawPlayer();Diagnostic("Preparation","Redraw requested");redrawSent=true;labPhase=21;labDue=now+3500;labInfo="Waiting for your character to return.";
- }else if(labPhase==21){labPhase=22;labDue=now+PreparedWindowMs;labInfo="Verified. Return to idle before starting.";}
+ if(!MusicReady(now,PerformanceLifecycle.PacksApplying))return;
+ if(labPhase==PerformanceLifecycle.PacksApplying){
+ redrawPlayer();Diagnostic("Preparation","Redraw requested");redrawSent=true;performance.Redraw(now,PerformanceLifecycle.PacksRedraw);labInfo="Waiting for your character to return.";
+ }else if(labPhase==PerformanceLifecycle.PacksRedraw){performance.VerifyPacks(now);labInfo="Verified. Return to idle before starting.";}
  }catch(Exception e){RestoreLab(e.Message);}
  }
  static (string Pack,string Path)[] MusicPaths(IEnumerable<LibraryItem> items)=>items.Where(i=>i.Source.Music.Length==1)
@@ -9389,7 +9435,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }
  void PackPanel(){
  Tint("TEMPORARY PACK SETTINGS",Mint);
- if(labPhase!=23)ImGui.TextWrapped("Stay here while Motif checks Penumbra and redraws your character. Once verified, choose Start prepared set within five minutes. If a check fails, Motif restores your settings and explains why on return.");
+ if(labPhase!=PerformanceLifecycle.PacksRunning)ImGui.TextWrapped("Stay here while Motif checks Penumbra and redraws your character. Once verified, choose Start prepared set within five minutes. If a check fails, Motif restores your settings and explains why on return.");
  foreach(var name in lab.Ticket.Packs)ImGui.TextUnformatted(name);
  ImGui.TextWrapped(labInfo);
  if(Btn("Stop and restore")){
@@ -9398,16 +9444,16 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
 #endif
  RestoreLab("Stopped by user.");return;}
 #if SOUNDTRACK_LAB
- if(DanceRun&&labPhase==22&&OfferCheck(work,preparedFrom,false))return;
+ if(DanceRun&&labPhase==PerformanceLifecycle.PacksReady&&OfferCheck(work,preparedFrom,false))return;
 #endif
- if(labPhase==22&&!LaunchIdle(live))Tint(StandFirst,Amber);
- else if(labPhase==22&&MainButton("Start prepared set")){
+ if(labPhase==PerformanceLifecycle.PacksReady&&!LaunchIdle(live))Tint(StandFirst,Amber);
+ else if(labPhase==PerformanceLifecycle.PacksReady&&MainButton("Start prepared set")){
  PackTick(Environment.TickCount64,true);
- if(labPhase!=22)return;
- labPhase=23;StartSet(preparedRun,preparedFrom);
+ if(labPhase!=PerformanceLifecycle.PacksReady)return;
+ performance.RunPacks();StartSet(preparedRun,preparedFrom);
  if(!hearing)RestoreLab(feedback);
  }
- if(labPhase==23)SetTimelineReadOnly();
+ if(labPhase==PerformanceLifecycle.PacksRunning)SetTimelineReadOnly();
  }
  bool RunStartButton(int start){
  JoinRow(156);
@@ -9516,7 +9562,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  ImGui.EndDisabled();
  if(prepare){
  PreparePacks(plan,at,Environment.TickCount64);
- if(labPhase==20){
+ if(labPhase==PerformanceLifecycle.PacksApplying){
 #if SOUNDTRACK_LAB
  ResetCheck();
 #endif
@@ -9585,7 +9631,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(!hearing)return;
  if(next!=null&&old.SpeedBlocked)next.SpeedBlocked=true;
  if(next!=null){next.Stage=old.Stage;next.Stage.SkipTo(at);next.Stage.Outfit?.Seek(at);next.Trial=old.Trial;next.Compatible=old.Compatible;}sequence=next;
- if(labPhase==23)preparedRun=next;
+ if(labPhase==PerformanceLifecycle.PacksRunning)preparedRun=next;
  if(hold)ToggleSetPause();CastTick(true);
  }catch(Exception e){feedback="Seek failed. "+e.Message;}finally{if(sequence==null)FinishOutfit(old);}
  }

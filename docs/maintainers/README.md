@@ -2,6 +2,8 @@
 
 **Baseline Alpha 0.12.0.10 · 30 December 2026 · static review of WholeHorizon/Motif at 1a992c86bba9b7d81bfc11433fdc98fb642abb63**
 
+See the [running list of backend improvements](roadmap.md) for release planning.
+
 Start here when a show fails or you inherit a release. The audit below describes the tagged snapshot. Check the [living roadmap](roadmap.md) and [candidate evidence](release-record.md) for subsequent work. Refresh the evidence before relying on it for a later build.
 
 ## First ten minutes

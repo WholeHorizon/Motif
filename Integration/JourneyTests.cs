@@ -489,6 +489,8 @@ public sealed class JourneyTests
     [InlineData("faceRight")]
     [InlineData("faceTool")]
     [InlineData("soundcheck")]
+    [InlineData("slotLifecycle")]
+    [InlineData("packLifecycle")]
     [InlineData("temporaryPacks")]
     [InlineData("movementNotes")]
     [InlineData("standingPrep")]

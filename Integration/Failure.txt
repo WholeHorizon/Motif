@@ -37,9 +37,12 @@ public static void RedirectFailure(string root){
  p.lab.Apply(Guid.NewGuid(),new(){{"chara/human/c0101/animation/a0001/bt_common/emote/dance16_loop.pap",file}});
  p.slotFile=file;p.labPhase=1;api.Removal=9;p.RestoreLab("Interrupted.");
  RequirePerformance(p.lab.Applied&&File.Exists(journal)&&File.Exists(file),"lost recovery data");
+ long firstRetry=p.nextRetry;
+ p.feedback="New editor message";p.LabTick(firstRetry,true);
+ RequirePerformance(p.nextRetry==firstRetry+5000&&p.lab.Applied&&File.Exists(file)&&File.Exists(journal),"failed retry lost ownership");
  api.Removal=0;p.LabTick(p.nextRetry-1,true);RequirePerformance(p.lab.Applied,"early retry");
  p.LabTick(p.nextRetry,true);
- RequirePerformance(!p.lab.Applied&&!File.Exists(journal)&&!File.Exists(file)&&p.slotFile==null,"retry did not release temporary slot");
+ RequirePerformance(!p.lab.Applied&&!File.Exists(journal)&&!File.Exists(file)&&p.slotFile==null&&p.feedback=="New editor message"&&p.nextRetry==0,"retry did not release temporary slot");
 }
 public static void ManualFailure(string root){
  var p=MediaLibrary(root);p.page=10;p.visible=true;p.work=EditFixture();p.StartSilence(400);

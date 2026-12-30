@@ -85,3 +85,21 @@ Soundtrack checks passed with five existing nullable warnings and one extracted 
 Plugin SHA-256 d18a5916ad2cc4232c2401b1df961a51cbc98201e7c5fd6f3bdb129883c47d1c. Source SHA-256 c31eb913d9651ce8bd7f8cd54561043eb88d32489f453a79e0e47c46c43a4aa8.
 
 Local candidate only. Alpha remains on 0.12.2.0. Verify real replacement assignments, monitored upload activity, native emote timing and paired playback in game before claiming live results.
+
+## 0.12.4.0 local candidate | 30 December 2026
+
+Source 100b13f on stabilization/0.12.4. The smoke build preserved the production DLL. Binding tests rejected missing and duplicate UI hooks and a duplicate assembly header. The shipping assembly used the native timeline binding.
+
+| Suite | Passed | Lines | Branches |
+| --- | --- | --- | --- |
+| Windows integration | 911 | 7986/7986 | 11912/11912 |
+| Timing | 32 | 53/53 | 74/74 |
+| Relay | 9/9 functions | 94/94 | 144/144 |
+| Shipping Soundcheck | 22 | Separate execution | Separate execution |
+| Repository and policy | 25 | Separate execution | Separate execution |
+
+Soundtrack checks passed with six existing warnings. All four checksums, archive versions, embedded source and 128 inputs matched. Extracted source rebuilt and passed 22 shipping and 25 repository checks.
+
+Plugin SHA-256 44164d551d44e8855a67f6953e5c2c923b4d1f80a43d7840f3c5e6dcd06400c1. Source SHA-256 b8b61856c30b0f2dc9d7dea125af2ca8308a89ae9cd3c7ff26c164d89aec72f6.
+
+Alpha remains on 0.12.3.0. Two-client XIV checks for 0.12.4.0 are pending.

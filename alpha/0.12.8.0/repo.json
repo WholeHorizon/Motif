@@ -1,0 +1,26 @@
+[
+  {
+    "Author": "Cilian",
+    "Name": "Motif",
+    "InternalName": "Motif",
+    "AssemblyVersion": "0.12.8.0",
+    "DalamudApiLevel": 15,
+    "ApplicableVersion": "any",
+    "Punchline": "Every movement deserves a soundtrack.",
+    "Description": "Choreograph dances, build timed sets and share soundtracks through PlayerSync. Open /motif to get started. Windows only.",
+    "Changelog": "0.12.8.0 Alpha. Portable restores retain unfamiliar preference fields and handle mixed path separators. Recovery checks for conflicting edits and damaged rollback copies before changing files.",
+    "Tags": [
+      "music",
+      "dance"
+    ],
+    "IconUrl": "https://raw.githubusercontent.com/WholeHorizon/Motif/ef5e04253ac5119e3c60bd801f957d35c4ae4a8d/alpha/0.12.8.0/icon.png",
+    "RepoUrl": "https://github.com/WholeHorizon/Motif",
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/WholeHorizon/Motif/ef5e04253ac5119e3c60bd801f957d35c4ae4a8d/alpha/0.12.8.0/Motif-0.12.8.0.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/WholeHorizon/Motif/ef5e04253ac5119e3c60bd801f957d35c4ae4a8d/alpha/0.12.8.0/Motif-0.12.8.0.zip",
+    "DownloadLinkTesting": "https://raw.githubusercontent.com/WholeHorizon/Motif/ef5e04253ac5119e3c60bd801f957d35c4ae4a8d/alpha/0.12.8.0/Motif-0.12.8.0.zip",
+    "IsHide": false,
+    "IsTestingExclusive": false,
+    "LastUpdate": "1798823410",
+    "DownloadCount": 0
+  }
+]

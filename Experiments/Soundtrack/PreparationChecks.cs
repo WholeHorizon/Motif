@@ -175,6 +175,11 @@ static class PreparationChecks {
             Check(unavailable.State==UploadWatch.Phase.Unavailable,"missing log cannot block prep");
             Check(unavailable.Summary.StartsWith("Upload log unavailable"),"missing log diagnostic");
             p.Stop("done",true);Clean();
+            for(int cycle=0;cycle<20;cycle++){
+                p.Start(owner,Fake);Wait(()=>p.Ready);
+                p.Stop("done",true);Clean();
+                Check(p.Watch==null&&p.ReadySince==0,"release repeated preparation state");
+            }
             var original=File.ReadAllBytes("Assets/smirk.tmb");
             var beam=File.ReadAllBytes("Assets/beam.tmb");
             // A smirk-only preparation never requests the actual performance expression.

@@ -32,6 +32,12 @@ static class Checks {
                 score.OnPlaybackStopped(null,new StoppedEventArgs(null));
                 Require(score.Error=="device lost");
             }
+            for(int cycle=0;cycle<100;cycle++){
+                using var reader=new Score(new Mix(0,"",Path.Combine(dir,"a.wav"),1,0,1000),false);
+                Require(reader.Read(new float[512],0,512)>0);
+            }
+            using(var exclusive=File.Open(Path.Combine(dir,"a.wav"),FileMode.Open,FileAccess.ReadWrite,FileShare.None))
+                Require(exclusive.Length>0);
             var a=new Clip(new("a.wav"),500,100,1000,0.1f,0.1f);
             var b=new Clip(new("b.wav"),501);
             int Write(Clip[] clips,CancellationToken token=default)=>Compiler.Render(new(Guid.NewGuid(),clips),dir,path,token);

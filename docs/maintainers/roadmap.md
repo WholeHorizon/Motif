@@ -6,7 +6,13 @@ Baseline v0.12.0.10 · 30 December 2026 · [Audit](README.md) · [Evidence](veri
 
 Working notes for the release author. Live observations are tracked separately from automated checks.
 
-### 0.12.6 | Development
+### 0.12.7 | Development
+
+- **Cue playback.** Stage and Wardrobe track the next cue in sorted timelines. Stage keeps its high-water mark. Wardrobe still reconstructs the outfit after a seek. Playback reuses the local and shared Wardrobe callbacks.
+- **Waveforms.** Switching sets now evicts stale entries down to a target of 32 while retaining tracks needed by the active set. Unloading disposes the waveform cancellation source even if cancellation throws.
+- **Resource checks.** The compiled plugin test simulates four half-hour cue schedules. Soundtrack checks exercise 100 decoder lifetimes and 20 preparation and cleanup cycles on disposable files.
+
+### 0.12.6 | Alpha live testing
 
 - **Wardrobe Equip.** Check live equipment when the cue fires. Skip occupied slots by default without marking the run changed. Allow an explicit override and preserve existing Replace cues and action numbers.
 - **Restoration.** Recognize empty slot IDs and clear stale standard dyes when restoring an originally empty slot.

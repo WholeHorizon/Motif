@@ -268,6 +268,9 @@ public static void StageContract(){
  EditCheck(q.Advance(r.Stage,0,9000,true)==null&&q.Advance(r.Stage,5000,14000,true)==null,"no replay");
  q=new(0){Armed=true};q.SkipTo(5000);q.SkipTo(0);
  EditCheck(q.Advance(r.Stage,5000,0,true)==null&&q.Advance(r.Stage,7100,2100,true)==r.Stage[3],"seek skips crossed cues");
+ q=new(0){Armed=true};
+ EditCheck(q.Advance(r.Stage,5000,5000,true)==r.Stage[2],"only latest due after stall");
+ EditCheck(q.Advance(r.Stage.ToArray(),7100,7100,true)==r.Stage[3],"replacement array respects consumed time");
  q=new(2500){Armed=true};
  EditCheck(q.Advance(r.Stage,2500,0,true)==r.Stage[1]&&q.Advance(r.Stage,6500,5000,true)==null,"start and expiry");
 }

@@ -30,7 +30,7 @@ using ChatInput=FFXIVClientStructs.FFXIV.Client.System.String.Utf8String;
 #endif
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-[assembly:System.Reflection.AssemblyVersion("0.12.6.0")]
+[assembly:System.Reflection.AssemblyVersion("0.12.7.0")]
 namespace Motif;
 // Scan results describe a file and its targets. Multiple race variants may refer to one physical file.
 // Keep per-user edits in MovementLink so a rescan cannot erase a nickname or explicit ID.
@@ -2001,6 +2001,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  string settingsTab="Appearance";
  bool announceUpdate,showChangelog;
  static readonly (string Title,string Detail)[] Releases=[
+ ("0.12.7   /   Long sets","Reduced repeated work for Wardrobe and stage cues. Motif releases unused waveform data when switching sets."),
  ("0.12.6   /   Wardrobe Equip","Add an item to an empty slot. Leave occupied slot alone is on by default. Restore individual slot returns an originally empty slot to empty."),
  ("0.12.5   /   Soundtrack checks","Improved checks for group countdowns, unavailable upload logs and audio device errors."),
  ("0.12.4   /   Service adapters","Improved automated checks for playback timing, game services and diagnostics. No settings changes are needed."),
@@ -5645,6 +5646,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  public bool RestoreOnFinish{get;init;}=restore;
  public bool Completed;
  int through=start-1;
+ // Routine.Fits guarantees sorted cues. Resume at the first unconsumed entry.
+ OutfitCue[] schedule;
+ int nextCue;
  string original;
  bool changed,closed,failed;
  public int LastApplied{get;private set;}=-1;
@@ -5667,12 +5671,16 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  if(!apply(new OutfitCue(at,OutfitAction.Restore),original))throw new InvalidOperationException();
  changed=false;
  }
- int first=rebuild?Math.Max(0,Array.FindLastIndex(cues,c=>c.At<=at&&c.Action==OutfitAction.Restore)):0;
- for(int i=first;i<cues.Length;i++){
- var cue=cues[i];
- if(cue.At>at)break;
+ if(!ReferenceEquals(schedule,cues)){schedule=cues;nextCue=0;}
+ if(rebuild){
+ nextCue=0;
+ for(int i=cues.Length-1;i>=0;i--){
+ if(cues[i].At<=at&&cues[i].Action==OutfitAction.Restore){nextCue=i+1;break;}
+ }
+ }
+ while(nextCue<cues.Length&&cues[nextCue].At<=at){
+ var cue=cues[nextCue++];
  if(!rebuild&&(cue.At<=previous||at-cue.At>1000))continue;
- if(rebuild&&cue.Action==OutfitAction.Restore)continue;
  // Check live equipment after any earlier cues. A skip must not arm restoration.
  if(cue.Action==OutfitAction.Equip&&!cue.OverwriteOccupied&&ReadWorn(capture(),cue.Slot).Item!=0)continue;
  if(!apply(cue,original))throw new InvalidOperationException();
@@ -5912,13 +5920,20 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  // The high-water mark survives seeks. Missed cues expire instead of bursting on resume.
  public sealed class StageCursor(int from){
  public WardrobeRun Outfit;
+ StageCue[] schedule;
+ int nextCue;
  public int Through=from-1;
  public long NextAllowed;
  public bool Armed;
  public void SkipTo(int at)=>Through=Math.Max(Through,at);
  public StageCue Advance(StageCue[] list,int at,long now,bool active){
  if(at<=Through)return null;
- var due=Array.FindLast(list,c=>c.At<=at&&c.At>Through);
+ if(!ReferenceEquals(schedule,list)){schedule=list;nextCue=0;}
+ StageCue due=null;
+ while(nextCue<list.Length&&list[nextCue].At<=at){
+ var candidate=list[nextCue++];
+ if(candidate.At>Through)due=candidate;
+ }
  Through=at;
  if(!Armed||!active||due==null||at-due.At>1000||now<NextAllowed)return null;
  NextAllowed=now+2000;
@@ -5932,9 +5947,11 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  try{ui->ProcessChatBoxEntry(&input);}finally{input.Dtor();}
  }
  GameEmote StageEmote(string command)=>Standards().FirstOrDefault(e=>e.Command==command&&!Facial(e));
+ Func<string> captureWardrobe;
+ Func<OutfitCue,string,bool> applyShared,applyLocal;
  void StageTick(Sequence run,long now){
  if(run.Stage.Outfit!=null){
- try{outfitStep="Check performer";run.Stage.Outfit.Tick(run.Timeline.Wardrobe,head,!run.Rehearsal&&!run.Stopped&&!run.Suspended,WardrobeActor(),CaptureOutfit,run.Stage.Outfit.Shared?SharedOutfit:ApplyOutfit);}
+ try{outfitStep="Check performer";run.Stage.Outfit.Tick(run.Timeline.Wardrobe,head,!run.Rehearsal&&!run.Stopped&&!run.Suspended,WardrobeActor(),captureWardrobe??=CaptureOutfit,run.Stage.Outfit.Shared?(applyShared??=SharedOutfit):(applyLocal??=ApplyOutfit));}
  catch(Exception ex){wardrobeNotice=feedback="Wardrobe stopped. "+outfitStep+" ("+ex.GetBaseException().GetType().Name+").";Diagnostic("Wardrobe","Cue failed",true);}
  }
  if(run.Timeline.Stage.Length==0)return;
@@ -6199,7 +6216,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  int SetUses(string f)=>setError!=""?1:catalog.Sets.Append(work).Where(x=>x!=null).Distinct().Count(x=>x.Audio.Any(c=>Management.SameFile(Resolve(c.Song),f)));
  void EndSetAudio(){if(hearing){blocked=live;Stop();}}
  void OpenSet(Routine next){wardrobeConsent=false;packReturn="";if(runSetup)CancelRunSetup();studioReview=false;cueDrag=cueOriginal=null;cueConsent=false;faceDrag=null;outfitDrag=-1;quickOpen=false;quickDraft=null;warnDraft=null;listDelete=Guid.Empty;gapOffer=null;StopCut();cutIndex=-1;speedEdit=keyDragging=false;guideStep=next!=null&&(next.Length>0||next.NoSong)?1:0;rack=next!=null&&guideStep==0;moveShelf=mapShelf=false;ReleaseItem();
- EndSetAudio();work=next;baseline=catalog.Sets.FirstOrDefault(x=>x.Id==next?.Id);
+ EndSetAudio();work=next;TrimShapes(next,32);baseline=catalog.Sets.FirstOrDefault(x=>x.Id==next?.Id);
  setPad=includeNotes=false;workNotes=next?.Notes??"";workName=next?.Name??"";head=windowStart=0;zoomSet=1;past.Clear();future.Clear();chosen=markIndex=-1;ghost=null;
  confirmExit=confirmRemove=false;feedback=markerName=trackFilter="";
  }
@@ -6484,9 +6501,16 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  readonly Dictionary<string,Peaks> shapes=new(StringComparer.OrdinalIgnoreCase);
  Task<Peaks> shapeJob;string pendingShape;
  readonly System.Threading.CancellationTokenSource shapeCancel=new();
+ // Keep every waveform used by the current timeline, even for sets larger than the cache target.
+ void TrimShapes(Routine source,int limit){
+ if(shapes.Count<=limit)return;
+ var active=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+ if(source!=null)foreach(var clip in source.Audio)active.Add(Resolve(clip.Song));
+ foreach(var key in shapes.Keys.Where(k=>!active.Contains(k)).Take(shapes.Count-limit).ToArray())shapes.Remove(key);
+ }
  Peaks Shape(string file,Routine source=null){
  if(shapeJob?.IsCompleted==true){
- if(shapes.Count>=32){var unused=shapes.Keys.FirstOrDefault(k=>!(source??work).Audio.Any(c=>Resolve(c.Song)==k));if(unused!=null)shapes.Remove(unused);}
+ TrimShapes(source??work,31);
  shapes[pendingShape]=shapeJob.IsCompletedSuccessfully?shapeJob.Result:null;
  if(shapeJob.IsFaulted)_=shapeJob.Exception;shapeJob=null;
  }
@@ -10122,7 +10146,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(backupJob!=null)Cleanup(()=>backupJob.GetAwaiter().GetResult());
  // Each owner gets a cleanup attempt even if a game service has already shut down.
  Cleanup(()=>EndBridge());Cleanup(EndCast);Cleanup(LeaveLive);Cleanup(()=>RestoreLab("Unloading."));
- Cleanup(shapeCancel.Cancel);Cleanup(()=>cancelWave?.Cancel());Cleanup(()=>cancelWave?.Dispose());
+ Cleanup(shapeCancel.Cancel);Cleanup(shapeCancel.Dispose);Cleanup(()=>cancelWave?.Cancel());Cleanup(()=>cancelWave?.Dispose());
  Cleanup(()=>framework.Update-=Tick);Cleanup(()=>pi.UiBuilder.Draw-=Draw);
  Cleanup(()=>pi.UiBuilder.OpenMainUi-=Show);
  Cleanup(()=>pi.UiBuilder.OpenConfigUi-=ShowSettings);Cleanup(()=>commands.RemoveHandler("/motif"));Cleanup(Stop);

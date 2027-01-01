@@ -42,10 +42,53 @@ static class ShippingTests {
             plugin.GetNestedType("SlotSimulator",BindingFlags.NonPublic)==null &&
             plugin.GetMethod("TimelineFor",Flags).ReturnType.GetElementType()?.FullName==
             "FFXIVClientStructs.FFXIV.Client.Game.Control.ActionTimelineSequencer","Unexpected fixture or timeline binding in Motif.dll");
+        typeof(ShippingTests).GetMethod(nameof(ExerciseCues),BindingFlags.Static|BindingFlags.NonPublic)
+            .MakeGenericMethod(plugin.GetNestedType("StageCue"),plugin.GetNestedType("OutfitCue")).Invoke(null,null);
         foreach(bool slots in new[]{false,true})
             foreach(string scenario in new[]{"complete","timeout","declined","context","actor","cancel","long","changed","expired","lateArm","beforeExpiry"})
                 Run(slots,scenario);
         Console.WriteLine($"Shipping Soundcheck {version}: {passed} passed");
+    }
+    // Bind once outside the measurement so the inner loop calls the real DLL without reflection.
+    static void ExerciseCues<S,W>() where S:class {
+        const int count=600,frames=108000;
+        var stage=new S[count];
+        var outfits=new W[count];
+        var say=Enum.Parse(plugin.GetNestedType("StageKind"),"Say");
+        var remove=Enum.Parse(plugin.GetNestedType("OutfitAction"),"Remove");
+        for(int i=0;i<count;i++){
+            stage[i]=(S)Activator.CreateInstance(typeof(S),i*3000,say,"test");
+            outfits[i]=(W)Activator.CreateInstance(typeof(W),i*3000,remove,(byte)4,Guid.Empty,"");
+        }
+        long bytes=0,ticks=0;
+        for(int pass=0;pass<5;pass++){
+            var cursor=Activator.CreateInstance(plugin.GetNestedType("StageCursor"),new object[]{0});
+            Set(cursor,"Armed",true);
+            var run=Activator.CreateInstance(plugin.GetNestedType("WardrobeRun"),7UL,true,0);
+            var advance=cursor.GetType().GetMethod("Advance").CreateDelegate<Func<S[],int,long,bool,S>>(cursor);
+            var tick=run.GetType().GetMethod("Tick").CreateDelegate<Action<W[],int,bool,ulong,Func<string>,Func<W,string,bool>>>(run);
+            int sent=0,worn=0,captured=0,reset=0;
+            Func<string> capture=()=>{captured++;return "original";};
+            Func<W,string,bool> apply=(cue,state)=>ReferenceEquals(cue,outfits[worn++])&&state=="original";
+            var start=System.Diagnostics.Stopwatch.GetTimestamp();
+            long before=GC.GetAllocatedBytesForCurrentThread();
+            for(int frame=0;frame<frames;frame++){
+                int at=frame*1000/60;
+                var due=advance(stage,at,at,true);
+                if(due!=null)Expect(ReferenceEquals(due,stage[sent++]),"Stage cue order");
+                tick(outfits,at,true,7,capture,apply);
+            }
+            if(pass>0){
+                bytes+=GC.GetAllocatedBytesForCurrentThread()-before;
+                ticks+=System.Diagnostics.Stopwatch.GetTimestamp()-start;
+            }
+            var finish=run.GetType().GetMethod("Finish").CreateDelegate<Func<ulong,Func<string,bool>,bool>>(run);
+            bool Reset(string state){reset++;return state=="original";}
+            Expect(sent==count&&worn==count&&captured==1&&finish(7,Reset)&&finish(7,Reset)&&reset==1,"Cue delivery or cleanup");
+        }
+        // Allow runtime overhead but reject recurring allocations per frame.
+        Expect(bytes<1024*1024,"Recurring allocations in cue dispatch: "+bytes);
+        Console.WriteLine($"Cue simulation 432000 frames, 2400 per lane, 4 restores, {bytes} allocated bytes, {ticks*1000.0/System.Diagnostics.Stopwatch.Frequency:F2} ms");
     }
     static void Run(bool slots,string scenario){
         string label=(slots?"slots":"packs")+" / "+scenario;

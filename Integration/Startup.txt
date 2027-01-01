@@ -51,5 +51,6 @@ public static void ShutdownContract(string root){
  p.hearing=p.paused=p.preview=p.studioListen=true;
  p.Dispose();p.Dispose();
  MediaCheck(token.IsCancellationRequested&&calls==1&&p.shapeCancel.IsCancellationRequested,"cancel exactly once");
+ try{_=p.shapeCancel.Token;throw new Exception("cancellation source still open");}catch(ObjectDisposedException){}
  MediaCheck(!p.hearing&&!p.paused&&!p.preview&&!p.studioListen,"stop after failed cleanup");
 }

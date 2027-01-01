@@ -3249,7 +3249,19 @@ public static unsafe void Journey(string root,string mode,string dll){
  Hit(p.FloatingEditor,"Apply range");Check(p.floatingBlock==null&&p.work.Moves[0].Range==new DanceRange(100,800));return;}
  if(mode=="coverCache"){
  p.OpenSet(r);for(int i=0;i<32;i++)p.shapes["old"+i]=null;
- p.pendingShape=a;p.shapeJob=Task.FromResult<Peaks>(null);p.Shape(a);Check(p.shapes.Count==32&&p.shapes.ContainsKey(a));return;}
+ p.pendingShape=a;p.shapeJob=Task.FromResult<Peaks>(null);p.Shape(a);Check(p.shapes.Count==32&&p.shapes.ContainsKey(a));
+ // Simulate moving from an unusually large set to a small one.
+ p.shapes.Clear();p.shapes[b]=new Peaks([1f],1,1);
+ for(int i=0;i<2048;i++)p.shapes["old"+i]=new Peaks(new float[256],1,1);
+ p.pendingShape=a;p.shapeJob=Task.FromResult(new Peaks([1f],1,1));
+ Check(p.Shape(a,r)!=null&&p.shapes.ContainsKey(b)&&p.shapes.Count==32,"stale waveforms retained: "+p.shapes.Count);
+ for(int i=0;i<64;i++)p.shapes["unused"+i]=null;
+ p.OpenSet(r);Check(p.shapes.Count==32&&p.shapes.ContainsKey(a)&&p.shapes.ContainsKey(b),"keep current set");
+ p.TrimShapes(null,0);Check(p.shapes.Count==0);
+ var largeSet=r with{Audio=Enumerable.Range(0,64).Select(i=>new Clip(new SongRef(Guid.NewGuid(),i+".wav"),1000)).ToArray()};
+ foreach(var clip in largeSet.Audio)p.shapes[p.Resolve(clip.Song)]=null;
+ p.TrimShapes(largeSet,32);Check(p.shapes.Count==64,"keep active tracks");
+ return;}
  if(mode=="emptyCue"){
  var seq=new Sequence(r with{Moves=[new(216,"Expired",-1000,1000)]},0,true,Intervention.Stop,0);Check(seq.Cues.Length==0);return;}
  if(mode=="previewProtection"){

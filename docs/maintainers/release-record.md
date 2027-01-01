@@ -159,3 +159,21 @@ Soundtrack checks passed with zero compiler warnings, including 100 decoder life
 Plugin SHA-256 5b678d4bad1c8e635484c624447f2563338936cbe896a8d05a8f4a47284a15e9. Source SHA-256 499f8a46278b4b8691ccfcb6099a6fddff4443e7f7fe047a89a75bf9306980a6.
 
 Alpha remains on 0.12.6.0. Verify whole-process memory, frame pacing, real Glamourer calls, audio device recovery and audience playback during a live session.
+
+## 0.12.8.0 local candidate | 1 January 2027
+
+Source 98af601 on stabilization/0.12.8. Two disposable fixtures failed against .7. A portable restore dropped an unknown setting and a recovery conflict left a second file rolled back. Both now pass. The 23 backup cases include a stress test with 24 injected interruptions across six write positions, followed by a successful retry. Existing profile files, music and unrelated audio were checked by digest. Legacy recovery journals lack original-copy checksums. Preflight catches existing conflicts but cannot prevent concurrent edits or physical disk failures during rollback.
+
+| Suite | Passed | Lines | Branches |
+| --- | --- | --- | --- |
+| Windows integration | 919 | 8027/8027 | 11994/11994 |
+| Timing | 32 | 53/53 | 74/74 |
+| Relay | 9/9 functions | 94/94 | 144/144 |
+| Shipping Soundcheck | 22 | Separate execution | Separate execution |
+| Repository and policy | 25 | Separate execution | Separate execution |
+
+Soundtrack checks passed with zero compiler warnings. All four hashes, archive versions, embedded source and 128 inputs matched. The extracted source rebuilt and passed the cue simulation, 22 shipping and 25 repository checks.
+
+Plugin SHA-256 560d1affd13eaf37d60f8e5f661397655fc4a1544006d8386cc672264d3d0358. Source SHA-256 554559dca209534d6e57f87150bac87f80edaff84d19260e4a27d049f713eadc.
+
+Alpha remains on 0.12.7.0. Verify upgrade and portable restore in a separate XIV test profile before Beta.

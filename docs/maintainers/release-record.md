@@ -139,3 +139,23 @@ Soundtrack checks passed with zero compiler warnings. All four checksums, embedd
 Plugin SHA-256 3079c91408b30f0055d1dcd14d407b9d25428e2c3754c6f128a43a49af42a1bc. Source SHA-256 d25784031ae092dc2ee4b594d97486f83db15d19cdab9907e22e47925ff31299.
 
 Alpha remains on 0.12.5.0. Verify barefoot to shoes to barefoot, occupied slot protection and override with Glamourer on two clients. Check cancellation and natural completion separately.
+
+## 0.12.7.0 local candidate | 1 January 2027
+
+Source 7e73ac1 on stabilization/0.12.7. The disposable cache fixture reproduced 2,049 retained waveform entries on .6. The updated code trims the same case to 32 and retains all tracks in a separate 64-track active set.
+
+The compiled DLL exercise uses one warmup and four measured half-hour schedules at 60 simulated frames per second. It delivers 2,400 cues per lane in order with four restorations. Current-thread managed allocations across 432,000 frames fell from 51,840,000 bytes on .6 to zero on .7. Loop elapsed time was 2,267.49 ms on .6, 11.45 ms in the .7 release check and 9.65 ms in the source rebuild. Timings are illustrative. Only StageCursor.Advance and WardrobeRun.Tick with synthetic callbacks are measured. The budget is under 1 MiB for the measured loop.
+
+| Suite | Passed | Lines | Branches |
+| --- | --- | --- | --- |
+| Windows integration | 915 | 8009/8009 | 11972/11972 |
+| Timing | 32 | 53/53 | 74/74 |
+| Relay | 9/9 functions | 94/94 | 144/144 |
+| Shipping Soundcheck | 22 | Separate execution | Separate execution |
+| Repository and policy | 25 | Separate execution | Separate execution |
+
+Soundtrack checks passed with zero compiler warnings, including 100 decoder lifetimes followed by exclusive file access and 20 preparation and cleanup cycles. All four hashes, archive versions, embedded source and 128 inputs matched. The extracted source rebuilt and passed the cue simulation, 22 shipping and 25 repository checks.
+
+Plugin SHA-256 5b678d4bad1c8e635484c624447f2563338936cbe896a8d05a8f4a47284a15e9. Source SHA-256 499f8a46278b4b8691ccfcb6099a6fddff4443e7f7fe047a89a75bf9306980a6.
+
+Alpha remains on 0.12.6.0. Verify whole-process memory, frame pacing, real Glamourer calls, audio device recovery and audience playback during a live session.

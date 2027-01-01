@@ -21,6 +21,10 @@ public sealed class BackupTests : IDisposable
     [InlineData(710)]
     public void UpgradeAndRecoverLegacySet(int version)=>Plugin.UpgradeAndRecoverLegacySet(temp.FullName,version);
     [Fact] public void VersionRotation()=>Plugin.VersionRotation(temp.FullName);
+    [Fact] public void PortableSettings()=>Plugin.PortableSettings(temp.FullName);
+    [Fact] public void RestoreStress()=>Plugin.RestoreStress(temp.FullName);
+    [Fact] public void DamagedJournal()=>Plugin.DamagedJournal(temp.FullName);
+    [Fact] public void JournalConflict()=>Plugin.JournalConflict(temp.FullName);
     [Fact] public void PortableExport()=>Plugin.PortableExport(temp.FullName);
     [Fact] public void ConflictingSong()=>Plugin.ConflictingSong(temp.FullName);
     [Fact] public void RollbackRestore()=>Plugin.RollbackRestore(temp.FullName);

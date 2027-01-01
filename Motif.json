@@ -2,12 +2,12 @@
   "Author": "Cilian",
   "Name": "Motif",
   "InternalName": "Motif",
-  "AssemblyVersion": "0.12.7.0",
+  "AssemblyVersion": "0.12.8.0",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
   "Punchline": "Every movement deserves a soundtrack.",
   "Description": "Choreograph dances, build timed sets and share soundtracks through PlayerSync. Open /motif to get started. Windows only.",
-  "Changelog": "0.12.7.0 Alpha. Reduced repeated work for Wardrobe and stage cues during long sets. Unused waveform data is released when switching sets.",
+  "Changelog": "0.12.8.0 Alpha. Portable restores retain unfamiliar preference fields and handle mixed path separators. Recovery checks for conflicting edits and damaged rollback copies before changing files.",
   "Tags": [
     "music",
     "dance"

@@ -1,6 +1,6 @@
 # Motif user guide
 
-**0.12.7 · Alpha · By Cilian**
+**0.12.8 · Alpha · By Cilian**
 
 For a silent shared performance, enable **Watch PlayerSync uploads for this soundtrack** before preparing. The diagnostic report counts matching local upload starts and ends, shows the last reported duration and records local character rebuilds. A cached file may have no upload event. Ask listeners to check Transfers and confirm playback separately.
 
@@ -28,7 +28,7 @@ On Home, expand **Your first set** for a short walkthrough. **Continue editing**
 
 1. Unload Motif and copy your entire profile, including Music and Backups. Use the Alpha feed linked in the official release announcement once available. Disable the Pre-Alpha feed before adding Alpha in Dalamud’s custom plugin repositories. Install or update Motif, then check your sets before saving edits.
 2. For a manual development build, extract the **plugin ZIP** into a dedicated folder. Keep the files together. Add the extracted `Motif.dll` to Dalamud’s development plugin locations and enable the plugin. Avoid loading a second copy from the tester feed.
-3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.12.7. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
+3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.12.8. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
 4. Before changing versions, [back up your library](#backup-and-recovery). If you use a manual build, keep the last working folder until you verify the new one.
 
 ### Choose what you need
@@ -825,6 +825,8 @@ If you see an unfinished save warning, preserve the entire profile and the .tmp 
 
 Keep the recovery file. Enable **Settings > Mods > Advanced → Show Movement Lab** and check restoration status. Avoid preparing another set or replacing the configuration folder until the temporary redirects are resolved. If you need help, report the exact message and how the performance ended.
 
+If recovery pauses after a restore, keep the entire profile, including **Backups/RestorePending**. Close Motif and copy the folder before troubleshooting. Keep any locally edited files separately. A damaged recovery copy needs a known good replacement. Avoid deleting the pending folder or editing its journal.
+
 For an ordinary backup restore after a bad update, keep a separate copy of the current folder first. With Motif unloaded and no recovery pending, restore the complete matching backup. Reopen Motif and check the same four items. If files are missing, avoid saving over the affected set while you investigate.
 
 ### Retry after repairing a playlist or set file
@@ -931,6 +933,8 @@ Open **About Motif** below Settings to check the installed version, read the cre
 With thanks to Yuuki S., Sebastriel S., and anyone who has ever heard a song and been unable to stop themselves from moving.
 
 ## Release notes
+
+**0.12.8 Alpha** preserves unfamiliar settings when moving a profile and checks for conflicting edits before rolling back an interrupted restore.
 
 **0.12.7 Alpha** reduces repeated work during long sets and releases unused waveform data when switching sets. Existing cues need no changes.
 

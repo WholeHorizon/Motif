@@ -166,3 +166,90 @@ public static void BackupRetry(string root){
  }
  MediaCheck(p.TryUpgradeBackup(root)&&Directory.GetFiles(folder,"Motif-Auto-*.zip").Length==1&&!Directory.GetFiles(folder,"*.partial").Any(),"upgrade retry");
 }
+
+public static void PortableSettings(string root){
+ var p=BackupFixture(root);
+ var song=Path.Combine(p.home,"a.wav");
+ var before=Hash(song);
+ var settings=new {Favorites=new[]{song,null},Removed=new[]{null,song.Replace('\\','/')},Volume=.42f,RestoreOnStop=false,
+  FutureLayout=new {Columns=4,Hidden=new[]{"stage","music"}}};
+ File.WriteAllText(p.prefsPath,JsonSerializer.Serialize(settings));
+ var path=ExportFixture(root,true);
+ var target=Directory.CreateDirectory(Path.Combine(root,"destination"));
+ var index=Vault.Inspect(path,target.FullName,true);
+ Vault.Restore(target.FullName,path,index);
+ var copy=new Plugin(target);copy.SavePrefs();
+ using var doc=JsonDocument.Parse(File.ReadAllText(copy.prefsPath));
+ MediaCheck(doc.RootElement.TryGetProperty("FutureLayout",out var extra)&&extra.GetRawText()==JsonSerializer.Serialize(settings.FutureLayout),"unrecognized settings lost");
+ var moved=Path.Combine(copy.home,"a.wav");
+ MediaCheck(copy.prefs.Removed.Single()==moved&&copy.prefs.Favorites.Single()==moved,"portable separators");
+ MediaCheck(!copy.prefs.RestoreOnStop&&copy.master==.42f&&copy.catalog.Sets.Single().Id==p.work.Id&&Hash(moved)==before&&Hash(song)==before,"library migrated");
+}
+public static void JournalConflict(string root){
+ var p=BackupFixture(root);
+ var song=Path.Combine(p.home,"a.wav");var music=Hash(song);
+ var pending=Directory.CreateDirectory(Path.Combine(Vault.Folder(root),"RestorePending")).FullName;
+ File.Copy(p.setsPath,Path.Combine(pending,"old-0"));File.Copy(p.listPath,Path.Combine(pending,"old-1"));
+ var original=Hash(p.setsPath);
+ p.workName="New";p.StoreSet();p.Commit(Playlist.Empty("Changed"));
+ var changed=Hash(p.listPath);
+ File.WriteAllText(Path.Combine(pending,"changes.json"),JsonSerializer.Serialize(new Vault.Change[]{
+  new("sets.json",Hash(p.setsPath),true),new("playlists.json",changed,true)}));
+ p.workName="External";p.StoreSet();
+ var external=Hash(p.setsPath);
+ RejectArchive(()=>Vault.Recover(root));
+ MediaCheck(Hash(p.setsPath)==external&&Hash(p.listPath)==changed&&Vault.Pending(root),"conflict partially rolled back library");
+ // Retry a journal from before OriginalDigest existed.
+ var legacy=new[]{new {Name="sets.json",Digest=original,Existed=true},new {Name="playlists.json",Digest=changed,Existed=true}};
+ File.WriteAllText(Path.Combine(pending,"changes.json"),JsonSerializer.Serialize(legacy));
+ File.Copy(Path.Combine(pending,"old-0"),p.setsPath,true);
+ Vault.Recover(root);Vault.Recover(root);
+ MediaCheck(!Vault.Pending(root)&&Hash(p.setsPath)==original&&Hash(song)==music&&Hash(p.listPath)!=changed,"recovery retry");
+}
+
+public static void RestoreStress(string root){
+ var seed=BackupFixture(root);var archive=ExportFixture(root,true);
+ var dest=Directory.CreateDirectory(Path.Combine(root,"target"));
+ var local=BackupFixture(dest.FullName);
+ local.workName="Keep this routine";local.StoreSet();
+ var music=Path.Combine(local.home,"a.wav");var hash=Hash(music);
+ File.Move(Path.Combine(local.home,"b.wav"),Path.Combine(local.home,"private.wav"));
+ var index=Vault.Inspect(archive,dest.FullName,true);
+ var baseline=Vault.Files.ToDictionary(n=>n,n=>Hash(Path.Combine(dest.FullName,n)));
+ var extra=Path.Combine(local.home,"private.wav");var extraHash=Hash(extra);
+ for(int iteration=0;iteration<24;iteration++){
+ int fail=iteration%6,calls=0;
+ try{
+ BeforeRestoreCheck=_=>{if(calls++==fail)throw new IOException("simulated interruption");};
+ RejectArchive(()=>Vault.Restore(dest.FullName,archive,index));
+ }finally{BeforeRestoreCheck=null;}
+ Vault.Recover(dest.FullName);
+ MediaCheck(calls==fail+1&&!Vault.Pending(dest.FullName)&&baseline.All(pair=>Hash(Path.Combine(dest.FullName,pair.Key))==pair.Value),"rollback after write "+fail);
+ MediaCheck(Hash(music)==hash&&Hash(extra)==extraHash&&!File.Exists(Path.Combine(local.home,"b.wav")),"music changed");
+ }
+ Vault.Restore(dest.FullName,archive,index);
+ var reopened=new Plugin(dest);
+ MediaCheck(reopened.catalog.Sets.Single().Id==seed.work.Id&&Hash(extra)==extraHash&&Hash(Path.Combine(local.home,"b.wav"))==Hash(Path.Combine(seed.home,"b.wav")),"clean retry");
+}
+
+public static void DamagedJournal(string root){
+ var p=BackupFixture(root);
+ var pending=Directory.CreateDirectory(Path.Combine(Vault.Folder(root),"RestorePending")).FullName;
+ var journal=Path.Combine(pending,"changes.json");
+ var old=Path.Combine(pending,"old-0");
+ var original=File.ReadAllBytes(p.setsPath);
+ var saved=Hash(p.setsPath);
+ p.workName="Applied";p.StoreSet();var applied=Hash(p.setsPath);
+ var item=new Vault.Change("sets.json",applied,true,saved);
+ File.WriteAllText(journal,JsonSerializer.Serialize(new[]{new {Name="sets.json",Digest=applied}}));
+ RejectArchive(()=>Vault.Recover(root));
+ MediaCheck(Hash(p.setsPath)==applied,"missing existence flag deleted a routine");
+ File.WriteAllText(old,"corrupt");
+ foreach(var entries in new Vault.Change[][]{[null],[item,item],[item with{Digest=null}],[item with{Digest="bad"}],[item with{Digest=new string('X',64)}],[item with{Existed=false,OriginalDigest=null}],[item]}){
+ File.WriteAllText(journal,JsonSerializer.Serialize(entries));
+ RejectArchive(()=>Vault.Recover(root));
+ MediaCheck(Vault.Pending(root)&&Hash(p.setsPath)==applied,"damaged recovery data used");
+ }
+ File.WriteAllBytes(old,original);File.Delete(p.setsPath);Vault.Recover(root);
+ MediaCheck(Hash(p.setsPath)==saved&&!Vault.Pending(root),"repaired backup");
+}

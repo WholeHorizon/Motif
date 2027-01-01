@@ -6,7 +6,13 @@ Baseline v0.12.0.10 · 30 December 2026 · [Audit](README.md) · [Evidence](veri
 
 Working notes for the release author. Live observations are tracked separately from automated checks.
 
-### 0.12.7 | Development
+### 0.12.8 | Development
+
+- **Profile migration.** Preserve unfamiliar browser.json settings through loading, saving and portable restores. Remap music paths with either slash style and ignore null entries in legacy favorites and removed lists.
+- **Recovery.** Check all affected files before beginning rollback and recheck each before changing it. New journals record checksums for original copies. Older journals remain readable, without that extra integrity check.
+- **Stress tests.** Interrupt portable restore before each of six writes, four times each. Verify existing catalogs, assignments, preferences and music, then retry. Test malformed journals, damaged original copies and conflicting local edits separately.
+
+### 0.12.7 | Alpha live testing
 
 - **Cue playback.** Stage and Wardrobe track the next cue in sorted timelines. Stage keeps its high-water mark. Wardrobe still reconstructs the outfit after a seek. Playback reuses the local and shared Wardrobe callbacks.
 - **Waveforms.** Switching sets now evicts stale entries down to a target of 32 while retaining tracks needed by the active set. Unloading disposes the waveform cancellation source even if cancellation throws.

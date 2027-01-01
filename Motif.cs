@@ -30,7 +30,7 @@ using ChatInput=FFXIVClientStructs.FFXIV.Client.System.String.Utf8String;
 #endif
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-[assembly:System.Reflection.AssemblyVersion("0.12.7.0")]
+[assembly:System.Reflection.AssemblyVersion("0.12.8.0")]
 namespace Motif;
 // Scan results describe a file and its targets. Multiple race variants may refer to one physical file.
 // Keep per-user edits in MovementLink so a rescan cannot erase a nickname or explicit ID.
@@ -76,6 +76,9 @@ public enum QuickStyle { Full, Songs, Variety }
 public record QuickOptions(int Minutes,int Seconds,int Minimum,bool Music,bool Stars,bool Standard,bool Trim,bool Fade,Guid Playlist,QuickStyle Style=QuickStyle.Full);
 public sealed record SongEdit(string Title="",string Artist="",string Album="",string Notes="");
 public class Preferences {
+ // Retain fields written by other versions through saves and portable restores.
+ [System.Text.Json.Serialization.JsonExtensionData]
+ public Dictionary<string,JsonElement> AdditionalSettings {get;set;}
  public bool RestoreOnStop {get;set;}=true;
  public bool RestoreOnFinish {get;set;}=true;
  public string ThemeKey{get;set;}="classic";
@@ -1699,7 +1702,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  internal static readonly string[] Files=["sets.json","playlists.json","movements.json","assignments.json","browser.json"];
  internal record Item(string Name,long Bytes,string Digest);
  internal record Manifest(int Format,string Version,DateTime Created,string MusicRoot,Item[] Items);
- internal record Change(string Name,string Digest,bool Existed);
+ internal record Change(string Name,string Digest,[property:System.Text.Json.Serialization.JsonRequired]bool Existed,string OriginalDigest=null);
  const long MetaLimit=64L<<20,SongLimit=4L<<30,TotalLimit=128L<<30;
  static bool Audio(string name)=>Management.AudioFile(name);
  internal static string Folder(string root)=>Path.Combine(root,"Backups");
@@ -1817,8 +1820,8 @@ public sealed partial class Plugin:IDalamudPlugin {
  string text=File.ReadAllText(stage);
  string Local(string file){
  if(string.IsNullOrEmpty(file))throw new InvalidDataException("Missing song path.");
- var prefix=Path.TrimEndingDirectorySeparator(oldHome)+"\\";
- if(!file.StartsWith(prefix,StringComparison.OrdinalIgnoreCase))return file;
+ var prefix=Path.TrimEndingDirectorySeparator(oldHome.Replace('/','\\'))+"\\";
+ if(!file.Replace('/','\\').StartsWith(prefix,StringComparison.OrdinalIgnoreCase))return file;
  return Target(root,"Music/"+file[prefix.Length..].Replace('\\','/'));
  }
  bool moved=!string.Equals(oldHome,Path.Combine(root,"Music"),StringComparison.OrdinalIgnoreCase);
@@ -1835,8 +1838,8 @@ public sealed partial class Plugin:IDalamudPlugin {
  var prefs=JsonSerializer.Deserialize<Preferences>(text)??throw new InvalidDataException("Invalid preferences.");
  if(moved){
  prefs.SongEdits=(prefs.SongEdits??new()).ToDictionary(x=>Local(x.Key),x=>x.Value);
- prefs.Favorites=(prefs.Favorites??[]).Select(Local).ToHashSet();
- prefs.Removed=(prefs.Removed??[]).Select(Local).ToList();
+ prefs.Favorites=(prefs.Favorites??[]).Where(x=>x!=null).Select(Local).ToHashSet();
+ prefs.Removed=(prefs.Removed??[]).Where(x=>x!=null).Select(Local).ToList();
  File.WriteAllText(stage,JsonSerializer.Serialize(prefs));
  }
  break;
@@ -1851,19 +1854,37 @@ public sealed partial class Plugin:IDalamudPlugin {
  if(!Directory.Exists(pending))return;
  Plain(Folder(root));Plain(pending);
  var changes=JsonSerializer.Deserialize<Change[]>(File.ReadAllText(Path.Combine(pending,"changes.json")))??throw new IOException("Invalid recovery journal.");
+ // Validate every affected file before undoing any of them. Recheck each
+ // destination immediately before its write so a retry respects newer edits.
+ var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+ for(int i=0;i<changes.Length;i++){
+ var item=changes[i];
+ if(string.IsNullOrEmpty(item?.Name)||!names.Add(item.Name)||item.Digest?.Length!=64||!item.Digest.All(Uri.IsHexDigit))
+ throw new InvalidDataException("Invalid recovery entry. Preserve the pending backup.");
+ Target(root,item.Name);
+ }
+ void Undo(bool commit){
  for(int i=changes.Length-1;i>=0;i--){
  if(File.Exists(Path.Combine(pending,"new-"+i)))continue;
  var item=changes[i];var dest=Target(root,item.Name);
  var old=Path.Combine(pending,"old-"+i);
+ if(!item.Existed&&File.Exists(old))throw new IOException("Unexpected recovery copy. Preserve the pending backup for "+item.Name);
+ var saved=item.Existed?Fingerprint(old):null;
+ // Older journals do not contain original digests.
+ if(item.OriginalDigest!=null&&item.OriginalDigest!=saved)throw new IOException("Recovery copy changed. Preserve the pending backup for "+item.Name);
  if(File.Exists(dest)){
  var digest=Fingerprint(dest);
- if(item.Existed&&digest==Fingerprint(old))continue;
+ if(digest==saved)continue;
  if(digest!=item.Digest)throw new IOException("Restore paused. Preserve the changed file "+item.Name+" before recovery.");
  }
+ if(!commit)continue;
  if(item.Existed){
  var copy=Path.Combine(pending,"undo-"+i);File.Copy(old,copy,true);File.Move(copy,dest,true);
- }else if(File.Exists(dest))File.Delete(dest);
+ }else File.Delete(dest);
  }
+ }
+ Undo(false);
+ Undo(true);
  Retire(pending);
  }
  static void Retire(string path){
@@ -1896,8 +1917,12 @@ public sealed partial class Plugin:IDalamudPlugin {
  output.Flush(true);
  }
  if(!Audio(item.Name))Prepare(file,item.Name,m.MusicRoot,root);
- if(exists){Plain(dest);File.Copy(dest,Path.Combine(stage,"old-"+i));}
- changes.Add(new(item.Name,Audio(item.Name)?item.Digest:Fingerprint(file),exists));
+ string saved=null;
+ if(exists){
+ Plain(dest);var old=Path.Combine(stage,"old-"+i);
+ File.Copy(dest,old);saved=Fingerprint(old);
+ }
+ changes.Add(new(item.Name,Audio(item.Name)?item.Digest:Fingerprint(file),exists,saved));
  }
  }
  if(Sources(root,false).Any())Create(root,dir,"BeforeRestore",typeof(Plugin).Assembly.GetName().Version.ToString());
@@ -1910,7 +1935,7 @@ public sealed partial class Plugin:IDalamudPlugin {
 #if MOTIF_INTEGRATION
  Plugin.SimulateRestoreEdit(dest);
 #endif
- if(item.Existed&&Fingerprint(dest)!=Fingerprint(Path.Combine(pending,"old-"+i)))throw new IOException("Library changed during restore.");
+ if(item.Existed&&Fingerprint(dest)!=item.OriginalDigest)throw new IOException("Library changed during restore.");
  File.Move(Path.Combine(pending,"new-"+i),dest,item.Existed);
  }
  Retire(pending);
@@ -2001,6 +2026,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  string settingsTab="Appearance";
  bool announceUpdate,showChangelog;
  static readonly (string Title,string Detail)[] Releases=[
+ ("0.12.8   /   Backup recovery","Portable restores keep unfamiliar preference fields. Recovery checks for conflicting edits and damaged copies before rolling back."),
  ("0.12.7   /   Long sets","Reduced repeated work for Wardrobe and stage cues. Motif releases unused waveform data when switching sets."),
  ("0.12.6   /   Wardrobe Equip","Add an item to an empty slot. Leave occupied slot alone is on by default. Restore individual slot returns an originally empty slot to empty."),
  ("0.12.5   /   Soundtrack checks","Improved checks for group countdowns, unavailable upload logs and audio device errors."),

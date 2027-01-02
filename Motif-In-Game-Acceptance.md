@@ -1,4 +1,4 @@
-# Motif 0.12.11 Alpha | In-game acceptance
+# Motif 0.12.12 Alpha | In-game acceptance
 
 ## Beta readiness
 
@@ -15,6 +15,13 @@ Use a disposable profile for upgrade and recovery. Record the exact build on bot
 | Diagnostic handoff | Leave a preview open, cause a new event, copy, refresh and save | Verify the earlier copy is stable. Cancel a clear, then confirm it and check saved files remain | Pending |
 
 Repeat replacement tests with SFX / Enhanced and BGM / Jingle. Compare Dance Only against the same movements. Include Emote Bypass where available. Treat unexpected loss of data, incorrect audience playback or incomplete restoration as reasons to hold promotion until investigated.
+
+## Dance variations
+
+1. On a disposable profile, open Trim dance before previewing. Drag both handles, seek, step each edge and check the 250 ms minimum. Check a long loop and a block with an unknown duration.
+2. Start preview from idle. Switch between **Loop original** and **Loop selection** at 50% and 100%, including in Mini. Check that the cut stays intact, the full source plays from zero and the selection restarts at In. Release the pose and verify restoration.
+3. Save a named variation, cancel and reload Motif. Load the section into a second set with the same source. Verify that the first set is unchanged, that a different linked dance on the same emote has a separate list and that an incompatible shorter loop refuses the range.
+4. Apply and save the second set. Delete the variation after checking **Keep**. Reopen the set and confirm its saved range still plays. Check a disposable profile backup and restore with a saved variation.
 
 ## Trim dance
 

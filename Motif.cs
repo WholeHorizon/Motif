@@ -30,7 +30,7 @@ using ChatInput=FFXIVClientStructs.FFXIV.Client.System.String.Utf8String;
 #endif
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-[assembly:System.Reflection.AssemblyVersion("0.12.11.0")]
+[assembly:System.Reflection.AssemblyVersion("0.12.12.0")]
 namespace Motif;
 // Scan results describe a file and its targets. Multiple race variants may refer to one physical file.
 // Keep per-user edits in MovementLink so a rescan cannot erase a nickname or explicit ID.
@@ -75,7 +75,9 @@ public static class Management {
 public enum QuickStyle { Full, Songs, Variety }
 public record QuickOptions(int Minutes,int Seconds,int Minimum,bool Music,bool Stars,bool Standard,bool Trim,bool Fade,Guid Playlist,QuickStyle Style=QuickStyle.Full);
 public sealed record SongEdit(string Title="",string Artist="",string Album="",string Notes="");
+public sealed record DanceVariation(string Name,int EmoteId,string SourceKey,int InMs,int OutMs);
 public class Preferences {
+ public List<DanceVariation> DanceVariations {get;set;}=[];
  // Retain fields written by other versions through saves and portable restores.
  [System.Text.Json.Serialization.JsonExtensionData]
  public Dictionary<string,JsonElement> AdditionalSettings {get;set;}
@@ -764,6 +766,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  if(File.Exists(prefsPath+".tmp")){prefsLocked=true;profileNotice+=RecoveryNotice(prefsPath);}
  if(!File.Exists(prefsPath)){prefs.SeenRelease=PluginVersion;prefs.TourId=-2;}
  prefs.SongEdits??=new();prefs.Root??="";prefs.Hidden??=[];prefs.Favorites??=[];prefs.Exclusions??=[];prefs.Removed??=[];
+ prefs.DanceVariations??=[];
  prefs.PoseSharingSets??=[];prefs.ChatCueSets??=[];
  prefs.Hidden.RemoveAll(x=>x==null);prefs.Removed.RemoveAll(x=>x==null);prefs.Exclusions.RemoveWhere(x=>x?.Pack==null);prefs.Favorites.Remove(null);
  prefs.Volume=float.IsFinite(prefs.Volume)?Math.Clamp(prefs.Volume,0,1):.65f;
@@ -2045,6 +2048,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  string settingsTab="Appearance";
  bool announceUpdate,showChangelog;
  static readonly (string Title,string Detail)[] Releases=[
+ ("0.12.12  /   Dance variations","Save named sections and reuse them across sets. Trim before preview, nudge either edge by 1/30 s and switch between the original loop and your selection."),
  ("0.12.11  /   Trim dance","Right-click a supported movement to trim it. Hover over the amber edge or Trimmed label to check the source times. Guided Movements now gives both panels equal room."),
  ("0.12.10  /   Guided tours","Tour controls stay visible while Motif is busy. Help & Updates explains when you can use them again."),
  ("0.12.9   /   Diagnostic previews","Diagnostics shows when new activity arrives and counts older events that have rolled off. Confirm before clearing history. Updated About credits."),
@@ -5187,15 +5191,18 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  public int Position,Duration;
  public long Started;
  public bool Playing;
+ public bool Original;
  public int Origin,Rate=100;
  public void Seek(int time){Playing=false;Position=Math.Clamp(time,0,Math.Max(0,Duration-1));}
- public void Step(int direction){
- int frame=(int)Math.Round(Position*30d/1000)+direction;
- Seek((int)Math.Round(frame*1000d/30));
+ public static int NextFrame(int time,int direction){
+ int frame=(int)Math.Round(time*30d/1000)+direction;
+ return (int)Math.Round(frame*1000d/30);
  }
- public void Play(int a,long now){Position=Origin=a;Started=now;Playing=true;}
+ public void Step(int direction)=>Seek(NextFrame(Position,direction));
+ public void Play(int a,long now,bool original=false){Original=original;Position=Origin=a;Started=now;Playing=true;}
  public void Tick(int a,int b,long now){
  if(!Playing)return;
+ if(Original){a=0;b=Duration;}
  if(!new DanceRange(a,b).Fits(Duration)||Origin<a||Origin>=b){Playing=false;return;}
  Position=a+(int)((Origin-a+Math.Max(0L,now-Started)*Rate/100)%(b-a));
  }
@@ -5283,14 +5290,14 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  int length=(int)Math.Round(duration*1000);
  if(pose.Duration!=0&&pose.Duration!=length){ReleasePose();return "Loop changed. Restart preview.";}
  if(pose.Duration==0){
- pose.Duration=length;pose.Seek(pose.Position);
+ measuredLoop=pose.Duration=length;pose.Seek(pose.Position);
  if(poseBlock.Range==null&&danceStart==0&&danceEnd==poseDefaultEnd)danceEnd=length;
  }
  pose.Tick(danceStart,danceEnd,Environment.TickCount64);
  clock=pose.Position/1000f;
- return pose.Playing?"Looping selection":"Holding pose";
+ return pose.Playing?(pose.Original?"Looping original":"Looping selection"):"Holding pose";
  }
- int poseDefaultEnd;
+ int poseDefaultEnd,measuredLoop;
  Move floatingBlock;
  int floatingEstimate;
  bool miniStudio,poseFine;
@@ -5332,9 +5339,15 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  if(railPending&&!ImGui.IsItemActive()){pose.Seek(railGoal);railPending=false;} float a=X(danceStart),b=X(danceEnd),c=X(pose.Position);
  draw.AddRectFilled(p+Pt(0,14),p+new V(width,38*s),U(0x292638),4*s);
  if(b>a)draw.AddRectFilled(new V(a,p.Y+14*s),new V(b,p.Y+38*s),U(0x41546a),3*s);
+ // Show tenths of the full loop, including the portions outside the cut.
+ for(int i=1;i<10;i++){
+ float tick=p.X+width*i/10;
+ draw.AddLine(new V(tick,p.Y+33*s),new V(tick,p.Y+38*s),U(Muted),s);
+ }
  foreach(float edge in new[]{a,b}){
  draw.AddLine(new V(edge,p.Y+8*s),new V(edge,p.Y+38*s),U(Mint),2*s);
- draw.AddCircleFilled(new V(edge,p.Y+8*s),5*s,U(Mint));}
+ draw.AddRectFilled(new V(edge-6*s,p.Y+2*s),new V(edge+6*s,p.Y+15*s),U(Mint),3*s);
+ draw.AddLine(new V(edge,p.Y+5*s),new V(edge,p.Y+12*s),U(Ink),2*s);}
  draw.AddLine(new V(c,p.Y+14*s),new V(c,p.Y+41*s),U(White),2*s);
  draw.AddCircleFilled(new V(c,p.Y+29*s),4*s,U(White));
  Explain("Drag below to seek. Drag a mint handle to trim. Hold Shift before dragging for 20x finer control.");
@@ -5366,6 +5379,23 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  if(floating)CloseFloat();else{ReleasePose();ImGui.CloseCurrentPopup();}
  }
 
+ void RangeControls(){
+ Tint("Drag handles to trim. Drag below to seek.",Muted);
+ PoseRail();
+ if(Btn("- 1/30 s"))pose.Step(-1);Same();if(Btn("+ 1/30 s"))pose.Step(1);
+ Same();if(Btn("Set In")){danceStart=pose.Position;pose.Playing=false;}
+ Same();if(Btn("Set Out")){danceEnd=pose.Position;pose.Playing=false;}
+ JoinRow(96);if(Btn("Full loop")){danceStart=0;danceEnd=pose.Duration;pose.Seek(0);}
+ ImGui.BeginDisabled(!new DanceRange(danceStart,danceEnd).Fits(pose.Duration));
+ void Nudge(bool start,int direction){
+ int t=PoseCursor.NextFrame(start?danceStart:danceEnd,direction);
+ if(start){danceStart=Math.Clamp(t,0,danceEnd-250);pose.Seek(danceStart);}
+ else{danceEnd=Math.Clamp(t,danceStart+250,pose.Duration);pose.Seek(danceEnd-1);}
+ }
+ if(Btn("In -1f"))Nudge(true,-1);Same();if(Btn("In +1f"))Nudge(true,1);
+ Same();if(Btn("Out -1f"))Nudge(false,-1);Same();if(Btn("Out +1f"))Nudge(false,1);
+ ImGui.EndDisabled();
+ }
  void PosePanel(Move m){
  poseDrawn=true;poseSeen=Environment.TickCount64;
  ImGui.Separator();Tint("VISUAL PREVIEW",Mint);
@@ -5377,21 +5407,18 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  if(Btn("Release pose"))ReleasePose("Released. Cancel the dance in XIV.");
  if(poseBlock!=null&&pose.Duration>0){
  Same();Tint(Stamp(pose.Position)+" / "+Stamp(pose.Duration),Cyan);
- PoseRail(); if(Btn("- 1/30 s"))pose.Step(-1);Same();if(Btn("+ 1/30 s"))pose.Step(1);
- Same();if(Btn("Set In")){danceStart=pose.Position;pose.Playing=false;}
- Same();if(Btn("Set Out")){danceEnd=pose.Position;pose.Playing=false;}
- if(!miniStudio)Same();if(Btn("Full loop")){danceStart=0;danceEnd=pose.Duration;pose.Seek(0);}
-  if(miniStudio)Same();
+ RangeControls();
  ImGui.SetNextItemWidth(102*s);
  if(ImGui.BeginCombo("##poseRate",pose.Rate+"%")){
  foreach(int rate in new[]{25,50,75,100})if(ImGui.Selectable(rate+"%",rate==pose.Rate)){
  pose.Rate=rate;if(pose.Playing){pose.Origin=pose.Position;pose.Started=Environment.TickCount64;}}
  ImGui.EndCombo();}
- Same();bool fits=new DanceRange(danceStart,danceEnd).Fits(pose.Duration);
- ImGui.BeginDisabled(!fits);
- if(Btn(pose.Playing?"Hold pose":"Loop selection")){
- if(pose.Playing)pose.Playing=false;else pose.Play(danceStart,Environment.TickCount64);}
+ bool fits=new DanceRange(danceStart,danceEnd).Fits(pose.Duration);
+ Same();if(Btn("Loop original"))pose.Play(0,Environment.TickCount64,true);
+ JoinRow(135);ImGui.BeginDisabled(!fits);
+ if(Btn("Loop selection"))pose.Play(danceStart,Environment.TickCount64);
  ImGui.EndDisabled();
+ if(pose.Playing){JoinRow(98);if(Btn("Hold pose"))pose.Playing=false;}
  if(!fits){Tint("Select at least 250 ms inside the loop.",Amber);}
  }}
  if(poseNote!="")Tint(poseNote,poseBlock==null?Amber:Cyan);
@@ -5405,7 +5432,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  void DanceTrimPopup(Move m,int estimate,string popup,bool open){
  if(open){
  danceStart=m.Range?.InMs??0;danceEnd=m.Range?.OutMs??(estimate>0?estimate:Math.Clamp(m.Length,250,3600000));fitDance=true;
- CloseFloat();pose.Rate=100;poseDefaultEnd=danceEnd;ImGui.OpenPopup(popup);}
+ CloseFloat();pose.Rate=100;poseDefaultEnd=danceEnd;measuredLoop=0;
+ variationName=variationNote="";deleteVariation=null;pose.Seek(0);ImGui.OpenPopup(popup);}
  if(ImGui.IsPopupOpen(popup))ImGui.SetNextWindowSizeConstraints(Pt(520,0),new V(Math.Max(520*s,ImGui.GetIO().DisplaySize.X*.95f),ImGui.GetIO().DisplaySize.Y*.9f));if(!ImGui.BeginPopup(popup))return;
  try{
  if(Btn("Detach editor")){poseDrawn=true;floatingBlock=m;floatingEstimate=estimate;miniStudio=false;ImGui.CloseCurrentPopup();return;}
@@ -5413,15 +5441,76 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  RangeEditor(m,estimate,false);
  }finally{ImGui.EndPopup();}
  }
+ string variationName="",variationNote="";
+ DanceVariation deleteVariation;
+ static bool SameSource(DanceVariation v,Move m)=>v?.EmoteId==m.Id&&v.SourceKey==(m.SourceKey??"");
+ bool StoreVariations(List<DanceVariation> next){
+ if(prefsLocked){variationNote="Preferences locked. Restore your profile before saving.";return false;}
+ var old=prefs.DanceVariations;
+ try{prefs.DanceVariations=next;SavePrefs();return true;}
+ catch(Exception e){prefs.DanceVariations=old;variationNote="Could not save variations. "+e.Message;return false;}
+ }
+ void VariationMenu(Move m,DanceRange draft){
+ if(Btn("Variations   /   Save or load")){variationNote="";deleteVariation=null;ImGui.OpenPopup("danceVariations");}
+ if(!ImGui.BeginPopup("danceVariations"))return;
+ try{
+ Tint("DANCE VARIATIONS",Mint);
+ Text(string.IsNullOrEmpty(m.SourceKey)?"Shared by this emote. Check the active mod before use.":"Available across sets for this linked dance and emote.");
+ var saved=prefs.DanceVariations.Where(v=>SameSource(v,m)).ToArray();
+ ImGui.SetNextItemWidth(260*s);
+ ImGui.InputTextWithHint("##variationName","Name this section",ref variationName,64);
+ Same();if(Btn("Save as variation")){
+ string name=variationName.Trim();
+ if(name.Length==0)variationNote="Enter a variation name.";
+ else if(!draft.Fits(pose.Duration))variationNote="Choose at least 250 ms inside the loop before saving.";
+ else if(saved.Any(v=>string.Equals(v.Name,name,StringComparison.OrdinalIgnoreCase)))variationNote="That name is already in use for this dance.";
+ else if(StoreVariations([..prefs.DanceVariations,new(name,m.Id,m.SourceKey??"",draft.InMs,draft.OutMs)])){
+ variationName="";variationNote="Saved. Your block is unchanged until you apply the range.";
+ }
+ }
+ if(variationNote!="")ImGui.TextWrapped(variationNote.Replace("%","%%"));
+ ImGui.Separator();
+ if(saved.Length==0)Text("No saved variations for this dance yet.");
+ else Box("savedVariations",465*s,Math.Min(4,saved.Length)*68*s+24*s,()=>{
+ for(int i=0;i<saved.Length;i++){
+ var v=saved[i];ImGui.PushID(i);
+ try{
+ Tint(Fit(v.Name??"Unnamed variation",W),Mint);
+ if(deleteVariation==v){
+ if(Btn("Keep"))deleteVariation=null;
+ Same();if(Btn("Confirm delete")&&StoreVariations(prefs.DanceVariations.Where(item=>item!=v).ToList())){
+ deleteVariation=null;variationNote="Deleted. Existing sets keep their ranges.";}
+ }else{
+ if(Btn("Load")){
+ if(new DanceRange(v.InMs,v.OutMs).Fits(pose.Duration)){
+ danceStart=v.InMs;danceEnd=v.OutMs;poseDefaultEnd=-1;pose.Seek(danceStart);ImGui.CloseCurrentPopup();
+ }else variationNote="This range does not fit the current loop. Check the live length.";
+ }
+ Same();if(Btn("Delete"))deleteVariation=v;
+ Same();Tint(Stamp(v.InMs)+" to "+Stamp(v.OutMs));
+ }
+ }finally{ImGui.PopID();}
+ }
+ },PanelBg,true);
+ if(Btn("Back to editor"))ImGui.CloseCurrentPopup();
+ }finally{ImGui.EndPopup();}
+ }
  void RangeEditor(Move m,int estimate,bool floating){ Tint("DANCE RANGE",Mint);
  Text("Local playback only. The selected section repeats.");
  Text("Wait for the intro to finish. Cancel the emote in XIV when done.");PosePanel(m);
+ if(measuredLoop>0)estimate=measuredLoop;
+ if(poseBlock==null){
+ pose.Duration=estimate>0?estimate:Math.Clamp(Math.Max(m.Length,danceEnd),250,3600000);
+ pose.Seek(pose.Position);
+ Tint("Cursor   "+Stamp(pose.Position)+"   /   "+Stamp(pose.Duration)+"     1f = 1/30 s",Cyan);
+ RangeControls();
+ }
  ImGui.PushItemWidth(200*s);
  ImGui.InputInt("Start (ms)",ref danceStart,100,1000);
  ImGui.InputInt("End (ms)",ref danceEnd,100,1000);
  ImGui.PopItemWidth();
  var range=new DanceRange(danceStart,danceEnd);
- if(poseBlock!=null&&pose.Duration>0)Tint("Live loop length   "+Stamp(pose.Duration));else if(estimate>0)Tint("Estimated source length   "+Stamp(estimate));else Tint("Unknown loop. Enter times manually. End defaults to block length.",Amber);
+ if(measuredLoop>0)Tint("Measured loop length   "+Stamp(measuredLoop));else if(estimate>0)Tint("Estimated source length   "+Stamp(estimate));else Tint("Unknown loop. Enter times manually. End defaults to block length.",Amber);
  if(range.Fits(poseBlock!=null&&pose.Duration>0?pose.Duration:3600000)){
  Text($"{Stamp(danceStart)} to {Stamp(danceEnd)}   /   {Stamp(range.SpanMs)}");
  if(poseBlock==null&&estimate>0&&!range.Fits(estimate))Tint("Past the estimate. Check the live loop length.",Amber);
@@ -5432,7 +5521,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  }else Tint("Choose at least 250 ms inside the loop (maximum one hour).",Amber);
  if(m.Range!=null&&Btn("Clear range")){if(fitDance)ResizeSource(m with{Range=null},estimate);else ReplaceMove(m with{Range=null,Timing=Fitted(m)?TimingMode.Fit:TimingMode.Fixed});FinishRange(floating);}
  if(Btn("Cancel"))FinishRange(floating);
-
+ Same();VariationMenu(m,range);
  }
  static double RangePosition(Sequence run,int time){
  var m=run.Cues[run.Current];

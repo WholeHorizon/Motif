@@ -6,7 +6,12 @@ Baseline v0.12.0.10 · 30 December 2026 · [Audit](README.md) · [Evidence](veri
 
 Working notes for the release author. Live observations are tracked separately from automated checks.
 
-### 0.12.11 | Alpha candidate
+### 0.12.12 | Alpha candidate
+
+- **Dance variations.** Named source ranges live in profile preferences and use the existing backup and recovery path. Failed writes restore the previous list. Applied ranges remain independent of later library deletions.
+- **Trim controls.** A shared scrubber supports editing before preview and fine adjustments on a 30 Hz grid. Live comparison keeps the draft intact and retains measured duration for the open editor.
+
+### 0.12.11 | Alpha
 
 - **Dance editing.** Timeline and inspector use the same source duration lookup and trim editor. Markers follow the stored range through edits and undo without adding fields to saved sets. Guided movement panels share available width and stack on small windows.
 

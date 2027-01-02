@@ -31,6 +31,8 @@ public sealed class JourneyTests
     [InlineData("portableValidation")]
     [InlineData("coverageWardrobe")]
     [InlineData("coverageMovement")]
+    [InlineData("danceVariations")]
+    [InlineData("danceCompare")]
     [InlineData("timelineTrim")]
     [InlineData("coverageRightClick")]
     [InlineData("coveragePacks")]

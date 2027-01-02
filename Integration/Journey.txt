@@ -1427,6 +1427,51 @@ public static unsafe void Journey(string root,string mode,string dll){
  Action editor=()=>p.RangeEditor(p.work.Moves[0],1000,false);
  Hit(editor,"Apply range");Check(p.work.Moves[0].Range?.SpanMs==600);
  Hit(editor,"Clear range");Check(p.work.Moves[0].Range==null);return;}
+ if(mode=="danceCompare"){
+ p.OpenSet(r);p.chosen=0;var block=r.Moves[0];
+ Action draw=()=>p.TrimDance(block,1500);Hit(draw,"Trim dance");
+ Hit(draw,"In -1f");Hit(draw,"Out +1f");Check(p.danceStart==0&&p.danceEnd==1500);
+ Hit(draw,"In +1f");Hit(draw,"Out -1f");Check(p.danceStart==33&&p.danceEnd==1467&&p.pose.Position==1466,"offline frame controls");
+ p.danceStart=250;p.danceEnd=500;Hit(draw,"In +1f");Hit(draw,"Out -1f");Check(p.danceStart==250&&p.danceEnd==500);
+ p.poseBlock=block;p.pose.Duration=0;float initial=0;p.SetPose(2,ref initial);
+ Hit(draw,"Loop original");Check(p.pose.Playing&&p.pose.Original);
+ p.pose.Tick(250,500,p.pose.Started+1000);Check(p.pose.Position==1000);float clock=0;
+ Check(p.SetPose(2,ref clock)=="Looping original"&&p.danceStart==250&&p.danceEnd==500,"compare preserves trim");
+ Hit(draw,"Loop selection");p.pose.Tick(250,500,p.pose.Started+280);
+ Check(!p.pose.Original&&p.pose.Position==280&&p.SetPose(2,ref clock)=="Looping selection","back to draft");
+ Hit(draw,"Hold pose");Hit(draw,"Release pose");Check(p.pose.Duration==2000,"retain measured length");Hit(draw,"Cancel");Check(p.work==r);return;}
+ if(mode=="danceVariations"){
+ p.OpenSet(r);p.chosen=0;var block=r.Moves[0] with{SourceKey="pack/one"};
+ int length=2000;Action draw=()=>p.TrimDance(block,length);
+ Hit(draw,"Trim dance");Hit(draw,"Variations");Hit(draw,"Save as variation");
+ Check(p.variationNote.Contains("Enter"));
+ p.variationName="  Chorus  ";p.danceStart=300;p.danceEnd=310;
+ Hit(draw,"Save as variation");Check(p.variationNote.Contains("250"));
+ p.danceEnd=1400;p.prefsLocked=true;Hit(draw,"Save as variation");Check(p.variationNote.Contains("locked"));p.prefsLocked=false;
+ File.WriteAllText(p.prefsPath+".tmp","unfinished");Hit(draw,"Save as variation");
+ Check(p.prefs.DanceVariations.Count==0&&File.ReadAllText(p.prefsPath+".tmp")=="unfinished"&&p.variationNote.Contains("Could not"));
+ File.Delete(p.prefsPath+".tmp");Hit(draw,"Save as variation");p.LoadProfile();
+ var v=p.prefs.DanceVariations.Single();
+ Check(v==new DanceVariation("Chorus",216,"pack/one",300,1400)&&p.work==r,"save draft separately");
+ Check(!SameSource(v,block with{SourceKey="pack/two"})&&!SameSource(v,block with{Id=103})&&!SameSource(null,block));
+ p.variationName="chorus";Hit(draw,"Save as variation");Check(p.variationNote.Contains("already")&&p.prefs.DanceVariations.Count==1);
+ Hit(draw,"Back to editor");Hit(draw,"Cancel");
+ var second=r with{Id=Guid.NewGuid(),Name="Other set",Moves=[block]};p.OpenSet(second);p.chosen=0;length=1000;Hit(draw,"Trim dance");Hit(draw,"Variations");
+ Hit(draw,"Load");Check(p.variationNote.Contains("does not fit")&&p.danceEnd==1000);
+ length=2000;Hit(draw,"Load");Check(p.danceStart==300&&p.danceEnd==1400&&p.pose.Position==300&&p.work==second);
+ Hit(draw,"check:Match one pass");Hit(draw,"Apply range");
+ Check(p.work.Moves[0].Range==new DanceRange(300,1400)&&p.work.Moves[0].Length==1000&&r.Moves[0].Range==null,"apply separately to another set");
+ block=p.work.Moves[0];Hit(draw,"Trim dance");
+ Hit(draw,"Variations");Hit(draw,"Delete");Hit(draw,"Keep");Check(p.prefs.DanceVariations.Count==1);
+ Hit(draw,"Delete");p.prefsLocked=true;Hit(draw,"Confirm delete");Check(p.prefs.DanceVariations.Count==1);
+ p.prefsLocked=false;Hit(draw,"Confirm delete");p.LoadProfile();Check(p.prefs.DanceVariations.Count==0&&p.work.Moves[0].Range==new DanceRange(300,1400));
+ Hit(draw,"Back to editor");Hit(draw,"Cancel");
+ block=r.Moves[0] with{SourceKey=null};Hit(draw,"Trim dance");Hit(draw,"Variations");p.variationName="Intro";Hit(draw,"Save as variation");
+ var unlinked=p.prefs.DanceVariations.Single();
+ Check(SameSource(unlinked,block)&&SameSource(unlinked,r.Moves[0]));
+ p.prefs.DanceVariations.Add(unlinked with{Name=null,InMs=100,OutMs=750});Frame(draw);
+ Hit(draw,"Load",1);Check(p.danceStart==100&&p.danceEnd==750,"unnamed range on unlinked emote");
+ Hit(draw,"Cancel");return;}
  if(mode=="pose"){
  p.OpenSet(r);p.chosen=0;p.poseBlock=r.Moves[0];p.pose.Duration=1000;p.pose.Position=300;
  Action pose=()=>p.PosePanel(r.Moves[0]);Hit(pose,"Set In");Hit(pose,"+ 1/30");Check(p.pose.Position>300);
@@ -3241,8 +3286,8 @@ public static unsafe void Journey(string root,string mode,string dll){
  if(mode=="emptyBrowser"){
  p.packs=[];p.tracks=[];width=360;Frame(p.Home);p.prefs.ShowMovementLab=false;p.Go(9);Check(p.page!=9);return;}
  if(mode=="profileNulls"){
- File.WriteAllText(p.prefsPath,"{\"PoseSharingSets\":null,\"ChatCueSets\":null,\"Hidden\":[null,\"saved\"],\"Removed\":[null],\"Exclusions\":[null,{\"Pack\":null}],\"Favorites\":[null],\"Volume\":1e100}");
- p.LoadProfile();Check(!p.prefsLocked&&p.prefs.Hidden.Single()=="saved"&&p.prefs.Exclusions.Count==0&&p.prefs.Removed.Count==0&&p.master==.65f);return;}
+ File.WriteAllText(p.prefsPath,"{\"DanceVariations\":null,\"PoseSharingSets\":null,\"ChatCueSets\":null,\"Hidden\":[null,\"saved\"],\"Removed\":[null],\"Exclusions\":[null,{\"Pack\":null}],\"Favorites\":[null],\"Volume\":1e100}");
+ p.LoadProfile();Check(!p.prefsLocked&&p.prefs.DanceVariations.Count==0&&p.prefs.Hidden.Single()=="saved"&&p.prefs.Exclusions.Count==0&&p.prefs.Removed.Count==0&&p.master==.65f);return;}
  if(mode=="cleanupQueue"){
  p.LabTick(0,true);Check(p.fault==null&&p.StopReason()!=null);
  p.prefs.Removed.Add(a);p.StartQueue(pl);Action manage=()=>{ImGui.SetNextItemOpen(true);p.ManageRemoved();};

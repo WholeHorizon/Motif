@@ -1,6 +1,6 @@
 # Motif user guide
 
-**0.12.11 · Alpha · By Cilian**
+**0.12.12 · Alpha · By Cilian**
 
 For a silent shared performance, enable **Watch PlayerSync uploads for this soundtrack** before preparing. The diagnostic report counts matching local upload starts and ends, shows the last reported duration and records local character rebuilds. A cached file may have no upload event. Ask listeners to check Transfers and confirm playback separately.
 
@@ -28,7 +28,7 @@ On Home, expand **Your first set** for a short walkthrough. **Continue editing**
 
 1. Unload Motif and copy your entire profile, including Music and Backups. Use the Alpha feed linked in the official release announcement once available. Disable the Pre-Alpha feed before adding Alpha in Dalamud’s custom plugin repositories. Install or update Motif, then check your sets before saving edits.
 2. For a manual development build, extract the **plugin ZIP** into a dedicated folder. Keep the files together. Add the extracted `Motif.dll` to Dalamud’s development plugin locations and enable the plugin. Avoid loading a second copy from the tester feed.
-3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.12.11. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
+3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.12.12. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
 4. Before changing versions, [back up your library](#backup-and-recovery). If you use a manual build, keep the last working folder until you verify the new one.
 
 ### Choose what you need
@@ -370,6 +370,16 @@ Choose the control that matches the edit you want.
 | Use the middle of a dance | **Trim dance** | Start of the animation loop |
 | Shorten the soundtrack | **Trim song** | Start of the source audio |
 
+### Save a variation across sets
+
+Right-click a supported block and choose **Trim dance**. Drag the two handles before starting a preview. The ticks divide the loop into tenths. Drag below the handles to seek. Use **In -1f**, **In +1f**, **Out -1f** and **Out +1f** to adjust one edge on a 30-step-per-second grid. The source can have a different frame rate. Leave at least 250 ms between the handles. When the source length is unknown, the strip starts with the block duration. Check the live loop before relying on its timing.
+
+1. Open **Variations / Save or load**. Enter a name such as **Chorus** and choose **Save as variation**. This saves the times to your profile. You can cancel the block edit and keep the variation.
+2. Open the same dance and emote in another set. Choose **Variations / Save or load**, then **Load**. Preview the draft before choosing **Apply range**. Save the set to keep that copy.
+3. Choose **Delete** and **Confirm delete** to remove a variation from the list. Existing sets retain their applied ranges. Choose **Keep** to cancel.
+
+Variations store the In and Out times. Each set controls speed and timeline duration separately. Linked dances on the same emote have separate lists. Unlinked movements share a list by emote, so verify the active mod. If a section is longer than the current loop, check the live duration. Each name must be unique within its list.
+
 ### Pick a pose visually
 
 Save your set before previewing. Preview uses the currently active in-game replacement for the selected emote. It does not prepare Emote Replacements. If several mods share an emote, first activate the intended one in your character’s Penumbra collection.
@@ -378,7 +388,7 @@ Save your set before previewing. Preview uses the currently active in-game repla
 2. Choose **Start in-game preview** from idle. Motif verifies the linked animation and temporarily redirects its loop if needed. Stay idle through the redraw. Other players may see the emote. Unlinked blocks use the active emote and can preview a dance already in progress. Wait for the intro to finish and the live loop length to appear.
 3. Drag the lower part of the scrub strip until you see the first pose you want. Use **− 1/30 s** or **+ 1/30 s** for small adjustments. These are time steps, independent of the source frame rate. Choose **Set In**.
 4. Move to the end of the section and choose **Set Out**. The end is exclusive. Leave at least 250 ms between the two points. **Full loop** resets the draft to the entire live loop.
-5. Choose **Loop selection** to preview at the selected speed. Choose **Hold pose** or drag the strip to pause. This preview does not follow the song or set speed keys.
+5. Choose **Loop original** to play from the beginning without changing the cut. Switch to **Loop selection** to restart at In and repeat the cut at the selected speed. Choose **Hold pose** or drag the strip to pause. This preview does not follow the song or set speed keys.
 6. Choose **Apply range**, then **Save**. Choose **Cancel** instead to discard the draft. **Release pose** leaves the draft open and lets the emote continue. Cancel the emote in XIV to stop dancing.
 
 The hold is local. Other players may see the ordinary dance. Closing the editor, changing emotes or reaching the two-minute limit releases the hold. You can restart preview from the same panel. Releasing the preview removes its temporary override. If verification fails, rescan the Movement Library and relink the block under **Advanced**.
@@ -939,6 +949,8 @@ Open **About Motif** below Settings to check the installed version, read the cre
 With thanks to Yuuki S., Sebastriel S., and anyone who has ever heard a song and been unable to stop themselves from moving.
 
 ## Release notes
+
+**0.12.12 Alpha** adds reusable dance variations, pre-preview trimming, separate frame adjustments for In and Out, and live comparison with the original loop.
 
 **0.12.11 Alpha** adds **Trim dance** to the movement menu, marks trimmed ranges on the timeline and gives the library and selected movement equal space in the guided editor.
 

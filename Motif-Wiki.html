@@ -48,7 +48,7 @@ code{font: .94em Consolas,monospace;color:#a8eee1;background:#272a36;padding:2px
 <a href="#about-motif"><small>22</small>About Motif</a>
 <a href="#release-notes"><small>23</small>Release notes</a></nav></aside>
 <main><div id="none" hidden>No matching chapters. Try a shorter phrase or clear the search.</div><section id="guide"><h1 id="motif-user-guide">Motif user guide</h1>
-<p><strong>0.12.11 · Alpha · By Cilian</strong></p>
+<p><strong>0.12.12 · Alpha · By Cilian</strong></p>
 <p>For a silent shared performance, enable <strong>Watch PlayerSync uploads for this soundtrack</strong> before preparing. The diagnostic report counts matching local upload starts and ends, shows the last reported duration and records local character rebuilds. A cached file may have no upload event. Ask listeners to check Transfers and confirm playback separately.</p>
 <p>Under <strong>Settings &gt; Appearance</strong>, mix Harmony (full sidebar), Studio (compact navigation and timeline preview) or Gallery (top navigation and set covers) with any of ten colour themes. Toggle Light mode or Compact spacing independently. Studio here changes the workspace, leaving Guided and Studio editing choices alone. The Sebastriel theme keeps the warm colours of Golden Hour. For deep hunter green, select Inara Edition with Light mode off. Choose Auto, Top or Sidebar independently under Navigation. Top navigation fits on one row and uses icons with hover labels in narrow windows. The sliders icon beside volume opens loop and shuffle. Use the sidebar arrow to switch between labels and icons. Hover over an icon for its name. The colour dots on Home offer five shortcuts. Restore appearance defaults returns to Harmony and Motif Classic.</p>
 <p>Type <code>/motif</code> to open Studio and type it again to close. During set playback, closing Studio switches to the mini player. Type <code>/motif</code> again to restore Studio. Start with the thing you want to do tonight. If you’re trying the plugin for the first time, you can rehearse a short set using only the included music and two standard emotes.</p>
@@ -104,7 +104,7 @@ code{font: .94em Consolas,monospace;color:#a8eee1;background:#272a36;padding:2px
 <ol>
 <li>Unload Motif and copy your entire profile, including Music and Backups. Use the Alpha feed linked in the official release announcement once available. Disable the Pre-Alpha feed before adding Alpha in Dalamud’s custom plugin repositories. Install or update Motif, then check your sets before saving edits.</li>
 <li>For a manual development build, extract the <strong>plugin ZIP</strong> into a dedicated folder. Keep the files together. Add the extracted <code>Motif.dll</code> to Dalamud’s development plugin locations and enable the plugin. Avoid loading a second copy from the tester feed.</li>
-<li>Open <code>/motif</code>. Check <strong>About Motif</strong> for the installed version. This guide covers 0.12.11. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.</li>
+<li>Open <code>/motif</code>. Check <strong>About Motif</strong> for the installed version. This guide covers 0.12.12. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.</li>
 <li>Before changing versions, <a href="#backup-and-recovery">back up your library</a>. If you use a manual build, keep the last working folder until you verify the new one.</li>
 </ol>
 <h3 id="choose-what-you-need">Choose what you need</h3>
@@ -491,6 +491,14 @@ code{font: .94em Consolas,monospace;color:#a8eee1;background:#272a36;padding:2px
 </tr>
 </tbody>
 </table></div>
+<h3 id="save-a-variation-across-sets">Save a variation across sets</h3>
+<p>Right-click a supported block and choose <strong>Trim dance</strong>. Drag the two handles before starting a preview. The ticks divide the loop into tenths. Drag below the handles to seek. Use <strong>In -1f</strong>, <strong>In +1f</strong>, <strong>Out -1f</strong> and <strong>Out +1f</strong> to adjust one edge on a 30-step-per-second grid. The source can have a different frame rate. Leave at least 250 ms between the handles. When the source length is unknown, the strip starts with the block duration. Check the live loop before relying on its timing.</p>
+<ol>
+<li>Open <strong>Variations / Save or load</strong>. Enter a name such as <strong>Chorus</strong> and choose <strong>Save as variation</strong>. This saves the times to your profile. You can cancel the block edit and keep the variation.</li>
+<li>Open the same dance and emote in another set. Choose <strong>Variations / Save or load</strong>, then <strong>Load</strong>. Preview the draft before choosing <strong>Apply range</strong>. Save the set to keep that copy.</li>
+<li>Choose <strong>Delete</strong> and <strong>Confirm delete</strong> to remove a variation from the list. Existing sets retain their applied ranges. Choose <strong>Keep</strong> to cancel.</li>
+</ol>
+<p>Variations store the In and Out times. Each set controls speed and timeline duration separately. Linked dances on the same emote have separate lists. Unlinked movements share a list by emote, so verify the active mod. If a section is longer than the current loop, check the live duration. Each name must be unique within its list.</p>
 <h3 id="pick-a-pose-visually">Pick a pose visually</h3>
 <p>Save your set before previewing. Preview uses the currently active in-game replacement for the selected emote. It does not prepare Emote Replacements. If several mods share an emote, first activate the intended one in your character’s Penumbra collection.</p>
 <ol>
@@ -498,7 +506,7 @@ code{font: .94em Consolas,monospace;color:#a8eee1;background:#272a36;padding:2px
 <li>Choose <strong>Start in-game preview</strong> from idle. Motif verifies the linked animation and temporarily redirects its loop if needed. Stay idle through the redraw. Other players may see the emote. Unlinked blocks use the active emote and can preview a dance already in progress. Wait for the intro to finish and the live loop length to appear.</li>
 <li>Drag the lower part of the scrub strip until you see the first pose you want. Use <strong>− 1/30 s</strong> or <strong>+ 1/30 s</strong> for small adjustments. These are time steps, independent of the source frame rate. Choose <strong>Set In</strong>.</li>
 <li>Move to the end of the section and choose <strong>Set Out</strong>. The end is exclusive. Leave at least 250 ms between the two points. <strong>Full loop</strong> resets the draft to the entire live loop.</li>
-<li>Choose <strong>Loop selection</strong> to preview at the selected speed. Choose <strong>Hold pose</strong> or drag the strip to pause. This preview does not follow the song or set speed keys.</li>
+<li>Choose <strong>Loop original</strong> to play from the beginning without changing the cut. Switch to <strong>Loop selection</strong> to restart at In and repeat the cut at the selected speed. Choose <strong>Hold pose</strong> or drag the strip to pause. This preview does not follow the song or set speed keys.</li>
 <li>Choose <strong>Apply range</strong>, then <strong>Save</strong>. Choose <strong>Cancel</strong> instead to discard the draft. <strong>Release pose</strong> leaves the draft open and lets the emote continue. Cancel the emote in XIV to stop dancing.</li>
 </ol>
 <p>The hold is local. Other players may see the ordinary dance. Closing the editor, changing emotes or reaching the two-minute limit releases the hold. You can restart preview from the same panel. Releasing the preview removes its temporary override. If verification fails, rescan the Movement Library and relink the block under <strong>Advanced</strong>.</p>
@@ -1091,6 +1099,7 @@ code{font: .94em Consolas,monospace;color:#a8eee1;background:#272a36;padding:2px
 <em>Stay Shiny.</em></p>
 <p>With thanks to Yuuki S., Sebastriel S., and anyone who has ever heard a song and been unable to stop themselves from moving.</p>
 </section><section><h2 id="release-notes">Release notes</h2>
+<p><strong>0.12.12 Alpha</strong> adds reusable dance variations, pre-preview trimming, separate frame adjustments for In and Out, and live comparison with the original loop.</p>
 <p><strong>0.12.11 Alpha</strong> adds <strong>Trim dance</strong> to the movement menu, marks trimmed ranges on the timeline and gives the library and selected movement equal space in the guided editor.</p>
 <p><strong>0.12.10 Alpha</strong> keeps guided tour controls visible and explains why they are disabled while Motif is busy.</p>
 <p><strong>0.12.9 Alpha</strong> flags new diagnostic activity, counts older events outside the preview and asks before clearing history. The About page includes Dakota F. and Genavieve D.</p>

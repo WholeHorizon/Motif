@@ -231,3 +231,21 @@ Soundtrack checks passed. Verified four hashes, assembly and manifest versions, 
 Plugin SHA-256 08092345c454e051677847626b4bf6f9717cbaa1daf43303aa4bccc9e64ec95e. Source SHA-256 062e48b6a9a82b9402eab67ce34ec8a83f4f39500a6f8b4f7cea0d05985e6141.
 
 Local candidate only. Alpha remains on 0.12.10.0. Check timeline readability and local playback against the [in-game checklist](../../Motif-In-Game-Acceptance.md).
+
+## 0.12.12.0 Alpha candidate | 2 January 2027
+
+Clean Windows checkout 153f128 using cached dependencies. The first run held packaging for three uncovered branches. Added checks for missing source keys and unnamed variations. All checks passed on rerun.
+
+| Suite | Passed | Lines | Branches |
+| --- | --- | --- | --- |
+| Windows integration | 922 | 8153/8153 | 12108/12108 |
+| Timing | 32 | 53/53 | 74/74 |
+| Relay | 9/9 functions | 94/94 | 145/145 |
+| Shipping Soundcheck | 22 | Separate execution | Separate execution |
+| Repository and policy | 26 | Separate execution | Separate execution |
+
+Verified four hashes, assembly and manifest versions, embedded source and 128 matching inputs. The extracted source rebuilt and passed the 432,000-frame cue simulation, 22 Soundcheck scenarios and 26 repository checks.
+
+Plugin SHA-256 6ad7515dd3d87bd2cbe309286eca94afb1cfc6899947791da4222e2c44cf0c41. Source SHA-256 01143211b0e4e1496cf1c5a6a62a55a2a035157a6314e9702a954c0cfb8eb08b.
+
+Local candidate only. Alpha remains on 0.12.11.0. Verify live preview switching, restoration and variation reuse with the [in-game checklist](../../Motif-In-Game-Acceptance.md).

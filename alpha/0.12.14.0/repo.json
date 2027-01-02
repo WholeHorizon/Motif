@@ -1,0 +1,26 @@
+[
+  {
+    "Author": "Cilian",
+    "Name": "Motif",
+    "InternalName": "Motif",
+    "AssemblyVersion": "0.12.14.0",
+    "DalamudApiLevel": 15,
+    "ApplicableVersion": "any",
+    "Punchline": "Every movement deserves a soundtrack.",
+    "Description": "Choreograph dances, build timed sets and share soundtracks through PlayerSync. Open /motif to get started. Windows only.",
+    "Changelog": "0.12.14.0 Alpha. Run Set checks character paths per emote, identifies conflicting movements and preserves companion animations for paired Songbird loops.",
+    "Tags": [
+      "music",
+      "dance"
+    ],
+    "IconUrl": "https://raw.githubusercontent.com/WholeHorizon/Motif/14ae56046bc88d47082a548c77ffe6d2e5a4800f/alpha/0.12.14.0/icon.png",
+    "RepoUrl": "https://github.com/WholeHorizon/Motif",
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/WholeHorizon/Motif/14ae56046bc88d47082a548c77ffe6d2e5a4800f/alpha/0.12.14.0/Motif-0.12.14.0.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/WholeHorizon/Motif/14ae56046bc88d47082a548c77ffe6d2e5a4800f/alpha/0.12.14.0/Motif-0.12.14.0.zip",
+    "DownloadLinkTesting": "https://raw.githubusercontent.com/WholeHorizon/Motif/14ae56046bc88d47082a548c77ffe6d2e5a4800f/alpha/0.12.14.0/Motif-0.12.14.0.zip",
+    "IsHide": false,
+    "IsTestingExclusive": false,
+    "LastUpdate": "1798922615",
+    "DownloadCount": 0
+  }
+]

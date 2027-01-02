@@ -30,7 +30,7 @@ using ChatInput=FFXIVClientStructs.FFXIV.Client.System.String.Utf8String;
 #endif
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-[assembly:System.Reflection.AssemblyVersion("0.12.10.0")]
+[assembly:System.Reflection.AssemblyVersion("0.12.11.0")]
 namespace Motif;
 // Scan results describe a file and its targets. Multiple race variants may refer to one physical file.
 // Keep per-user edits in MovementLink so a rescan cannot erase a nickname or explicit ID.
@@ -2045,6 +2045,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  string settingsTab="Appearance";
  bool announceUpdate,showChangelog;
  static readonly (string Title,string Detail)[] Releases=[
+ ("0.12.11  /   Trim dance","Right-click a supported movement to trim it. Hover over the amber edge or Trimmed label to check the source times. Guided Movements now gives both panels equal room."),
  ("0.12.10  /   Guided tours","Tour controls stay visible while Motif is busy. Help & Updates explains when you can use them again."),
  ("0.12.9   /   Diagnostic previews","Diagnostics shows when new activity arrives and counts older events that have rolled off. Confirm before clearing history. Updated About credits."),
  ("0.12.8   /   Backup recovery","Portable restores keep unfamiliar preference fields. Recovery checks for conflicting edits and damaged copies before rolling back."),
@@ -5399,10 +5400,13 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
  void TrimDance(Move m,int estimate){
  if(!RangeBindings.ContainsKey(m.Id))return;
- if(StudioAction("Trim dance",W/s)){
+ DanceTrimPopup(m,estimate,"trimDance",StudioAction("Trim dance",W/s));
+ }
+ void DanceTrimPopup(Move m,int estimate,string popup,bool open){
+ if(open){
  danceStart=m.Range?.InMs??0;danceEnd=m.Range?.OutMs??(estimate>0?estimate:Math.Clamp(m.Length,250,3600000));fitDance=true;
- CloseFloat();pose.Rate=100;poseDefaultEnd=danceEnd;ImGui.OpenPopup("trimDance");}
- if(ImGui.IsPopupOpen("trimDance"))ImGui.SetNextWindowSizeConstraints(Pt(520,0),new V(Math.Max(520*s,ImGui.GetIO().DisplaySize.X*.95f),ImGui.GetIO().DisplaySize.Y*.9f));if(!ImGui.BeginPopup("trimDance"))return;
+ CloseFloat();pose.Rate=100;poseDefaultEnd=danceEnd;ImGui.OpenPopup(popup);}
+ if(ImGui.IsPopupOpen(popup))ImGui.SetNextWindowSizeConstraints(Pt(520,0),new V(Math.Max(520*s,ImGui.GetIO().DisplaySize.X*.95f),ImGui.GetIO().DisplaySize.Y*.9f));if(!ImGui.BeginPopup(popup))return;
  try{
  if(Btn("Detach editor")){poseDrawn=true;floatingBlock=m;floatingEstimate=estimate;miniStudio=false;ImGui.CloseCurrentPopup();return;}
  Same();if(Btn("Mini + hide studio")){poseDrawn=true;floatingBlock=m;floatingEstimate=estimate;miniStudio=true;ImGui.CloseCurrentPopup();return;}
@@ -6698,10 +6702,14 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  chosen=target;ImGui.OpenPopup("movementActions");
  }
  }
- if(!reviewOnly&&!hearing&&chosen>=0&&chosen<work.Moves.Length&&ImGui.BeginPopup("movementActions")){
+ if(!reviewOnly&&!hearing&&chosen>=0&&chosen<work.Moves.Length){
+ bool trimRequested=false;
+ if(ImGui.BeginPopup("movementActions")){
  try{
  var selected=work.Moves[chosen];
  Tint(Fit(DanceLabel(selected).Title,340*s),Mint);
+ if(RangeBindings.ContainsKey(selected.Id))trimRequested=ImGui.Selectable("Trim dance");
+ else Tint("Trim unavailable   /   No verified loop",Muted);
  if(ImGui.Selectable("Copy dance"))copiedMovement=selected;
  if(copiedMovement!=null&&ImGui.Selectable("Paste dance here (keep timing)"))ReplaceMove(SwapKeepingTime(selected,copiedMovement),true);
  if(ImGui.Selectable("Duplicate after block"))AddMovementBlock(selected with{At=selected.At+selected.Length});
@@ -6709,6 +6717,12 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  ImGui.Separator();
  if(ImGui.Selectable("Remove block"))RemoveMovement(chosen);
  }finally{ImGui.EndPopup();}
+ }
+ // Open at timeline scope after the context menu closes, independent of the inspector.
+ if(trimRequested||ImGui.IsPopupOpen("timelineTrim")){
+ var block=work.Moves[chosen];
+ DanceTrimPopup(block,DanceEstimate(block),"timelineTrim",trimRequested);
+ }
  }
  if(reviewOnly&&hit){EndSetAudio();head=Snap(now);hit=false;}
  bool onFaces=y>=149&&y<cueY;
@@ -6925,8 +6939,22 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(i==chosen)draw.AddLine(P(m.At,100),P(end,100),U(Violet),3*s);
  draw.AddLine(P(end,106),P(end,139),U(Violet),3*s);
  int left=Math.Max(m.At,windowStart);float room=X(Math.Min(end,windowStart+span))-X(left)-14*s;
- if(room>26*s)draw.AddText(P(left,room>160*s?101:112)+Pt(7,0),U(White),Fit((Fitted(m)?$"Fit {FitRate(m):0.#}%  ":m.Wait?"~ ":"")+DanceLabel(m).Title,room));
- if(room>160*s)draw.AddText(P(left,123)+Pt(7,0),U(White),Stamp(m.Length)+$"  /  {PreviewCurve().Value(m.At):0.#}%");
+ float titleRoom=room;
+ if(IsTrimmed(m)){
+ // Keep a visible edge even when zoom or clipping leaves no room for text.
+ float edge=Math.Min(4*s,room+14*s);
+ draw.AddRectFilled(P(left,106),P(left,140)+new V(edge,0),RawU(Amber),edge*.5f);
+ if(room>160*s){
+ float badge=ImGui.CalcTextSize("Trimmed").X+12*s;
+ titleRoom-=badge+6*s;
+ var origin=P(left,102)+new V(7*s+room-badge,0);
+ draw.AddRectFilled(origin,origin+new V(badge,20*s),RawU(Amber),4*s);
+ draw.AddText(origin+Pt(6,0),RawU(Ink),"Trimmed");
+ }
+ if(timelineHover&&y>=99&&y<149&&now>=m.At&&now<end)ImGui.SetTooltip(TrimSummary(m.Range));
+ }
+ if(titleRoom>26*s)draw.AddText(P(left,room>160*s?101:112)+Pt(7,0),U(White),Fit((Fitted(m)?$"Fit {FitRate(m):0.#}%  ":m.Wait?"~ ":"")+DanceLabel(m).Title,titleRoom));
+ if(room>160*s)draw.AddText(P(left,123)+Pt(7,0),U(White),Fit(Stamp(m.Length)+$"  /  {PreviewCurve().Value(m.At):0.#}%",room));
  }
  if(showCueLane)draw.AddRectFilled(p+Pt(0,cueY),p+new V(width,(cueY+34)*s),U(0x242438),4*s);
  if(showCueLane&&work.Stage.Length==0)draw.AddText(p+Pt(8,cueY+6),U(Muted),reviewOnly?"Cues":"Cues   /   Click to add chat or an emote");
@@ -7149,13 +7177,23 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(count==0)Tint("No matching dances with an assigned emote.");
  }finally{ImGui.EndPopup();}
  }
- void InspectBlock(){
- var m=work.Moves[chosen];int estimate=m.LoopMs;
+ int DanceEstimate(Move m){
+ int estimate=m.LoopMs;
  if(estimate==0&&!string.IsNullOrEmpty(m.SourceKey)&&scan==null){
  var item=ItemByKey(m.SourceKey);
  if(item!=null)estimate=LoopMillis(Measure(item.Source.File,links.GetValueOrDefault(item.Key)?.Seconds??0));
  }
+ return estimate;
+ }
+ static bool IsTrimmed(Move m)=>m.Range is {} range&&(range.InMs!=0||range.OutMs!=m.LoopMs);
+ static string TrimSummary(DanceRange range)=>$"Trimmed   /   {Stamp(range.InMs)} to {Stamp(range.OutMs)}";
+ void InspectBlock(){
+ var m=work.Moves[chosen];int estimate=DanceEstimate(m);
  Tint($"MOVEMENT   /   {chosen+1:00}",Violet);
+ if(IsTrimmed(m)){
+ string summary=TrimSummary(m.Range);
+ JoinRow(ImGui.CalcTextSize(summary).X/s);Tint(summary,Amber);
+ }
  var (title,variant)=DanceLabel(m);
  Title(Fit(title,W/1.15f),1.15f);Explain(m.Name.Replace("%","%%"));
  Tint(Fit(GameLabel(m.Id)+(variant==""?"":"   /   "+variant),W));
@@ -8668,7 +8706,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  float area=W;
  bool split=area>=855*s;
  float height=Math.Clamp(ImGui.GetContentRegionAvail().Y-6*s,302*s,480*s);
- float picker=split?area-Math.Clamp(area*.39f,340*s,495*s)-ImGui.GetStyle().ItemSpacing.X:0;
+ float picker=split?MathF.Floor((area-ImGui.GetStyle().ItemSpacing.X)/2):0;
  Box("guidedPicker",picker,height,()=>{
  float width=MathF.Floor((W-2*ImGui.GetStyle().ItemSpacing.X)/3);
  for(int i=0;i<3;i++){

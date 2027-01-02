@@ -2,12 +2,12 @@
   "Author": "Cilian",
   "Name": "Motif",
   "InternalName": "Motif",
-  "AssemblyVersion": "0.12.10.0",
+  "AssemblyVersion": "0.12.11.0",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
   "Punchline": "Every movement deserves a soundtrack.",
   "Description": "Choreograph dances, build timed sets and share soundtracks through PlayerSync. Open /motif to get started. Windows only.",
-  "Changelog": "0.12.10.0 Alpha. Guided tour controls stay visible while Motif is busy. Help & Updates explains when you can use them again.",
+  "Changelog": "0.12.11.0 Alpha. Right-click a supported movement to trim it. Trimmed blocks show an amber marker and source times on hover. Guided Movements now gives both panels equal space.",
   "Tags": [
     "music",
     "dance"

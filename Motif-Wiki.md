@@ -1,6 +1,6 @@
 # Motif user guide
 
-**0.12.10 · Alpha · By Cilian**
+**0.12.11 · Alpha · By Cilian**
 
 For a silent shared performance, enable **Watch PlayerSync uploads for this soundtrack** before preparing. The diagnostic report counts matching local upload starts and ends, shows the last reported duration and records local character rebuilds. A cached file may have no upload event. Ask listeners to check Transfers and confirm playback separately.
 
@@ -28,7 +28,7 @@ On Home, expand **Your first set** for a short walkthrough. **Continue editing**
 
 1. Unload Motif and copy your entire profile, including Music and Backups. Use the Alpha feed linked in the official release announcement once available. Disable the Pre-Alpha feed before adding Alpha in Dalamud’s custom plugin repositories. Install or update Motif, then check your sets before saving edits.
 2. For a manual development build, extract the **plugin ZIP** into a dedicated folder. Keep the files together. Add the extracted `Motif.dll` to Dalamud’s development plugin locations and enable the plugin. Avoid loading a second copy from the tester feed.
-3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.12.10. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
+3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.12.11. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
 4. Before changing versions, [back up your library](#backup-and-recovery). If you use a manual build, keep the last working folder until you verify the new one.
 
 ### Choose what you need
@@ -254,6 +254,8 @@ On **Motif Sets**, click **Delete** on the card. Check its name and the number o
 ## Editor map
 
 Right-click a song on the editable timeline or its row in the Music tab running order to trim that occurrence. The original audio file stays unchanged. Use **+ Cue** beside **+ Wardrobe** to add a timed command. Hover over a colored cue marker to read the full command, click the marker to edit it or drag it to change its time. Click the text beside a marker to add a separate cue there. Turn off **Snap** for closely spaced cues.
+
+Right-click a supported movement block and choose **Trim dance** to edit its source range. A shortened range shows an amber edge and, when space allows, a **Trimmed** label. Hover over the block or select it to see the source start and end times. Changing the timeline duration alone leaves the source range alone.
 
 Right-click a movement block to copy, paste, duplicate, replace or remove it. Choose **Remove block** to delete it. Undo restores it. **Replace dance** and **Paste dance here** keep the block start, duration and expressions, reset the source range and use fixed duration. The clipboard holds one dance during this session. Undo with Ctrl+Z and redo with Ctrl+Y or Ctrl+Shift+Z when the editor has focus. Under **More**, hide the empty chat cue lane to save space. Show it again to add the first cue.
 
@@ -937,6 +939,8 @@ Open **About Motif** below Settings to check the installed version, read the cre
 With thanks to Yuuki S., Sebastriel S., and anyone who has ever heard a song and been unable to stop themselves from moving.
 
 ## Release notes
+
+**0.12.11 Alpha** adds **Trim dance** to the movement menu, marks trimmed ranges on the timeline and gives the library and selected movement equal space in the guided editor.
 
 **0.12.10 Alpha** keeps guided tour controls visible and explains why they are disabled while Motif is busy.
 

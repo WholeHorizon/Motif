@@ -212,4 +212,22 @@ Soundtrack checks passed. All four hashes, manifest and assembly versions, embed
 
 Plugin SHA-256 08563465ad943506e145f0b1b6409cfcd6f54c7f23431f34e0a0f9ff5af20555. Source SHA-256 f9816b5053c5ff9e98f5339832a61cb026598be92b8106299b55abd2148682b8.
 
-Local candidate only. Alpha remains on 0.12.9.0. The [in-game Guided tours check](../../Motif-In-Game-Acceptance.md#guided-tours) is pending.
+Local candidate only. Alpha remains on 0.12.9.0. The [in-game Guided tours check](../../Motif-In-Game-Acceptance.md) is pending.
+
+## 0.12.11.0 Alpha candidate | 2 January 2027
+
+Clean Windows checkout e55b948 using cached dependencies. The new right-click test initially failed because the menu had no Trim dance entry. It now covers cancel, apply, saved source times, clearing, undo, an unsupported emote and the guided panel split. The first package check rejected a checklist fragment in the previous record. The file link and full rerun passed.
+
+| Suite | Passed | Lines | Branches |
+| --- | --- | --- | --- |
+| Windows integration | 920 | 8076/8076 | 12036/12036 |
+| Timing | 32 | 53/53 | 74/74 |
+| Relay | 9/9 functions | 94/94 | 145/145 |
+| Shipping Soundcheck | 22 | Separate execution | Separate execution |
+| Repository and policy | 26 | Separate execution | Separate execution |
+
+Soundtrack checks passed. Verified four hashes, assembly and manifest versions, embedded source and 128 matching inputs. The source ZIP rebuilt and passed the 432,000-frame cue simulation, 22 shipping scenarios and 26 repository checks.
+
+Plugin SHA-256 08092345c454e051677847626b4bf6f9717cbaa1daf43303aa4bccc9e64ec95e. Source SHA-256 062e48b6a9a82b9402eab67ce34ec8a83f4f39500a6f8b4f7cea0d05985e6141.
+
+Local candidate only. Alpha remains on 0.12.10.0. Check timeline readability and local playback against the [in-game checklist](../../Motif-In-Game-Acceptance.md).

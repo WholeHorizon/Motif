@@ -16,7 +16,7 @@ Set-MotifWidgetHook 'ImGui.BeginPopup("Schedule a set###schedule")' 'BeginSchedu
 Set-MotifWidgetHook 'ImGui.SmallButton(' 'ObserveSmall(' 6
 Set-MotifWidgetHook 'ImGui.Button(' 'ObserveButton(' 28
 Set-MotifWidgetHook 'ImGui.BeginCombo(' 'ObserveCombo(' 22
-Set-MotifWidgetHook 'ImGui.Selectable(' 'ObserveChoice(' 49
+Set-MotifWidgetHook 'ImGui.Selectable(' 'ObserveChoice(' 50
 Set-MotifWidgetHook 'ImGui.CollapsingHeader(' 'ObserveHeader(' 16
 Set-MotifWidgetHook 'bool draw=ImGui.Begin("Motif   /   Audience' 'bool draw=ObserveMini("Motif   /   Audience'
 Set-MotifWidgetHook 'bool draw=ImGui.Begin(playlistSound!=null?' 'bool draw=ObserveMini(playlistSound!=null?'

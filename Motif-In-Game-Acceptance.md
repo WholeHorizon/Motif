@@ -1,4 +1,4 @@
-# Motif 0.12.10 Alpha | In-game acceptance
+# Motif 0.12.11 Alpha | In-game acceptance
 
 ## Beta readiness
 
@@ -15,6 +15,13 @@ Use a disposable profile for upgrade and recovery. Record the exact build on bot
 | Diagnostic handoff | Leave a preview open, cause a new event, copy, refresh and save | Verify the earlier copy is stable. Cancel a clear, then confirm it and check saved files remain | Pending |
 
 Repeat replacement tests with SFX / Enhanced and BGM / Jingle. Compare Dance Only against the same movements. Include Emote Bypass where available. Treat unexpected loss of data, incorrect audience playback or incomplete restoration as reasons to hold promotion until investigated.
+
+## Trim dance
+
+1. In a disposable set, select one movement and right-click another supported dance. Choose **Trim dance**, change the start and cancel. Confirm both blocks are unchanged.
+2. Apply a shorter range. Compare the preview and local playback with the times shown on hover and in the movement panel. Reopen through both entry points and check the same times after saving and reopening the set.
+3. Zoom out, scroll through a clipped block and resize the studio. Check the amber marker, label clearance, equal columns and stacked layout. Check that unsupported emotes explain why trimming is unavailable.
+4. Clear the range, undo and redo. Check the marker follows the saved range and the next dance still starts as expected.
 
 ## Guided tours
 

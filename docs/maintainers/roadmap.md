@@ -6,7 +6,11 @@ Baseline v0.12.0.10 · 30 December 2026 · [Audit](README.md) · [Evidence](veri
 
 Working notes for the release author. Live observations are tracked separately from automated checks.
 
-### 0.12.10 | Alpha candidate
+### 0.12.11 | Alpha candidate
+
+- **Dance editing.** Timeline and inspector use the same source duration lookup and trim editor. Markers follow the stored range through edits and undo without adding fields to saved sets. Guided movement panels share available width and stack on small windows.
+
+### 0.12.10 | Alpha
 
 - **Guided tours.** Keep the existing activity checks and show disabled controls with an explanation. Regression coverage checks that clicks preserve saved progress and Home preferences while the changelog remains usable.
 

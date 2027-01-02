@@ -834,12 +834,33 @@ public static unsafe void Journey(string root,string mode,string dll){
  Hit(swap,"Replace dance");q.swapFind="zzzz";Frame(swap);q.swapFind="";Frame(swap);Hit(swap,"DanceOne");
  Check(q.work.Moves[0].SourceKey=="d1","replacement");q.chosen=0;q.copiedMovement=r.Moves[1];
  Hit(q.InspectBlock,"Paste over dance");Check(q.work.Moves[0].Id==103);return;}
- if(mode=="coverageRightClick"){
+ if(mode is "coverageRightClick" or "timelineTrim"){
  p.OpenSet(r);p.snapSet=false;p.zoomSet=1;p.windowStart=0;
  var pt=V.Zero;int x=1500,y=111;
  Action lane=()=>{pt=ImGui.GetCursorScreenPos()+new V((p.W-2*p.s)*x/10000f,y*p.s);p.SetTimeline();};
  void Right(Action draw){
  Frame(draw);Frame(draw,pt);io.AddMouseButtonEvent(1,true);Frame(draw,pt);io.AddMouseButtonEvent(1,false);Frame(draw,pt);Frame(draw);}
+ if(mode=="timelineTrim"){
+ p.chosen=0;x=3500;Right(lane);Hit(lane,"Trim dance");
+ Check(p.chosen==1&&p.danceStart==0&&p.danceEnd==2000,"use pointed loop");
+ p.danceStart=200;p.danceEnd=1100;Hit(lane,"Cancel");Check(p.work==r,"cancel kept draft");
+ Right(lane);Hit(lane,"Trim dance");p.danceStart=200;p.danceEnd=1100;
+ Hit(lane,"check:Match one pass");Hit(lane,"Apply range");
+ Check(p.work.Moves[1].Range==new DanceRange(200,1100)&&p.work.Moves[1].Length==2000&&p.work.Moves[0]==r.Moves[0],"trim pointed block only");
+ var trimmed=p.work.Moves[1];
+ Check(IsTrimmed(trimmed)&&!IsTrimmed(trimmed with{Range=new(0,2000)})&&IsTrimmed(trimmed with{Range=new(0,1100)}),"source edit only");
+ Check(TrimSummary(trimmed.Range)=="Trimmed   /   00:00.200 to 00:01.100");
+ foreach(var pos in new[]{(3500,111),(100,111),(6500,111),(3500,60),(3500,160)}){
+ (x,y)=pos;Frame(lane);Frame(lane,pt);}
+ y=111;
+ width=620;Frame(lane);Frame(p.GuidedPicker);width=1600;Frame(p.GuidedPicker);Frame(p.GuidedPicker);
+ Check(widgets.Any(w=>w.Name.StartsWith("Split block")&&Math.Abs(w.Center.X-width/2-80)<45),"balanced movement panels");
+ x=3500;Right(lane);Hit(lane,"Trim dance");Check(p.danceStart==200&&p.danceEnd==1100,"reopen saved range");
+ Hit(lane,"Clear range");Check(p.work.Moves[1].Range==null,"clear trim");
+ p.Travel(false);Check(p.work.Moves[1].Range!=null,"undo clear");
+ x=7500;Right(lane);Check(!widgets.Any(w=>w.Name=="Trim dance"),"unsupported dance");
+ Hit(lane,"Copy dance");Check(p.copiedMovement.Id==42);
+ return;}
  x=100;Right(lane);x=9000;Right(lane);
  p.chosen=1;x=1500;Right(lane);Check(p.work==r&&p.chosen==0,"right click selects without deleting");Hit(lane,"Remove block");Check(p.work.Moves.SequenceEqual(r.Moves.Skip(1)),"remove pointed movement");
  p.Travel(false);Check(p.work==r,"undo right-click removal");

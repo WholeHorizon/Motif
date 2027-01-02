@@ -48,7 +48,7 @@ code{font: .94em Consolas,monospace;color:#a8eee1;background:#272a36;padding:2px
 <a href="#about-motif"><small>22</small>About Motif</a>
 <a href="#release-notes"><small>23</small>Release notes</a></nav></aside>
 <main><div id="none" hidden>No matching chapters. Try a shorter phrase or clear the search.</div><section id="guide"><h1 id="motif-user-guide">Motif user guide</h1>
-<p><strong>0.12.10 · Alpha · By Cilian</strong></p>
+<p><strong>0.12.11 · Alpha · By Cilian</strong></p>
 <p>For a silent shared performance, enable <strong>Watch PlayerSync uploads for this soundtrack</strong> before preparing. The diagnostic report counts matching local upload starts and ends, shows the last reported duration and records local character rebuilds. A cached file may have no upload event. Ask listeners to check Transfers and confirm playback separately.</p>
 <p>Under <strong>Settings &gt; Appearance</strong>, mix Harmony (full sidebar), Studio (compact navigation and timeline preview) or Gallery (top navigation and set covers) with any of ten colour themes. Toggle Light mode or Compact spacing independently. Studio here changes the workspace, leaving Guided and Studio editing choices alone. The Sebastriel theme keeps the warm colours of Golden Hour. For deep hunter green, select Inara Edition with Light mode off. Choose Auto, Top or Sidebar independently under Navigation. Top navigation fits on one row and uses icons with hover labels in narrow windows. The sliders icon beside volume opens loop and shuffle. Use the sidebar arrow to switch between labels and icons. Hover over an icon for its name. The colour dots on Home offer five shortcuts. Restore appearance defaults returns to Harmony and Motif Classic.</p>
 <p>Type <code>/motif</code> to open Studio and type it again to close. During set playback, closing Studio switches to the mini player. Type <code>/motif</code> again to restore Studio. Start with the thing you want to do tonight. If you’re trying the plugin for the first time, you can rehearse a short set using only the included music and two standard emotes.</p>
@@ -104,7 +104,7 @@ code{font: .94em Consolas,monospace;color:#a8eee1;background:#272a36;padding:2px
 <ol>
 <li>Unload Motif and copy your entire profile, including Music and Backups. Use the Alpha feed linked in the official release announcement once available. Disable the Pre-Alpha feed before adding Alpha in Dalamud’s custom plugin repositories. Install or update Motif, then check your sets before saving edits.</li>
 <li>For a manual development build, extract the <strong>plugin ZIP</strong> into a dedicated folder. Keep the files together. Add the extracted <code>Motif.dll</code> to Dalamud’s development plugin locations and enable the plugin. Avoid loading a second copy from the tester feed.</li>
-<li>Open <code>/motif</code>. Check <strong>About Motif</strong> for the installed version. This guide covers 0.12.10. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.</li>
+<li>Open <code>/motif</code>. Check <strong>About Motif</strong> for the installed version. This guide covers 0.12.11. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.</li>
 <li>Before changing versions, <a href="#backup-and-recovery">back up your library</a>. If you use a manual build, keep the last working folder until you verify the new one.</li>
 </ol>
 <h3 id="choose-what-you-need">Choose what you need</h3>
@@ -361,6 +361,7 @@ code{font: .94em Consolas,monospace;color:#a8eee1;background:#272a36;padding:2px
 <p><strong>Example for a live DJ</strong> — Add three movements lasting 16, 32 and 16 seconds. With no gaps the end time is <strong>01:04</strong>. Preview timing, pause at <strong>00:16</strong>, then seek to <strong>00:48</strong> to check your final cue. The DJ’s audio and Motif’s clock run independently. Agree on a count-in with the DJ.</p>
 </section><section><h2 id="editor-map">Editor map</h2>
 <p>Right-click a song on the editable timeline or its row in the Music tab running order to trim that occurrence. The original audio file stays unchanged. Use <strong>+ Cue</strong> beside <strong>+ Wardrobe</strong> to add a timed command. Hover over a colored cue marker to read the full command, click the marker to edit it or drag it to change its time. Click the text beside a marker to add a separate cue there. Turn off <strong>Snap</strong> for closely spaced cues.</p>
+<p>Right-click a supported movement block and choose <strong>Trim dance</strong> to edit its source range. A shortened range shows an amber edge and, when space allows, a <strong>Trimmed</strong> label. Hover over the block or select it to see the source start and end times. Changing the timeline duration alone leaves the source range alone.</p>
 <p>Right-click a movement block to copy, paste, duplicate, replace or remove it. Choose <strong>Remove block</strong> to delete it. Undo restores it. <strong>Replace dance</strong> and <strong>Paste dance here</strong> keep the block start, duration and expressions, reset the source range and use fixed duration. The clipboard holds one dance during this session. Undo with Ctrl+Z and redo with Ctrl+Y or Ctrl+Shift+Z when the editor has focus. Under <strong>More</strong>, hide the empty chat cue lane to save space. Show it again to add the first cue.</p>
 <h3 id="choose-a-layout">Choose a layout</h3>
 <p>Open <strong>Settings &gt; Playback &gt; Motif Sets layout</strong>. Your choice saves automatically for all sets. Return to <strong>Motif Sets</strong> to resume the same draft, playhead, selection and undo history.</p>
@@ -1090,6 +1091,7 @@ code{font: .94em Consolas,monospace;color:#a8eee1;background:#272a36;padding:2px
 <em>Stay Shiny.</em></p>
 <p>With thanks to Yuuki S., Sebastriel S., and anyone who has ever heard a song and been unable to stop themselves from moving.</p>
 </section><section><h2 id="release-notes">Release notes</h2>
+<p><strong>0.12.11 Alpha</strong> adds <strong>Trim dance</strong> to the movement menu, marks trimmed ranges on the timeline and gives the library and selected movement equal space in the guided editor.</p>
 <p><strong>0.12.10 Alpha</strong> keeps guided tour controls visible and explains why they are disabled while Motif is busy.</p>
 <p><strong>0.12.9 Alpha</strong> flags new diagnostic activity, counts older events outside the preview and asks before clearing history. The About page includes Dakota F. and Genavieve D.</p>
 <p><strong>0.12.8 Alpha</strong> preserves unfamiliar settings when moving a profile and checks for conflicting edits before rolling back an interrupted restore.</p>

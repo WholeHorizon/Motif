@@ -249,3 +249,21 @@ Verified four hashes, assembly and manifest versions, embedded source and 128 ma
 Plugin SHA-256 6ad7515dd3d87bd2cbe309286eca94afb1cfc6899947791da4222e2c44cf0c41. Source SHA-256 01143211b0e4e1496cf1c5a6a62a55a2a035157a6314e9702a954c0cfb8eb08b.
 
 Local candidate only. Alpha remains on 0.12.11.0. Verify live preview switching, restoration and variation reuse with the [in-game checklist](../../Motif-In-Game-Acceptance.md).
+
+## 0.12.13.0 Alpha candidate | 2 January 2027
+
+Clean Windows checkout aaea597 using cached dependencies. The packaged reader measured 163 seconds for a paired animation previously reported as 8 seconds. Three single-animation variants retained 163.267 seconds. Regression coverage uses synthetic bytes and includes a shorter body animation and preserved manual timing.
+
+| Suite | Passed | Lines | Branches |
+| --- | --- | --- | --- |
+| Windows integration | 923 | 8168/8168 | 12130/12130 |
+| Timing | 32 | 53/53 | 74/74 |
+| Relay | 9/9 functions | 94/94 | 145/145 |
+| Shipping Soundcheck | 22 | Separate execution | Separate execution |
+| Repository and policy | 26 | Separate execution | Separate execution |
+
+Verified four hashes, assembly and manifest versions, embedded source and 128 matching inputs. The extracted source rebuilt and passed the cue simulation, 22 Soundcheck scenarios and 26 repository checks.
+
+Plugin SHA-256 816cb994fc2677d11d546f0c091d803f0cf215be24190911885a7b7718e9e84a. Source SHA-256 3f5f43c2f94a3190fb808513070b384daad2bf2f2acaa52e6fd0eabf9046e015.
+
+Local candidate only. Alpha remains on 0.12.12.0. Confirm timing in XIV using the [in-game checklist](../../Motif-In-Game-Acceptance.md).

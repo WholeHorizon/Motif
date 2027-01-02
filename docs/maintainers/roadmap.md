@@ -6,7 +6,11 @@ Baseline v0.12.0.10 · 30 December 2026 · [Audit](README.md) · [Evidence](veri
 
 Working notes for the release author. Live observations are tracked separately from automated checks.
 
-### 0.12.12 | Alpha candidate
+### 0.12.13 | Alpha candidate
+
+- **Movement duration.** The PAP reader checks the character bone map and encoded transform count when multiple animations share a file. A shorter body loop can win over a longer accessory. Saved timing overrides remain authoritative.
+
+### 0.12.12 | Alpha
 
 - **Dance variations.** Named source ranges live in profile preferences and use the existing backup and recovery path. Failed writes restore the previous list. Applied ranges remain independent of later library deletions.
 - **Trim controls.** A shared scrubber supports editing before preview and fine adjustments on a 30 Hz grid. Live comparison keeps the draft intact and retains measured duration for the open editor.

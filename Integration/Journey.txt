@@ -1627,6 +1627,38 @@ public static unsafe void Journey(string root,string mode,string dll){
  Check(p.expressionOffset==700&&widgets.Any(w=>w.Name=="At start"),"edit");
  p.chosen=-1;Frame(line);
  return;}
+ if(mode=="pairedPapDuration"){
+ // Synthetic PAP with two Havok animation types. Auxiliary and body order need not match PAP names.
+ var bytes=new byte[512];"pap "u8.CopyTo(bytes);bytes[8]=2;
+ "hkaSplineCompressedAnimation"u8.CopyTo(bytes.AsSpan(106));
+ "hkaPredictiveCompressedAnimation"u8.CopyTo(bytes.AsSpan(150));
+ new byte[]{8,72,142,255,4,6}.CopyTo(bytes,190);
+ BitConverter.GetBytes(8f).CopyTo(bytes,196);bytes[200]=12;
+ int cursor=210;bytes[cursor++]=208;bytes[cursor++]=1;bytes[cursor++]=8;
+ for(int bone=1;bone<=104;bone++){
+ bytes[cursor++]=(byte)(bone*2%128+(bone>=64?128:0));
+ if(bone>=64)bytes[cursor++]=1;
+ }
+ new byte[]{8,74,142,223,0,10}.CopyTo(bytes,cursor);
+ BitConverter.GetBytes(163f).CopyTo(bytes,cursor+6);bytes[cursor+10]=208;bytes[cursor+11]=1;
+ string file=Path.Combine(root,"paired.pap");File.WriteAllBytes(file,bytes);
+ Check(Engine.Duration(file)==163,"body duration instead of auxiliary");
+ var item=new LibraryItem("paired",new Dance("Pair",file,0,"Setup","Base","loop","",true),"Pair","Pack");
+ p.links[item.Key]=new(216,"",17,false);p.PickMovement(item);
+ Check(p.detectedLoop==163&&p.loopTime==17,"retain manual timing");
+ BitConverter.GetBytes(4f).CopyTo(bytes,cursor+6);
+ Check(Engine.ReadLoopSeconds(bytes)==4,"shorter body wins too");
+ bytes[8]=1;Check(Engine.ReadLoopSeconds(bytes)==8);bytes[8]=2;
+ bytes[cursor+1]=72;Check(Engine.ReadLoopSeconds(bytes)==4);
+ bytes[cursor+10]=206;Check(Engine.ReadLoopSeconds(bytes)==8);
+ bytes[cursor+1]=74;Check(Engine.ReadLoopSeconds(bytes)==8);
+ bytes[cursor+1]=76;Check(Engine.ReadLoopSeconds(bytes)==8);bytes[cursor+1]=74;
+ bytes[cursor+10]=208;bytes[213]=14;Check(Engine.ReadLoopSeconds(bytes)==8);bytes[213]=2;
+ Check(Engine.ReadLoopSeconds(bytes.AsSpan(0,cursor+10))==8);
+ bytes[210]=12;Check(Engine.ReadLoopSeconds(bytes)==8);
+ bytes[210]=208;bytes[230]=128;Check(Engine.ReadLoopSeconds(bytes)==8);
+ bytes[230]=36;bytes[190]=0;bytes[8]=1;Check(Engine.ReadLoopSeconds(bytes)==0);
+ return;}
  if(mode=="quickDuration"){
  GameDouble game=new(){Gold=true};testGame=&game;
  try{

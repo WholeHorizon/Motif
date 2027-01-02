@@ -1,4 +1,4 @@
-# Motif 0.12.12 Alpha | In-game acceptance
+# Motif 0.12.13 Alpha | In-game acceptance
 
 ## Beta readiness
 
@@ -15,6 +15,10 @@ Use a disposable profile for upgrade and recovery. Record the exact build on bot
 | Diagnostic handoff | Leave a preview open, cause a new event, copy, refresh and save | Verify the earlier copy is stable. Cancel a clear, then confirm it and check saved files remain | Pending |
 
 Repeat replacement tests with SFX / Enhanced and BGM / Jingle. Compare Dance Only against the same movements. Include Emote Bypass where available. Treat unexpected loss of data, incorrect audience playback or incomplete restoration as reasons to hold promotion until investigated.
+
+## Movement duration
+
+Check a paired character and accessory animation. Compare the detected duration with the live loop and a newly inserted block. Verify an existing manual duration remains intact until you choose **Use detected duration** and **Save changes**. Check a single-animation pack for comparison.
 
 ## Dance variations
 

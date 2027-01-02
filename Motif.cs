@@ -30,7 +30,7 @@ using ChatInput=FFXIVClientStructs.FFXIV.Client.System.String.Utf8String;
 #endif
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-[assembly:System.Reflection.AssemblyVersion("0.12.12.0")]
+[assembly:System.Reflection.AssemblyVersion("0.12.13.0")]
 namespace Motif;
 // Scan results describe a file and its targets. Multiple race variants may refer to one physical file.
 // Keep per-user edits in MovementLink so a rescan cannot erase a nickname or explicit ID.
@@ -203,14 +203,32 @@ public static class Engine {
  byte[] b=new byte[Math.Min(16384,f.Length)];f.ReadExactly(b);
  return ReadLoopSeconds(b);
  }
+ // Mixed Havok tagfiles can serialize an accessory before the character.
+ // Match the root bone map immediately before the clip, including its packed
+ // transform count on both sides. A later duration alone is not evidence.
+ static bool BodyBinding(ReadOnlySpan<byte> header,ReadOnlySpan<byte> tracks){
+ ReadOnlySpan<byte> rootMap=[8,2,4,6,8,10,12,14];
+ int map=header.LastIndexOf(rootMap);
+ if(map<2)return false;
+ var count=header.Slice(map-2,2);
+ // Havok stores a positive count with six bits in the first byte.
+ if((count[0]&0x81)!=0x80||!tracks.StartsWith(count))return false;
+ int remaining=((count[0]&126)>>1)+(count[1]<<6);
+ foreach(byte part in header[(map+1)..])if(part<128)remaining--;
+ return remaining==0;
+ }
  public static float ReadLoopSeconds(ReadOnlySpan<byte> data){
  if(!data.StartsWith("pap "u8)||data.Length<80)return 0;
  int end=BinaryPrimitives.ReadInt32LittleEndian(data.Slice(22,4));
  if(end>64&&end<data.Length)data=data[..end];
  int pos=data.IndexOf("hka"u8);
  if(pos<0)return 0;
+ bool multiple=BinaryPrimitives.ReadUInt16LittleEndian(data[8..])>1;
+ float fallback=0;
  for(int i=64;i<data.Length-8;i++){
- if(data[i]!=8||data[i+1]!=72||data[i+2]!=142)continue;
+ if(data[i]!=8||data[i+2]!=142)continue;
+ bool primary=data[i+1]==72;
+ if(!primary&&(!multiple||data[i+1]!=74))continue;
  var header=data[..i];
  int offset=0;
  if(data[i+3]==0&&data[i+4]==2&&header.IndexOf("InterleavedUncompressedAnimation"u8)>=0)offset=5;
@@ -219,9 +237,11 @@ public static class Engine {
  else if(data[i+3]==255&&data[i+4]==4&&data[i+5]==6&&header.IndexOf("hkaSplineCompressedAnimation"u8)>=0)offset=6;
  if(offset==0||i+offset+4>data.Length)continue;
  float duration=BinaryPrimitives.ReadSingleLittleEndian(data.Slice(i+offset,4));
- return duration>=.25f&&duration<=3600?duration:0;
+ float seconds=duration>=.25f&&duration<=3600?duration:0;
+ if(!multiple||BodyBinding(header,data[(i+offset+4)..]))return seconds;
+ if(primary&&fallback==0)fallback=seconds;
  }
- return 0;
+ return fallback;
  } public static int Position(Mix m,long ms)=> (int)(m.Start*1000)+(int)((ms%Math.Max(1L,(long)Math.Round(m.Duration*1000)))%(m.Length-(int)(m.Start*1000)));
 }
 // Start here for Dalamud integration. Tick advances game and playback state. Draw renders the UI.
@@ -2048,6 +2068,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  string settingsTab="Appearance";
  bool announceUpdate,showChangelog;
  static readonly (string Title,string Detail)[] Releases=[
+ ("0.12.13  /   Dance duration","Improved detection for dances bundled with a short secondary animation. Existing timing overrides are preserved."),
  ("0.12.12  /   Dance variations","Save named sections and reuse them across sets. Trim before preview, nudge either edge by 1/30 s and switch between the original loop and your selection."),
  ("0.12.11  /   Trim dance","Right-click a supported movement to trim it. Hover over the amber edge or Trimmed label to check the source times. Guided Movements now gives both panels equal room."),
  ("0.12.10  /   Guided tours","Tour controls stay visible while Motif is busy. Help & Updates explains when you can use them again."),

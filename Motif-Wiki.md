@@ -1,6 +1,6 @@
 # Motif user guide
 
-**0.12.12 · Alpha · By Cilian**
+**0.12.13 · Alpha · By Cilian**
 
 For a silent shared performance, enable **Watch PlayerSync uploads for this soundtrack** before preparing. The diagnostic report counts matching local upload starts and ends, shows the last reported duration and records local character rebuilds. A cached file may have no upload event. Ask listeners to check Transfers and confirm playback separately.
 
@@ -28,7 +28,7 @@ On Home, expand **Your first set** for a short walkthrough. **Continue editing**
 
 1. Unload Motif and copy your entire profile, including Music and Backups. Use the Alpha feed linked in the official release announcement once available. Disable the Pre-Alpha feed before adding Alpha in Dalamud’s custom plugin repositories. Install or update Motif, then check your sets before saving edits.
 2. For a manual development build, extract the **plugin ZIP** into a dedicated folder. Keep the files together. Add the extracted `Motif.dll` to Dalamud’s development plugin locations and enable the plugin. Avoid loading a second copy from the tester feed.
-3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.12.12. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
+3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.12.13. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
 4. Before changing versions, [back up your library](#backup-and-recovery). If you use a manual build, keep the last working folder until you verify the new one.
 
 ### Choose what you need
@@ -156,6 +156,10 @@ An **[Audio]** label means Motif detected sound files or music options. Right-cl
 Choose **Standard emotes** to browse named game emotes by category or search by name, command or ID. In Guided, open **2 Movements**. In Studio, open **+ Movement** or **Music → Dance mods** and choose **Standard emotes** to add one. Your character still needs access to the emote. Active Penumbra replacements still apply. Check the block length when the game provides no duration.
 
 Choose **Mod packs** for installed animations. Start with the game emote name. Motif groups recognized race and intro variants within the same pack, group, option and motion, favoring the loop. Saved mappings and unresolved files stay separate. Turn on **Show file variants** to find a specific file or compare versions with different timing.
+
+### When the loop is too short
+
+A dance file can include a secondary animation with its own duration. If you previously saved a short value, open that entry in Movement Library, choose **Use detected duration**, verify the seconds and choose **Save changes**. You can also enter the loop duration manually. Check a newly inserted block. Existing blocks retain their saved timing, so review their **Animation range** and **Edit timing** separately.
 
 ### When a dance is missing
 
@@ -949,6 +953,8 @@ Open **About Motif** below Settings to check the installed version, read the cre
 With thanks to Yuuki S., Sebastriel S., and anyone who has ever heard a song and been unable to stop themselves from moving.
 
 ## Release notes
+
+**0.12.13 Alpha** improves loop detection for dances packaged with secondary animations.
 
 **0.12.12 Alpha** adds reusable dance variations, pre-preview trimming, separate frame adjustments for In and Out, and live comparison with the original loop.
 

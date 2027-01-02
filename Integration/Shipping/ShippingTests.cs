@@ -181,8 +181,10 @@ static class ShippingTests {
             Expect(snapshot.Contains("Soundcheck: "+outcome),label+" missing outcome");
         }
         if(scenario=="timeout"){
+            int retained=((Queue<string>)Get(p,"history")).Count;
             for(int i=0;i<300;i++)Call("Diagnostic","Fixture","Event "+i,false,null);
             string after=(string)plugin.GetMethod("SupportReport",Flags).Invoke(p,null);
+            Expect(after.Contains($"Earlier events no longer in history: {retained+50}"+Environment.NewLine),label+" rollover count");
             Expect(after.Contains("First issue: Soundcheck timeout")&&after.Contains("Host #1000 ")&&
                 !after.Contains("Fixture | Event 0")&&after.Contains("Recent events (250/250)"),label+" early failure lost");
         }

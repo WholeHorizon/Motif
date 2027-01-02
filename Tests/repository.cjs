@@ -81,8 +81,8 @@ test('distribution plans isolate the Alpha and tester feeds without building', t
   };
   const old={InternalName:'Motif',AssemblyVersion:'0.7.4.7',
     IconUrl:'https://raw.githubusercontent.com/WholeHorizon/Motif-PreAlpha/main/icon.png'};
-  const base='https://github.com/WholeHorizon/Motif/releases/download/v0.12.8.0';
-  const candidate={...old,AssemblyVersion:'0.12.8.0',Changelog:'0.12.8.0 Alpha',IconUrl:'https://raw.githubusercontent.com/WholeHorizon/Motif/2c8a90790b4b3d03c47838ac95009f2e091f1ff1/icon.png'};
+  const base='https://github.com/WholeHorizon/Motif/releases/download/v0.12.9.0';
+  const candidate={...old,AssemblyVersion:'0.12.9.0',Changelog:'0.12.9.0 Alpha',IconUrl:'https://raw.githubusercontent.com/WholeHorizon/Motif/2c8a90790b4b3d03c47838ac95009f2e091f1ff1/icon.png'};
   const alpha=['-Channel','Alpha'];
   const preview=plan(old);
   assert.equal(preview.status,0,preview.stderr);
@@ -98,7 +98,7 @@ test('distribution plans isolate the Alpha and tester feeds without building', t
   const [feed]=JSON.parse(result.stdout);
   assert.equal(feed.RepoUrl,'https://github.com/WholeHorizon/Motif');
   for(const op of ['Install','Update','Testing'])
-    assert.equal(feed['DownloadLink'+op],base+'/Motif-0.12.8.0.zip');
+    assert.equal(feed['DownloadLink'+op],base+'/Motif-0.12.9.0.zip');
   assert.equal(fs.existsSync(path.join(dir,'dist')),false);
 });
 
@@ -202,4 +202,14 @@ test('smoke runner compiles a separate fixture and integration rewrites only wid
   assert.doesNotMatch(read('check.ps1'),/\.Replace\(|scriptblock/i);
   assert.equal(read('integration-tests.ps1').match(/\.Replace\(/gi)?.length,1);
   assert.doesNotMatch(read('build.ps1'),/MOTIF_INTEGRATION/);
+});
+
+test('Alpha guide, checklist and diagnostic controls agree with this build',()=>{
+  const version=JSON.parse(read('Motif.json')).AssemblyVersion.split('.').slice(0,3).join('.');
+  assert.ok(read('Motif-In-Game-Acceptance.md').startsWith('# Motif '+version+' Alpha'));
+  assert.ok(read('README.md').startsWith('# Motif '+version+' Alpha'));
+  for(const text of [read('Motif.cs'),read('Motif-Wiki.md'),read('Motif-Wiki.html')]){
+    for(const label of ['Refresh preview','Copy diagnostic report','Confirm clear','Keep history','Dakota F.','Genavieve D.'])
+      assert.ok(text.includes(label),label);
+  }
 });

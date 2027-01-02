@@ -1,4 +1,20 @@
-# Motif pre-Alpha | In-game acceptance
+# Motif 0.12.9 Alpha | In-game acceptance
+
+## Beta readiness
+
+Use a disposable profile for upgrade and recovery. Record the exact build on both clients, date, route, playback channel, expected outcome, actual outcome and any diagnostic run and host numbers. Keep the performer and observer results separate. Mark a row passed only after testing it on this candidate. Record blocked cases and failures with steps to reproduce. Leave private identifiers out of shared notes.
+
+| Scenario | Performer check | Independent check | Status |
+| --- | --- | --- | --- |
+| Pack replacements | Soundcheck, start, interrupt and stop | Observer sees each assigned dance, hears music and confirms restoration | Pending |
+| Slot replacements | Repeat with two dances sharing one emote and let the set finish | Observer confirms both transitions, audio and cleanup | Pending |
+| Wardrobe | Start barefoot, equip shoes, protect an occupied slot, override it and restore | Observer sees the intended item and dyes, then bare feet. Check early stop and natural end | Pending |
+| Device loss | Disconnect the test output while paused and muted in separate runs | Check position, reconnect and restart without skipping a song | Pending |
+| Venue session | Repeat several sets, large library changes and preparation cycles over two hours | Compare frame pacing and memory at start and end. Check audience playback and cleanup after the final set | Pending |
+| Upgrade and rollback | Follow the Alpha upgrade rehearsal below on a copy | Reopen restored routines and compare music, cues, settings and bookings | Pending |
+| Diagnostic handoff | Leave a preview open, cause a new event, copy, refresh and save | Verify the earlier copy is stable. Cancel a clear, then confirm it and check saved files remain | Pending |
+
+Repeat replacement tests with SFX / Enhanced and BGM / Jingle. Compare Dance Only against the same movements. Include Emote Bypass where available. Treat unexpected loss of data, incorrect audience playback or incomplete restoration as reasons to hold promotion until investigated.
 
 ## Emote Bypass compatibility
 
@@ -72,7 +88,7 @@ Use a separate test environment. Keep each tester's files private. Run these che
 - [ ] On the working copy, rename a routine, restore the pre-upgrade archive, then reload. Confirm the original name and choreography. Restore the BeforeRestore safety archive and check the rename returns.
 - [ ] On a separate synthetic profile only, leave a draft of assignments.json.tmp or browser.json.tmp before startup. Confirm the warning, preserved draft and appropriate save lock. For assignments, confirm permanent deletion is unavailable. Preserve the draft separately and reload before retesting saves.
 
-## 0.7.4.7 upgrade checks
+## Historical 0.7.4.7 upgrade checks
 
 - [ ] Confirm About displays 0.7.4.7. On a disposable profile, reopen an existing routine and verify the timeline, bookings and music.
 - [ ] Search for /hum in Guided and Studio. Check that the search field stands out at rest and while typing.

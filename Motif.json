@@ -2,12 +2,12 @@
   "Author": "Cilian",
   "Name": "Motif",
   "InternalName": "Motif",
-  "AssemblyVersion": "0.12.8.0",
+  "AssemblyVersion": "0.12.9.0",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
   "Punchline": "Every movement deserves a soundtrack.",
   "Description": "Choreograph dances, build timed sets and share soundtracks through PlayerSync. Open /motif to get started. Windows only.",
-  "Changelog": "0.12.8.0 Alpha. Portable restores retain unfamiliar preference fields and handle mixed path separators. Recovery checks for conflicting edits and damaged rollback copies before changing files.",
+  "Changelog": "0.12.9.0 Alpha. Diagnostics flags newer activity and shows how many older events have rolled off. Clear history now asks for confirmation. Updated About credits.",
   "Tags": [
     "music",
     "dance"

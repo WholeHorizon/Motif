@@ -6,7 +6,14 @@ Baseline v0.12.0.10 · 30 December 2026 · [Audit](README.md) · [Evidence](veri
 
 Working notes for the release author. Live observations are tracked separately from automated checks.
 
-### 0.12.8 | Development
+### 0.12.9 | Alpha candidate
+
+- **Diagnostic previews.** New activity is flagged even when the event count stays at 250 or only host evidence changes. Reports count older events that have rolled off. Copy and Save preserve the displayed snapshot.
+- **History protection.** Clearing both host summaries and recent events takes confirmation. Refreshing the preview cancels the pending clear.
+- **Release checks.** Both compiled Soundcheck routes verify the rollover count. The [Beta checklist](../../Motif-In-Game-Acceptance.md) records live observations separately from automated results.
+- **Credits.** Added Dakota F. and Genavieve D. to About.
+
+### 0.12.8 | Alpha live testing
 
 - **Profile migration.** Preserve unfamiliar browser.json settings through loading, saving and portable restores. Remap music paths with either slash style and ignore null entries in legacy favorites and removed lists.
 - **Recovery.** Check all affected files before beginning rollback and recheck each before changing it. New journals record checksums for original copies. Older journals remain readable, without that extra integrity check.

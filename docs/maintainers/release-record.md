@@ -177,3 +177,21 @@ Soundtrack checks passed with zero compiler warnings. All four hashes, archive v
 Plugin SHA-256 560d1affd13eaf37d60f8e5f661397655fc4a1544006d8386cc672264d3d0358. Source SHA-256 554559dca209534d6e57f87150bac87f80edaff84d19260e4a27d049f713eadc.
 
 Alpha remains on 0.12.7.0. Verify upgrade and portable restore in a separate XIV test profile before Beta.
+
+## 0.12.9.0 Alpha candidate | 2 January 2027
+
+Clean Windows checkout e046f04 on stabilization/0.12.9, offline with cached dependencies. No failures or skipped tests.
+
+| Suite | Passed | Lines | Branches |
+| --- | --- | --- | --- |
+| Windows integration | 919 | 8044/8044 | 12010/12010 |
+| Timing | 32 | 53/53 | 74/74 |
+| Relay | 9/9 functions | 94/94 | 145/145 |
+| Shipping Soundcheck | 22 | Separate execution | Separate execution |
+| Repository and policy | 26 | Separate execution | Separate execution |
+
+Soundtrack checks passed. All four hashes, manifest and assembly versions, embedded source and 128 inputs matched. The extracted source rebuilt and passed the 432,000-frame cue simulation with zero measured allocations, all 22 shipping scenarios and 26 repository checks.
+
+Plugin SHA-256 d4962b4d928c210291fbe608172687776552c5b6645c4c8504bdca4bb3aa6b42. Source SHA-256 1264281c6d2c8939575e0c6c32e91af646c57da9081c2dbac46b4ec66046e1d4.
+
+Local candidate only. Alpha remains on 0.12.8.0. Hold Beta while all seven [live checks](../../Motif-In-Game-Acceptance.md) await results on this candidate.

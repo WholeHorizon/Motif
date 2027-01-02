@@ -324,7 +324,11 @@ public static unsafe void Journey(string root,string mode,string dll){
  string both=p.SupportReport();Check(both.Contains("Host #109 ")&&both.Contains("Host #216 "));
  p.BeginReportRun();p.HostRequest(174,"native",true);
  string recent=p.SupportReport();Check(recent.Contains("Host #174 ")&&recent.Contains("Host #109 ")&&!recent.Contains("Host #216 "));
- Hit(p.Diagnostics,"Clear history");Check(!p.reportPreview.Contains("Host #")&&p.currentHosts==null&&p.previousHosts==null);
+ Check(p.PreviewStale);Hit(p.Diagnostics,"Refresh preview");Check(!p.PreviewStale);
+ p.HostRequest(174,"native",true);Check(p.PreviewStale,"host-only update");
+ Hit(p.Diagnostics,"Clear history");Check(p.confirmClear&&p.currentHosts!=null);
+ Hit(p.Diagnostics,"Keep history");Check(!p.confirmClear&&p.previousHosts!=null);
+ Hit(p.Diagnostics,"Clear history");Hit(p.Diagnostics,"Confirm clear");Check(!p.reportPreview.Contains("Host #")&&p.currentHosts==null&&p.previousHosts==null);
  return;}
  if(mode=="diagnostics"){
  const string secret="private-token-6438";
@@ -336,7 +340,8 @@ public static unsafe void Journey(string root,string mode,string dll){
  Hit(p.Diagnostics,"Diagnostics");Check(p.reportPreview.Contains("Wardrobe")&&!p.reportPreview.Contains(secret));
  Hit(p.Diagnostics,"check:Detailed cue");Check(p.detailedEvents);
  var plan=TestRun();p.AttachTrace(plan,0);plan.Step(0,0,10,_=>false);plan.Step(300,0,310,_=>false);
- Check(!p.reportPreview.Contains("retry"),"preview must remain stable");
+ Check(p.PreviewStale&&!p.reportPreview.Contains("retry"),"preview must remain stable");
+ Hit(p.Diagnostics,"Copy diagnostic");Check(p.copiedCode==p.reportPreview&&!p.copiedCode.Contains("retry"));
  Hit(p.Diagnostics,"Refresh preview");Check(p.reportPreview.Contains("retry")&&p.reportPreview.Contains("idleMs=")&&p.reportPreview.Contains("limitMs=")&&p.reportPreview.Contains("WARN")&&!p.reportPreview.Contains(root));
  Hit(p.Diagnostics,"Copy diagnostic");Check(p.copiedCode==p.reportPreview);
  Hit(p.Diagnostics,"Save report");var file=Directory.GetFiles(Path.GetDirectoryName(p.prefsPath),"Motif-report-*.txt").Single();
@@ -346,7 +351,10 @@ public static unsafe void Journey(string root,string mode,string dll){
  Check(p.history.Count==ReportLimit&&p.history.Peek().EndsWith("Item 2"));
  Hit(p.Diagnostics,"Refresh preview");
  Check(p.reportPreview.Contains("Host #216")&&p.reportPreview.Contains("First issue: declined")&&!p.reportPreview.Contains(secret),"lost early host failure after 251 events");
- Hit(p.Diagnostics,"Clear history");Check(p.history.Count==0&&!p.reportPreview.Contains("Item ")&&File.Exists(file));
+ Check(p.reportPreview.Contains("Earlier events no longer in history: "+p.eventsDropped)&&p.eventsDropped>0);
+ p.Diagnostic("Test","After rollover");Check(p.PreviewStale);
+ Hit(p.Diagnostics,"Clear history");Hit(p.Diagnostics,"Refresh preview");Check(!p.confirmClear&&p.history.Count==ReportLimit);
+ Hit(p.Diagnostics,"Clear history");Hit(p.Diagnostics,"Confirm clear");Check(!p.PreviewStale&&p.eventsDropped==0&&p.history.Count==0&&!p.reportPreview.Contains("Item ")&&File.Exists(file));
  Hit(p.Diagnostics,"Close diagnostics");Check(p.reportPreview.Length==0);
  var bad=(IPluginLog)ServiceDouble.Make(typeof(IPluginLog),(method,args)=>throw new IOException(secret));
  using var q=WithServices(Path.Combine(root,"report"),new(),null,(method,args)=>{
@@ -3210,6 +3218,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.prefs.Removed.Add(a);p.StartQueue(pl);Action manage=()=>{ImGui.SetNextItemOpen(true);p.ManageRemoved();};
  Frame(manage);Check(!widgets.Any(x=>x.Name=="Delete copy")&&File.Exists(a));return;}
  if(mode=="pageFallback"){
+ Check(AboutThanks.SequenceEqual(new[]{"Yuuki S.","Sebastriel S.","Dakota F.","Genavieve D."}),"About acknowledgements");
  p.page=13;p.message="100%";Hit(p.Content,"small:x");Check(p.message=="");
  Hit(p.AboutPage,"Third-party licenses");Check(p.showNotices);Hit(p.AboutPage,"Hide third-party");Check(!p.showNotices);
  p.prefs.ShowMovementLab=true;Hit(p.Sidebar,"Movement Lab");Check(p.page==9);

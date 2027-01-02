@@ -48,7 +48,7 @@ code{font: .94em Consolas,monospace;color:#a8eee1;background:#272a36;padding:2px
 <a href="#about-motif"><small>22</small>About Motif</a>
 <a href="#release-notes"><small>23</small>Release notes</a></nav></aside>
 <main><div id="none" hidden>No matching chapters. Try a shorter phrase or clear the search.</div><section id="guide"><h1 id="motif-user-guide">Motif user guide</h1>
-<p><strong>0.12.8 · Alpha · By Cilian</strong></p>
+<p><strong>0.12.9 · Alpha · By Cilian</strong></p>
 <p>For a silent shared performance, enable <strong>Watch PlayerSync uploads for this soundtrack</strong> before preparing. The diagnostic report counts matching local upload starts and ends, shows the last reported duration and records local character rebuilds. A cached file may have no upload event. Ask listeners to check Transfers and confirm playback separately.</p>
 <p>Under <strong>Settings &gt; Appearance</strong>, mix Harmony (full sidebar), Studio (compact navigation and timeline preview) or Gallery (top navigation and set covers) with any of ten colour themes. Toggle Light mode or Compact spacing independently. Studio here changes the workspace, leaving Guided and Studio editing choices alone. The Sebastriel theme keeps the warm colours of Golden Hour. For deep hunter green, select Inara Edition with Light mode off. Choose Auto, Top or Sidebar independently under Navigation. Top navigation fits on one row and uses icons with hover labels in narrow windows. The sliders icon beside volume opens loop and shuffle. Use the sidebar arrow to switch between labels and icons. Hover over an icon for its name. The colour dots on Home offer five shortcuts. Restore appearance defaults returns to Harmony and Motif Classic.</p>
 <p>Type <code>/motif</code> to open Studio and type it again to close. During set playback, closing Studio switches to the mini player. Type <code>/motif</code> again to restore Studio. Start with the thing you want to do tonight. If you’re trying the plugin for the first time, you can rehearse a short set using only the included music and two standard emotes.</p>
@@ -104,7 +104,7 @@ code{font: .94em Consolas,monospace;color:#a8eee1;background:#272a36;padding:2px
 <ol>
 <li>Unload Motif and copy your entire profile, including Music and Backups. Use the Alpha feed linked in the official release announcement once available. Disable the Pre-Alpha feed before adding Alpha in Dalamud’s custom plugin repositories. Install or update Motif, then check your sets before saving edits.</li>
 <li>For a manual development build, extract the <strong>plugin ZIP</strong> into a dedicated folder. Keep the files together. Add the extracted <code>Motif.dll</code> to Dalamud’s development plugin locations and enable the plugin. Avoid loading a second copy from the tester feed.</li>
-<li>Open <code>/motif</code>. Check <strong>About Motif</strong> for the installed version. This guide covers 0.12.8. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.</li>
+<li>Open <code>/motif</code>. Check <strong>About Motif</strong> for the installed version. This guide covers 0.12.9. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.</li>
 <li>Before changing versions, <a href="#backup-and-recovery">back up your library</a>. If you use a manual build, keep the last working folder until you verify the new one.</li>
 </ol>
 <h3 id="choose-what-you-need">Choose what you need</h3>
@@ -985,9 +985,10 @@ code{font: .94em Consolas,monospace;color:#a8eee1;background:#272a36;padding:2px
 <li><strong>First issue</strong> preserves the earliest problem for each host, even if a retry succeeds. Read the last cue and confirmation counts to see what happened afterward. A decline followed by a confirmation can indicate a successful retry.</li>
 <li><strong>Soundcheck</strong> and <strong>Individual test</strong> show their latest local results separately. Native and command counts include requests from tests and playback. A dispatched command does not establish that XIV played the dance.</li>
 <li><strong>Upload</strong> reflects local PlayerSync log activity when monitoring was enabled. A cached file can produce no event. An ended attempt cannot establish receipt. Ask a paired observer what they saw and heard.</li>
-<li><strong>Show only hosts with issues</strong> filters the host rows, leaving the recent event list intact. Refresh, copy and save use the displayed snapshot. Turn the filter off to include all hosts.</li>
+<li><strong>Show only hosts with issues</strong> filters the host rows, leaving the recent event list intact. Copy and Save use the displayed snapshot. Turn the filter off to include all hosts.</li>
 </ul>
-<p>The summary survives rollover of the 250 recent events. <strong>Clear history</strong> also removes both run summaries. Reloading Motif ends the session, so save a report first. Motif doesn't upload reports. Chat contents, character and design names, song titles, local paths, room keys and raw Dalamud logs are excluded. <strong>Clear history</strong> clears the in-memory events and refreshes the preview. It leaves files, clipboard contents and Dalamud's own logs alone.</p>
+<p>The report counts earlier events that have rolled off the 250-event history. Both host summaries survive rollover. <strong>New activity</strong> means the preview is behind. Copy and Save use the displayed snapshot. Choose <strong>Refresh preview</strong> to include the latest results. Changing the host filter or detailed logging also refreshes the snapshot.</p>
+<p>Save a report before reloading Motif. Nothing is uploaded automatically. Reports exclude chat contents, character and design names, song titles, local paths, room keys and raw Dalamud logs. Choose <strong>Clear history</strong> and then <strong>Confirm clear</strong> to remove both host summaries and all session events, including new activity since the preview. <strong>Keep history</strong> cancels. Saved reports, the clipboard and Dalamud logs are unchanged.</p>
 <div class="table"><table>
 <thead>
 <tr>
@@ -1088,6 +1089,7 @@ code{font: .94em Consolas,monospace;color:#a8eee1;background:#272a36;padding:2px
 <em>Stay Shiny.</em></p>
 <p>With thanks to Yuuki S., Sebastriel S., and anyone who has ever heard a song and been unable to stop themselves from moving.</p>
 </section><section><h2 id="release-notes">Release notes</h2>
+<p><strong>0.12.9 Alpha</strong> flags new diagnostic activity, counts older events outside the preview and asks before clearing history. The About page includes Dakota F. and Genavieve D.</p>
 <p><strong>0.12.8 Alpha</strong> preserves unfamiliar settings when moving a profile and checks for conflicting edits before rolling back an interrupted restore.</p>
 <p><strong>0.12.7 Alpha</strong> reduces repeated work during long sets and releases unused waveform data when switching sets. Existing cues need no changes.</p>
 <p><strong>0.12.6 Alpha</strong> adds <strong>Equip</strong> for empty Wardrobe slots. You can leave occupied slots alone or allow replacement.</p>

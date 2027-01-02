@@ -30,7 +30,7 @@ using ChatInput=FFXIVClientStructs.FFXIV.Client.System.String.Utf8String;
 #endif
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-[assembly:System.Reflection.AssemblyVersion("0.12.8.0")]
+[assembly:System.Reflection.AssemblyVersion("0.12.9.0")]
 namespace Motif;
 // Scan results describe a file and its targets. Multiple race variants may refer to one physical file.
 // Keep per-user edits in MovementLink so a rescan cannot erase a nickname or explicit ID.
@@ -596,6 +596,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  var rows=currentHosts.Rows;
  if(!rows.TryGetValue(id,out var row))rows[id]=row=new HostEvidence(id);
  update(row);
+ reportRevision++;
  }
  }catch{} // Recording a diagnostic must never change a movement request.
  }
@@ -615,7 +616,14 @@ public sealed partial class Plugin:IDalamudPlugin {
  long runEpoch=Environment.TickCount64,lastEventTime;
  int reportRun;
  string lastEvent="",reportPreview="",reportStatus="";
- bool detailedEvents,showReport,issuesOnly;
+ bool detailedEvents,showReport,issuesOnly,confirmClear;
+ long reportRevision,previewRevision,eventsDropped;
+ bool PreviewStale=>previewRevision!=System.Threading.Interlocked.Read(ref reportRevision);
+ void RefreshReport(){
+ // Capture the revision first so events arriving during rendering cannot go unnoticed.
+ previewRevision=System.Threading.Interlocked.Read(ref reportRevision);
+ reportPreview=SupportReport();reportStatus="";confirmClear=false;
+ }
  void Diagnostic(string area,string result,bool warning=false,int? at=null){
  try{
  long now=Environment.TickCount64;
@@ -624,7 +632,8 @@ public sealed partial class Plugin:IDalamudPlugin {
  if(lastEvent==key&&now-lastEventTime<1000)return;
  lastEvent=key;lastEventTime=now;
  string line=$"Run {reportRun}  +{Stamp((int)Math.Min(int.MaxValue,now-runEpoch))}  set {Stamp(Math.Max(0,at??head))}  {(warning?"WARN":"INFO")}  {key}";
- if(history.Count==ReportLimit)history.Dequeue();
+ if(history.Count==ReportLimit){history.Dequeue();eventsDropped++;}
+ reportRevision++;
  history.Enqueue(line);
  if(warning)setLog?.Warning("Motif | "+line);
  else setLog?.Information("Motif | "+line);
@@ -652,6 +661,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  previousHosts?.Write(text,issuesOnly);
  }
  text.AppendLine($"Recent events ({history.Count}/{ReportLimit}) | elapsed and set times in mm:ss.mmm");
+ if(eventsDropped>0)text.AppendLine($"Earlier events no longer in history: {eventsDropped}");
  foreach(string line in history)text.AppendLine(line);
  }
  return text.ToString();
@@ -661,15 +671,18 @@ public sealed partial class Plugin:IDalamudPlugin {
  }
  void Diagnostics(){
  if(Btn(showReport?"Close diagnostics":"Diagnostics")){
- showReport=!showReport;reportStatus="";reportPreview=showReport?SupportReport():"";
+ showReport=!showReport;
+ if(showReport)RefreshReport();else{reportPreview="";confirmClear=false;}
  }
  FocusItem("diagnostics");
  if(!showReport)return;
- ImGui.TextWrapped("Review hosts from the last two runs with activity, followed by up to 250 recent events. Local checks cannot confirm audience playback. Review the snapshot before sharing. Nothing is uploaded automatically.");
- if(ImGui.Checkbox("Show only hosts with issues",ref issuesOnly)){reportPreview=SupportReport();reportStatus="";}
- ImGui.Checkbox("Detailed cue logging for this session",ref detailedEvents);
+ ImGui.TextWrapped("The preview shows the last two runs with host activity and up to 250 recent events. Ask an observer to confirm playback. Nothing is uploaded automatically.");
+ if(ImGui.Checkbox("Show only hosts with issues",ref issuesOnly))RefreshReport();
+ if(ImGui.Checkbox("Detailed cue logging for this session",ref detailedEvents))RefreshReport();
  Explain("Include extra emote timing on the next run. Refresh after reproducing the issue.");
- if(Btn("Refresh preview")){reportPreview=SupportReport();reportStatus="";}
+ bool stale=PreviewStale;
+ Tint(stale?"New activity. Refresh preview to include it.":"Copy and Save use this preview.",stale?Amber:Mint);
+ if(Btn("Refresh preview"))RefreshReport();
  JoinRow(190);if(Btn("Copy diagnostic report"))ReportAction(()=>CopyText(reportPreview),"Report copied.");
  JoinRow(170);if(Btn("Save report")){
  string name="Motif-report-"+Guid.NewGuid().ToString("N")+".txt";
@@ -679,9 +692,15 @@ public sealed partial class Plugin:IDalamudPlugin {
  file.Write(Encoding.UTF8.GetBytes(reportPreview));
  },"Saved in Motif's plugin configuration folder as "+name);
  }
- JoinRow(140);if(Btn("Clear history")){
- lock(history){history.Clear();currentHosts=previousHosts=null;lastEvent="";}
- reportPreview=SupportReport();reportStatus="History cleared. Previously saved files are unchanged.";
+ if(!confirmClear){
+ JoinRow(140);if(Btn("Clear history")){confirmClear=true;reportStatus="";}
+ }else{
+ ImGui.TextWrapped("Clear all session events and both host summaries, including activity since this preview? Saved reports will stay on disk.");
+ if(Btn("Keep history"))confirmClear=false;
+ JoinRow(170);if(Btn("Confirm clear")){
+ lock(history){history.Clear();currentHosts=previousHosts=null;lastEvent="";eventsDropped=0;reportRevision++;}
+ RefreshReport();reportStatus="History cleared. Previously saved files are unchanged.";
+ }
  }
  ImGui.TextWrapped(reportStatus);
  Box("diagnosticPreview",0,225*s,()=>{ImGui.PushTextWrapPos();ImGui.TextUnformatted(reportPreview);ImGui.PopTextWrapPos();},0x1e1c2b,true);
@@ -2026,6 +2045,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  string settingsTab="Appearance";
  bool announceUpdate,showChangelog;
  static readonly (string Title,string Detail)[] Releases=[
+ ("0.12.9   /   Diagnostic previews","Diagnostics shows when new activity arrives and counts older events that have rolled off. Confirm before clearing history. Updated About credits."),
  ("0.12.8   /   Backup recovery","Portable restores keep unfamiliar preference fields. Recovery checks for conflicting edits and damaged copies before rolling back."),
  ("0.12.7   /   Long sets","Reduced repeated work for Wardrobe and stage cues. Motif releases unused waveform data when switching sets."),
  ("0.12.6   /   Wardrobe Equip","Add an item to an empty slot. Leave occupied slot alone is on by default. Restore individual slot returns an originally empty slot to empty."),
@@ -2979,6 +2999,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  // The mark is drawn directly, so its note heads don't contribute to ImGui layout.
  ImGui.SetCursorScreenPos(new V(p.X,Math.Max(ImGui.GetCursorScreenPos().Y,p.Y+57*s)));
  }
+ static readonly string[] AboutThanks=["Yuuki S.","Sebastriel S.","Dakota F.","Genavieve D."];
  void AboutPage(){
  AboutHeader();
  ImGui.TextWrapped("Meet the people behind Motif and explore the open-source tools that make it possible.");Gap(4);Tint("By Cilian    /    Alpha    "+PluginVersion,Mint);
@@ -2988,7 +3009,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  try{Title("Inspired by Inara M.",1.25f);}finally{ImGui.PopStyleColor();}
  Gap(3);Tint("Stay Shiny.",Mint);
  Gap(18);Tint("WITH THANKS TO",Mint);FocusItem("credits");Gap(5);
- Text("Yuuki S.");Text("Sebastriel S.");Gap(6);
+ foreach(var person in AboutThanks)Text(person);
+ Gap(6);
  ImGui.TextWrapped("Anyone who has ever heard a song and been unable to stop themselves from moving.");
  Gap(16);ImGui.Separator();Gap(8);
  if(Btn(showNotices?"Hide third-party licenses":"Third-party licenses"))showNotices=!showNotices;FocusItem("licenses");

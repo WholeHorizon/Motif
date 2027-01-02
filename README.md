@@ -1,4 +1,4 @@
-# Motif 0.12.8 Alpha
+# Motif 0.12.9 Alpha
 
 [![Plugin downloads](.github/downloads.svg)](DOWNLOADS.md)
 
@@ -19,6 +19,10 @@ Motif is a Dalamud plugin for Final Fantasy XIV. Build a dance around one song, 
 2. Install Motif from the plugin installer and type /motif in chat. Choose **Tour this page** for help anywhere in the studio.
 3. Scan your dances in **Movement Library**, then choose **+ Create → Quick Motif Set**. Pick a soundtrack or a live DJ and save your set.
 4. Open **Run Set** to rehearse privately or use **Soundcheck** to preload dances for your audience. Review outgoing chat and emote cues before enabling them for a performance.
+
+## Testing a performance
+
+Use the [two-client checklist](Motif-In-Game-Acceptance.md) with a paired observer. After a problem, open **Settings > Support > Diagnostics** before reloading Motif. Choose **Refresh preview**, then **Copy diagnostic report** or **Save report**. Include what the observer saw and heard. A local confirmation alone cannot establish audience playback.
 
 ## Run Set in this Alpha
 

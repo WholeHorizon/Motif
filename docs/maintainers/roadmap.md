@@ -6,7 +6,11 @@ Baseline v0.12.0.10 · 30 December 2026 · [Audit](README.md) · [Evidence](veri
 
 Working notes for the release author. Live observations are tracked separately from automated checks.
 
-### 0.12.9 | Alpha candidate
+### 0.12.10 | Alpha candidate
+
+- **Guided tours.** Keep the existing activity checks and show disabled controls with an explanation. Regression coverage checks that clicks preserve saved progress and Home preferences while the changelog remains usable.
+
+### 0.12.9 | Alpha
 
 - **Diagnostic previews.** New activity is flagged even when the event count stays at 250 or only host evidence changes. Reports count older events that have rolled off. Copy and Save preserve the displayed snapshot.
 - **History protection.** Clearing both host summaries and recent events takes confirmation. Refreshing the preview cancels the pending clear.

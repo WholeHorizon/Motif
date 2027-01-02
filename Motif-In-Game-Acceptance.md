@@ -1,4 +1,4 @@
-# Motif 0.12.9 Alpha | In-game acceptance
+# Motif 0.12.10 Alpha | In-game acceptance
 
 ## Beta readiness
 
@@ -15,6 +15,10 @@ Use a disposable profile for upgrade and recovery. Record the exact build on bot
 | Diagnostic handoff | Leave a preview open, cause a new event, copy, refresh and save | Verify the earlier copy is stable. Cancel a clear, then confirm it and check saved files remain | Pending |
 
 Repeat replacement tests with SFX / Enhanced and BGM / Jingle. Compare Dance Only against the same movements. Include Emote Bypass where available. Treat unexpected loss of data, incorrect audience playback or incomplete restoration as reasons to hold promotion until investigated.
+
+## Guided tours
+
+Open **Settings > Help & Updates** during playback. Check that all four tour controls are visible and disabled with an explanation. Open and close the changelog, stop playback and check that the explanation clears and tour controls work again. Verify a paused tour still resumes at the saved step.
 
 ## Emote Bypass compatibility
 

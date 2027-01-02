@@ -30,7 +30,7 @@ using ChatInput=FFXIVClientStructs.FFXIV.Client.System.String.Utf8String;
 #endif
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-[assembly:System.Reflection.AssemblyVersion("0.12.9.0")]
+[assembly:System.Reflection.AssemblyVersion("0.12.10.0")]
 namespace Motif;
 // Scan results describe a file and its targets. Multiple race variants may refer to one physical file.
 // Keep per-user edits in MovementLink so a rescan cannot erase a nickname or explicit ID.
@@ -2045,6 +2045,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  string settingsTab="Appearance";
  bool announceUpdate,showChangelog;
  static readonly (string Title,string Detail)[] Releases=[
+ ("0.12.10  /   Guided tours","Tour controls stay visible while Motif is busy. Help & Updates explains when you can use them again."),
  ("0.12.9   /   Diagnostic previews","Diagnostics shows when new activity arrives and counts older events that have rolled off. Confirm before clearing history. Updated About credits."),
  ("0.12.8   /   Backup recovery","Portable restores keep unfamiliar preference fields. Recovery checks for conflicting edits and damaged copies before rolling back."),
  ("0.12.7   /   Long sets","Reduced repeated work for Wardrobe and stage cues. Motif releases unused waveform data when switching sets."),
@@ -2221,12 +2222,15 @@ public sealed partial class Plugin:IDalamudPlugin {
  }
  }
  void TourSettings(){
- if(!TourSafe)return;
+ bool disabled=!TourSafe;
+ if(disabled)ImGui.TextWrapped("Guided tours are unavailable during setup, playback, Soundcheck or a performance. You can use them again when Motif is idle.");
+ ImGui.BeginDisabled(disabled);
  bool hide=prefs.HideFirstSet;
  if(ImGui.Checkbox("Hide Your first set on Home",ref hide)){prefs.HideFirstSet=hide;SavePrefs();}FocusItem("firstPref");
  if(Btn("Replay introduction"))StartTour(0);
  if(Btn("Replay welcome")){Go(6);SaveTour(-2,0);}
  Same();if(Btn("Reset tour progress"))SaveTour(-1,0);
+ ImGui.EndDisabled();
  }
  void FocusItem(string key){
  if(focusKey!=key)return;

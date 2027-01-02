@@ -1,16 +1,16 @@
 # Motif release process
 
-Alpha **0.12.9.0** uses assembly and manifest version **0.12.9.0**. Never redistribute changed code under a published version.
+Alpha **0.12.10.0** uses assembly and manifest version **0.12.10.0**. Never redistribute changed code under a published version.
 
 ## Alpha branch policy
 
-Keep 0.12.9 development on stabilization/0.12.9 while the 0.12.8 two-client trial runs. Reserve main for Beta or a separately approved merge. The main-branch review procedure below applies when such a merge is requested. Packaging alone does not publish a candidate.
+Keep 0.12.10 development on stabilization/0.12.10 while the 0.12.9 two-client trial runs. Reserve main for Beta or a separately approved merge. The main-branch review procedure below applies when such a merge is requested. Packaging alone does not publish a candidate.
 
 For a separately approved Alpha branch delivery, stage the verified ZIPs and icon on alpha-feed first. Pin all three download URLs and the icon to the immutable asset revision, recompute the manifest checksum, verify the downloaded bytes and update the root repo.json last. This channel bypasses GitHub Releases download counts. The release-asset instructions below apply when using a tagged prerelease.
 
 ## Beta decision
 
-Keep 0.12.9 on Alpha during testing. Attach the [in-game acceptance results](Motif-In-Game-Acceptance.md) to the [release record](docs/maintainers/release-record.md) with the tested source revision and package digest. Review failures, blocked cases and unresolved risks before requesting promotion. An automated pass cannot establish what an observer saw or heard.
+Keep 0.12.10 on Alpha during testing. Attach the [in-game acceptance results](Motif-In-Game-Acceptance.md) to the [release record](docs/maintainers/release-record.md) with the tested source revision and package digest. Review failures, blocked cases and unresolved risks before requesting promotion. An automated pass cannot establish what an observer saw or heard.
 
 After explicit approval, review changes against the current main branch. Agree on the Beta version and distribution channel before packaging. Repeat the Windows checks and archive verification for any newly versioned build. Retain the last verified Alpha revision and matching package for rollback.
 
@@ -36,7 +36,7 @@ After explicit approval, review changes against the current main branch. Agree o
 
 ## Candidate checklist
 
-- Assign the agreed version in Motif.cs and Motif.json. For Alpha 0.12.9.0 use 0.12.9.0 in the four-part manifest and assembly. Update the changelog, wiki, stage labels, distribution configuration and release notes together. Regenerate the offline guide with pwsh -File wiki.ps1.
+- Assign the agreed version in Motif.cs and Motif.json. For Alpha 0.12.10.0 use 0.12.10.0 in the four-part manifest and assembly. Update the changelog, wiki, stage labels, distribution configuration and release notes together. Regenerate the offline guide with pwsh -File wiki.ps1.
 - On a trusted Windows checkout, follow [BUILD.md](BUILD.md). Review warnings and run `pwsh -NoProfile -File ./release-check.ps1` without a tester exception. Stop on failure or missing evidence. Record the measured counts for each suite. The source-only archive is for review and does not authorize distribution.
 - Inspect the candidate in a clean folder. Verify assembly and feed versions, matching source, license notices, checksums, install and update. Compare the extracted source with the reviewed commit and rebuild it. Test the public download links before changing any feed.
 - After approval, tag the reviewed commit, publish matching source and binaries, then update the feed last. Record the commit, test counts, hashes and known limitations. Keep recovery instructions available for anyone upgrading.
@@ -45,19 +45,19 @@ After explicit approval, review changes against the current main branch. Agree o
 
 Pause distribution. Preserve the original backup and the failed state separately. Reproduce on disposable copies and verify recovery before asking testers to retry. Do not assume an older build can read newer data. If needed, restore the last verified feed entry for new installs and ship a reviewed fix under a higher version for existing installs. Recheck the feed and download hashes after publication.
 
-## Stage Alpha 0.12.9.0 on Windows
+## Stage Alpha 0.12.10.0 on Windows
 
-Use a fresh trusted checkout. Set the assembly and manifest to 0.12.9.0, start the changelog with 0.12.9.0 and set IconUrl to `https://raw.githubusercontent.com/WholeHorizon/Motif/2c8a90790b4b3d03c47838ac95009f2e091f1ff1/icon.png`. Review in-game labels and links. Confirm the preview contains only the intended Alpha URLs.
+Use a fresh trusted checkout. Set the assembly and manifest to 0.12.10.0, start the changelog with 0.12.10.0 and set IconUrl to `https://raw.githubusercontent.com/WholeHorizon/Motif/2c8a90790b4b3d03c47838ac95009f2e091f1ff1/icon.png`. Review in-game labels and links. Confirm the preview contains only the intended Alpha URLs.
 
 ```powershell
 pwsh -NoProfile -File ./package.ps1 -Channel Alpha -Plan
 pwsh -NoProfile -File ./package.ps1 -Channel Alpha
 ```
 
-Plan prints the feed without compiling or writing files. The second command runs the Windows checks and stages files locally in `dist/alpha/0.12.9.0`. It refuses to overwrite an existing staging folder. Inspect any partial output before retrying in a fresh workspace. SourceOnly cannot produce a release. Neither command publishes.
+Plan prints the feed without compiling or writing files. The second command runs the Windows checks and stages files locally in `dist/alpha/0.12.10.0`. It refuses to overwrite an existing staging folder. Inspect any partial output before retrying in a fresh workspace. SourceOnly cannot produce a release. Neither command publishes.
 
 1. Verify SHA256SUMS against the plugin ZIP, source ZIP, icon and feed. Inspect both archives. Compare the embedded source with the standalone ZIP and rebuild from extracted source.
-2. After approval, create the v0.12.9.0 release from the reviewed commit in WholeHorizon/Motif. Attach both ZIPs, icon.png, repo.json and SHA256SUMS. Verify anonymous download access and hashes after publication. Check all three feed download links and the icon. Stop if any link requires sign-in.
+2. After approval, create the v0.12.10.0 release from the reviewed commit in WholeHorizon/Motif. Attach both ZIPs, icon.png, repo.json and SHA256SUMS. Verify anonymous download access and hashes after publication. Check all three feed download links and the icon. Stop if any link requires sign-in.
 3. Publish the verified repo.json unchanged at the root of a separate `alpha-feed` branch in WholeHorizon/Motif as the last step. The proposed subscription URL is `https://raw.githubusercontent.com/WholeHorizon/Motif/alpha-feed/repo.json`. Verify the served bytes before announcing it. Retain the previous feed commit for rollback. For a first release, withdraw the feed if necessary and communicate recovery steps.
 
 ## Download tracking

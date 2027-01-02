@@ -195,3 +195,21 @@ Soundtrack checks passed. All four hashes, manifest and assembly versions, embed
 Plugin SHA-256 d4962b4d928c210291fbe608172687776552c5b6645c4c8504bdca4bb3aa6b42. Source SHA-256 1264281c6d2c8939575e0c6c32e91af646c57da9081c2dbac46b4ec66046e1d4.
 
 Local candidate only. Alpha remains on 0.12.8.0. Hold Beta while all seven [live checks](../../Motif-In-Game-Acceptance.md) await results on this candidate.
+
+## 0.12.10.0 Alpha candidate | 2 January 2027
+
+Clean Windows checkout 7baff77 on stabilization/0.12.10 using cached dependencies. The Spotlight regression reproduced the missing checkbox before the fix. With the fix, all four controls ignored clicks during a busy session, the changelog remained usable and the saved tour resumed.
+
+| Suite | Passed | Lines | Branches |
+| --- | --- | --- | --- |
+| Windows integration | 919 | 8048/8048 | 12010/12010 |
+| Timing | 32 | 53/53 | 74/74 |
+| Relay | 9/9 functions | 94/94 | 145/145 |
+| Shipping Soundcheck | 22 | Separate execution | Separate execution |
+| Repository and policy | 26 | Separate execution | Separate execution |
+
+Soundtrack checks passed. All four hashes, manifest and assembly versions, embedded source and 128 inputs matched. The extracted source rebuilt and passed the 432,000-frame cue simulation, 22 shipping scenarios and 26 repository tests.
+
+Plugin SHA-256 08563465ad943506e145f0b1b6409cfcd6f54c7f23431f34e0a0f9ff5af20555. Source SHA-256 f9816b5053c5ff9e98f5339832a61cb026598be92b8106299b55abd2148682b8.
+
+Local candidate only. Alpha remains on 0.12.9.0. The [in-game Guided tours check](../../Motif-In-Game-Acceptance.md#guided-tours) is pending.

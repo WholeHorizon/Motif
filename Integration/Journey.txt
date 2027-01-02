@@ -493,7 +493,16 @@ public static unsafe void Journey(string root,string mode,string dll){
  Hit(guide,"Take the Home tour");Check(p.tour==6&&p.step==0);
  Hit(guide,"Next");Check(p.step==1&&p.focusMax!=V.Zero);
  Hit(guide,"Back");Check(p.step==0);Hit(guide,"Next");
- p.hearing=true;Frame(guide);Frame(p.TourSettings);p.hearing=false;p.LoadProfile();
+ p.hearing=true;Frame(guide);
+ p.page=5;bool hidden=p.prefs.HideFirstSet;
+ foreach(string control in new[]{"check:Hide Your first set","Replay introduction","Replay welcome","Reset tour progress"}){
+ Hit(p.TourSettings,control);
+ Check(p.page==5&&p.tour==-1&&p.prefs.TourId==6&&p.prefs.TourStep==1&&p.prefs.HideFirstSet==hidden,"busy tour control "+control);
+ }
+ Action help=()=>{p.TourSettings();p.Changelog();};
+ Hit(help,"Changelog");Check(p.showChangelog,"changelog remains enabled");
+ Hit(help,"Hide changelog");Check(!p.showChangelog);
+ p.page=6;p.hearing=false;p.LoadProfile();
  Check(p.tour==-1&&p.prefs.TourStep==1);
  Hit(guide,"Resume tour");Check(p.tour==6&&p.step==1);
  for(int i=2;i<Tours[6].Length;i++){Hit(guide,"Next");Check(p.step==i);}

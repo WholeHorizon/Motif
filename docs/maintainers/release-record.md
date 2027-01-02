@@ -267,3 +267,21 @@ Verified four hashes, assembly and manifest versions, embedded source and 128 ma
 Plugin SHA-256 816cb994fc2677d11d546f0c091d803f0cf215be24190911885a7b7718e9e84a. Source SHA-256 3f5f43c2f94a3190fb808513070b384daad2bf2f2acaa52e6fd0eabf9046e015.
 
 Local candidate only. Alpha remains on 0.12.12.0. Confirm timing in XIV using the [in-game checklist](../../Motif-In-Game-Acceptance.md).
+
+## 0.12.14.0 Alpha candidate | 2027-01-02
+
+Clean Windows offline release check at 8e3196d. Reproduced the old warning on unrelated emotes in a disposable fixture. No failures in final checks.
+
+| Suite | Passed | Lines | Branches |
+| --- | --- | --- | --- |
+| Windows integration | 924 | 8194/8194 | 12150/12150 |
+| Timing | 32 | 53/53 | 74/74 |
+| Relay | 9/9 functions | 94/94 | 145/145 |
+| Shipping Soundcheck | 22 | Separate execution | Separate execution |
+| Repository and policy | 26 | Separate execution | Separate execution |
+
+Verified four hashes, assembly and manifest versions, embedded source and 128 matching inputs. Extracted source rebuilt and passed cue simulation, independent transfer paths, 22 Soundcheck scenarios and 26 repository checks. In-memory rebinding preserved all bytes outside the two body names and full duration for four BADDEST loops across two packs.
+
+Plugin SHA-256 405448d1663b877876033a74f6a56e2bf575398968932614e8c57c61c5ac1dae. Source SHA-256 0df198f2277ddf427013ee39154188222e3f43467ca3ee16ade3dc27b1ca0094.
+
+Local candidate only. Alpha remains on 0.12.13.0. Confirm mixed emotes and spare Cheer on two clients using the [in-game checklist](../../Motif-In-Game-Acceptance.md).

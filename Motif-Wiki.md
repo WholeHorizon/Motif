@@ -1,6 +1,6 @@
 # Motif user guide
 
-**0.12.13 · Alpha · By Cilian**
+**0.12.14 · Alpha · By Cilian**
 
 For a silent shared performance, enable **Watch PlayerSync uploads for this soundtrack** before preparing. The diagnostic report counts matching local upload starts and ends, shows the last reported duration and records local character rebuilds. A cached file may have no upload event. Ask listeners to check Transfers and confirm playback separately.
 
@@ -28,7 +28,7 @@ On Home, expand **Your first set** for a short walkthrough. **Continue editing**
 
 1. Unload Motif and copy your entire profile, including Music and Backups. Use the Alpha feed linked in the official release announcement once available. Disable the Pre-Alpha feed before adding Alpha in Dalamud’s custom plugin repositories. Install or update Motif, then check your sets before saving edits.
 2. For a manual development build, extract the **plugin ZIP** into a dedicated folder. Keep the files together. Add the extracted `Motif.dll` to Dalamud’s development plugin locations and enable the plugin. Avoid loading a second copy from the tester feed.
-3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.12.13. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
+3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.12.14. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
 4. Before changing versions, [back up your library](#backup-and-recovery). If you use a manual build, keep the last working folder until you verify the new one.
 
 ### Choose what you need
@@ -658,7 +658,7 @@ For example, if your chosen Hum loop loses to another mod, choose **Emote Replac
 
 Supported Cheer commands include `/cheeronblue`, `/cheerwaveyellow`, `/cheerjumpred`, `/cheeronbright`, `/cheerwaveviolet`, `/cheerjumpgreen`, `/cheerrhythmred`, `/cheerlightyellow`, `/cheeronorange`, `/cheerwavepink`, `/cheerjumpindigo`, `/cheerrhythmviolet`, `/cheerrhythmbright`, `/cheerlightblue`, `/cheerlightgreen`.
 
-Motif accepts 32 other standard loop sources in addition to its dance hosts. If a mod is missing from the dance filter, enable **All animations** and use **Mark as dance**. A start animation alone cannot supply a loop. Compatible files, shared character paths and an eligible spare dance are required. Test on a dedicated collection first.
+Motif accepts 32 other standard loop sources in addition to its dance hosts. If a mod is missing from the dance filter, enable **All animations** and use **Mark as dance**. A start animation alone cannot supply a loop. Dances replacing the same emote need compatible files, a shared character path and an eligible spare dance. Different emotes can use different character paths. If a conflict appears, check the indicated block and time and choose a compatible variant for that emote. Test on a dedicated collection first.
 
 Choose **Emote Replacements** when two different mods replace the same dance. Motif temporarily assigns the dances to separate in-game emotes. For example, a verse and chorus may both replace Bee's Knees. Standard playback uses the same active replacement for both.
 
@@ -953,6 +953,8 @@ Open **About Motif** below Settings to check the installed version, read the cre
 With thanks to Yuuki S., Sebastriel S., and anyone who has ever heard a song and been unable to stop themselves from moving.
 
 ## Release notes
+
+**0.12.14 Alpha** checks paths per emote and preserves paired Songbird animations when assigning spare Cheers.
 
 **0.12.13 Alpha** improves loop detection for dances packaged with secondary animations.
 

@@ -1,4 +1,4 @@
-# Motif 0.12.13 Alpha
+# Motif 0.12.14 Alpha
 
 [![Plugin downloads](.github/downloads.svg)](DOWNLOADS.md)
 

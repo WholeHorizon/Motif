@@ -44,10 +44,39 @@ static class ShippingTests {
             "FFXIVClientStructs.FFXIV.Client.Game.Control.ActionTimelineSequencer","Unexpected fixture or timeline binding in Motif.dll");
         typeof(ShippingTests).GetMethod(nameof(ExerciseCues),BindingFlags.Static|BindingFlags.NonPublic)
             .MakeGenericMethod(plugin.GetNestedType("StageCue"),plugin.GetNestedType("OutfitCue")).Invoke(null,null);
+        CheckIndependentPaths();
         foreach(bool slots in new[]{false,true})
             foreach(string scenario in new[]{"complete","timeout","declined","context","actor","cancel","long","changed","expired","lateArm","beforeExpiry"})
                 Run(slots,scenario);
         Console.WriteLine($"Shipping Soundcheck {version}: {passed} passed");
+    }
+    // Use the shipping PlayerSync lookup with disjoint paths and monitoring off.
+    static void CheckIndependentPaths(){
+        var p=Empty(plugin);
+        var plan=Init(p,"pendingPair");
+        Init(p,"soundSlots");
+        var history=new Queue<string>();
+        Set(p,"history",history);
+        Set(p,"animationRows",Array.CreateInstance(Field(p,"animationRows").FieldType.GetElementType(),0));
+        var item=Field(p,"nativeItems").FieldType.GetElementType();
+        Set(p,"nativeItems",Array.CreateInstance(item,0));
+        Set(plan,"<Items>k__BackingField",Array.CreateInstance(item,2));
+        var host=plugin.GetNestedType("Host",BindingFlags.NonPublic);
+        var sources=Array.CreateInstance(host,2);
+        var used=Array.CreateInstance(host,1);
+        sources.SetValue(Activator.CreateInstance(host,(ushort)216,"dance16","Dance",false),0);
+        sources.SetValue(Activator.CreateInstance(host,(ushort)149,"sp05","Songbird",true),1);
+        used.SetValue(sources.GetValue(1),0);
+        Set(plan,"<Sources>k__BackingField",sources);
+        Set(plan,"<Used>k__BackingField",used);
+        const string first="chara/human/c0101/animation/a0001/bt_common/emote/dance16_loop.pap";
+        string second=first.Replace("c0101","c1101");
+        Set(p,"slotA",new Dictionary<string,string>{{first,"dance.pap"}});
+        Set(p,"slotB",new Dictionary<string,string>{{second.Replace("emote/dance16","emote_sp/sp05"),"bird.pap"}});
+        plugin.GetMethod("StartAnimationWatch",Flags).Invoke(p,new object[]{new string[][]{[first],[second]}});
+        Expect(history.Any(s=>s.Contains("Emote 216 / direct"))&&history.Any(s=>s.Contains("Emote 149 / dance copy")),
+            "Transfer details must resolve each host on its own path");
+        Console.WriteLine("PASS independent animation transfer paths");
     }
     // Bind once outside the measurement so the inner loop calls the real DLL without reflection.
     static void ExerciseCues<S,W>() where S:class {

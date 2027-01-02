@@ -1874,6 +1874,45 @@ public static unsafe void Journey(string root,string mode,string dll){
  q.live=id;Check(q.PackBlocker()==null&&!LaunchIdle(id),"prepare only "+id);}
  foreach(int id in new[]{13,51,53,89,90,94,106,109,217,220,326})Check(!PrepIdle(id));
  q.live=103;Check(q.PackBlocker()!=null,"dance treated as idle");return;}
+ if(mode=="independentHosts"){
+ var q=MakeBee(root);q.page=10;q.beeView=false;q.unlockCheck=()=>true;q.redrawPlayer=()=>{};
+ string path=q.beeA.Source.Paths[0],other=path.Replace("c0101","c1101");
+ string song=Dest(other,Songbird),start=song.Replace("_loop","_start");
+ var file=Path.Combine(root,"paired.pap");
+ var paired=SlotFixture();paired[8]=2;paired[18]=106;
+ paired.AsSpan(26,80).Clear();"cbem_sp05_2lp"u8.CopyTo(paired.AsSpan(26));"cbep_e_sp05_2lp"u8.CopyTo(paired.AsSpan(66));
+ paired.AsSpan(178,24).Clear();"cbem_sp05_2lp"u8.CopyTo(paired.AsSpan(178));
+ var copy=BindHost(paired,"sp10","sp05");
+ Check(copy.AsSpan(26).StartsWith("cbem_sp10_2lp"u8)&&copy.AsSpan(178).StartsWith("cbem_sp10_2lp"u8)&&
+ copy.AsSpan(66,112).SequenceEqual(paired.AsSpan(66,112)),"paired loop preserves auxiliary");
+ void Reject(byte[] data,string target="sp10",string source="sp05"){
+ try{BindHost(data,target,source);Check(false,"unsafe binding accepted");}catch(IOException){}
+ }
+ Reject(paired,"dance10");
+ var invalid=paired.ToArray();invalid[66]=0;Reject(invalid);
+ invalid=paired.ToArray();invalid[8]=3;invalid[18]=146;Reject(invalid);
+ invalid=paired.ToArray();"cbem_sp05_2lp"u8.CopyTo(invalid.AsSpan(112));Reject(invalid);
+ invalid=SlotFixture();invalid[8]=2;invalid[18]=106;Reject(invalid,"dance10","dance16");
+ File.WriteAllBytes(file,paired);
+ File.WriteAllBytes(q.beeB.Source.File,SlotFixture());
+ var item=new LibraryItem("bird",q.beeA.Source with{File=file,Paths=[song,start]}, "Bird","other");
+ var original=PairFixture(q);q.work=original with{Moves=[..original.Moves,new Move(149,"Bird",24000,1000){SourceKey=item.Key}]};
+ q.library=[..q.beeOptions,item];FixtureWave(q.home,"local.wav",25000);
+ q.hostExists=k=>k==song||k==path||k==Dest(path,Native(174));
+ var plan=RoutePair(q.work,q.library,_=>true,q.hostExists,[216,149]);
+ var both=RoutePair(q.work,q.library,_=>true,_=>true,[216,149]);
+ Check(both.FamilyPaths[Songbird].Single()==other&&both.FamilyPaths[Native(216)].Single()==path,"do not union unrelated character paths");
+ Check(plan.Routed.Moves.Last().Id==149&&plan.Used[0].Id==174&&q.work.Moves[0].Id==216);
+ q.pendingPair=plan;q.beeA=plan.A;q.beeB=plan.B;q.VerifyPair();
+ Check(q.PairChecked,q.pairHosts+q.labInfo+q.pairMusic+q.pairTiming);
+ q.labConsent=true;q.PrepareSlots(0);Check(q.lab.Applied,q.labInfo);
+ Check(q.slotA.Count==1&&q.slotA.ContainsKey(path)&&q.slotB.Count==3&&q.slotB.ContainsKey(Dest(path,Native(174))));
+ Check(q.slotB[start]==q.slotB[song]&&File.ReadAllBytes(q.slotB[song]).SequenceEqual(paired),"native paired loop changed");
+ var temps=q.slotB.Values.ToArray();q.LabTick(1,true);q.LabTick(3700,true);Check(q.slotReady,q.labInfo);
+ q.RestoreLab("test");Check(!q.lab.Applied&&!temps.Any(File.Exists)&&File.ReadAllBytes(file).SequenceEqual(paired));
+ q.hostExists=_=>false;try{q.ActivePaths();Check(false);}catch(IOException ex){Check(ex.Message.Contains("compatible"));}
+ q.labPaths=[path];q.pendingPair=null;try{q.ActivePaths();Check(false);}catch(IOException ex){Check(ex.Message.Contains("compatible"));}
+ return;}
  if(mode=="mixedPrep"){
  var q=MakeBee(root);q.page=10;q.beeView=false;q.hostExists=_=>true;q.unlockCheck=()=>true;q.redrawPlayer=()=>{};
  var api=(MockRedirect)q.penApi;api.state=new(false,new());api.groups["Music"]=(["On","Off"],0);
@@ -3347,7 +3386,8 @@ public static unsafe void Journey(string root,string mode,string dll){
  var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"options")).FullName);
  var items=q.beeOptions.ToArray();var original=items[1].Source;
  items[1]=items[1] with{Source=mode=="linkedCopies"?original with{File=items[0].Source.File}:original with{Paths=original.Paths.Select(x=>x.Replace("c0101","c0201")).ToArray()}};
- try{RoutePair(PairFixture(q),items);Check(false);}catch(InvalidOperationException e){Check(e.Message.Contains(mode=="linkedCopies"?"distinct dance files":"no character loop paths"),e.Message);}
+ try{RoutePair(PairFixture(q),items);Check(false);}catch(InvalidOperationException e){Check(e.Message.Contains(mode=="linkedCopies"?"distinct dance files":"no character loop paths"),e.Message);
+ if(mode=="differentBodies")Check(e is LoopLinkError issue&&issue.Block.SourceKey==items[1].Key&&e.Message.Contains("c0101")&&e.Message.Contains("c0201")&&e.Message.Contains("00:08.000"),e.Message);}
  Check(!q.lab.Applied);return;}
  if(mode is "verifyPluginOff" or "verifyPluginReady" or "verifyPluginMissing"){
  using var q=WithServices(Path.Combine(root,"bridge"),new(),null,(method,args)=>{

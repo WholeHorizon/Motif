@@ -11,11 +11,11 @@ $repo='https://github.com/WholeHorizon/Motif-PreAlpha'
 $base='https://raw.githubusercontent.com/WholeHorizon/Motif-PreAlpha/main'
 $folder="dist/$v"
 if($alpha){
- if($Tester746 -or $v -cne '0.12.13.0'){throw 'Alpha requires 0.12.13.0 and the full release check'}
+ if($Tester746 -or $v -cne '0.12.14.0'){throw 'Alpha requires 0.12.14.0 and the full release check'}
  $repo='https://github.com/WholeHorizon/Motif'
- $base="$repo/releases/download/v0.12.13.0"
+ $base="$repo/releases/download/v0.12.14.0"
  $folder="dist/alpha/$v"
- if($manifest.Changelog -notmatch '^0\.12\.13\.0\b'){throw 'Update the Alpha changelog'}
+ if($manifest.Changelog -notmatch '^0\.12\.14\.0\b'){throw 'Update the Alpha changelog'}
 } elseif([version]$v -ge [version]'0.8.0.0'){throw 'Select the Alpha channel explicitly'}
 $expectedIcon=if($alpha){"https://raw.githubusercontent.com/WholeHorizon/Motif/2c8a90790b4b3d03c47838ac95009f2e091f1ff1/icon.png"}else{"$base/icon.png"}
 if($manifest.IconUrl -cne $expectedIcon){throw 'Icon URL does not match channel'}

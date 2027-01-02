@@ -338,6 +338,7 @@ public sealed class JourneyTests
     [InlineData("pickerUnavailable")]
     [InlineData("linkedCopies")]
     [InlineData("differentBodies")]
+    [InlineData("independentHosts")]
     [InlineData("verifyPluginOff")]
     [InlineData("verifyPluginReady")]
     [InlineData("verifyPluginMissing")]

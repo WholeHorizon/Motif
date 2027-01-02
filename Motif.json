@@ -2,12 +2,12 @@
   "Author": "Cilian",
   "Name": "Motif",
   "InternalName": "Motif",
-  "AssemblyVersion": "0.12.13.0",
+  "AssemblyVersion": "0.12.14.0",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
   "Punchline": "Every movement deserves a soundtrack.",
   "Description": "Choreograph dances, build timed sets and share soundtracks through PlayerSync. Open /motif to get started. Windows only.",
-  "Changelog": "0.12.13.0 Alpha. Motif recognizes the body loop in supported multi-animation files. Previously saved movement durations and sets keep their timing.",
+  "Changelog": "0.12.14.0 Alpha. Run Set checks character paths per emote, identifies conflicting movements and preserves companion animations for paired Songbird loops.",
   "Tags": [
     "music",
     "dance"

@@ -1,4 +1,4 @@
-# Motif 0.12.13 Alpha | In-game acceptance
+# Motif 0.12.14 Alpha | In-game acceptance
 
 ## Beta readiness
 
@@ -15,6 +15,12 @@ Use a disposable profile for upgrade and recovery. Record the exact build on bot
 | Diagnostic handoff | Leave a preview open, cause a new event, copy, refresh and save | Verify the earlier copy is stable. Cancel a clear, then confirm it and check saved files remain | Pending |
 
 Repeat replacement tests with SFX / Enhanced and BGM / Jingle. Compare Dance Only against the same movements. Include Emote Bypass where available. Treat unexpected loss of data, incorrect audience playback or incomplete restoration as reasons to hold promotion until investigated.
+
+## Mixed emote replacements
+
+- Run Soundcheck and Run Set with both BADDEST versions (Songbird and Popoto Step) in both orders alongside two replacements for another emote with different character paths. Check transfer details and uploads.
+- Repeat with a different Songbird first to force a spare Cheer. Verify movement, props and audio on performer and observer for the full loop. Stop mid-block and confirm restoration on both clients.
+- Try incompatible replacements on the same emote. Check that the warning identifies the block, time and character codes before playback.
 
 ## Movement duration
 

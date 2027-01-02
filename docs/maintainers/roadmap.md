@@ -6,7 +6,12 @@ Baseline v0.12.0.10 · 30 December 2026 · [Audit](README.md) · [Evidence](veri
 
 Working notes for the release author. Live observations are tracked separately from automated checks.
 
-### 0.12.13 | Alpha candidate
+### 0.12.14 | Alpha candidate
+
+- Plan and monitor character paths per original emote. Identify incompatible replacements by block, time and character codes.
+- Preserve native loop bytes and keep the secondary clip intact when rebinding supported two-clip Songbird files to spare Cheers.
+
+### 0.12.13 | Alpha
 
 - **Movement duration.** The PAP reader checks the character bone map and encoded transform count when multiple animations share a file. A shorter body loop can win over a longer accessory. Saved timing overrides remain authoritative.
 

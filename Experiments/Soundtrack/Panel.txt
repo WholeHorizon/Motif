@@ -201,7 +201,7 @@ public sealed partial class Plugin {
         animationRows=[];
         lastAnimations=[];
     }
-    void StartAnimationWatch(string path){
+    void StartAnimationWatch(string[][] slotPaths){
         StopAnimationWatch();
         if(!PairMode)return;
         var files=new System.Collections.Generic.List<(int Id,string Route,string File)>();
@@ -214,7 +214,7 @@ public sealed partial class Plugin {
             });
             Diagnostic("Replacement",$"Slot {i+1} source emote {pendingPair.Sources[i].Id} assigned host {host.Id}");
             files.Add((host.Id,i==0?"direct":UsingSoundSlots?"soundtrack copy":"dance copy",
-                (i==0?slotA:slotB)[Dest(path,host)]));
+                (i==0?slotA:slotB)[Dest(slotPaths[i][0],host)]));
         }
         foreach(var item in nativeItems){
             int id=EffectiveId(item);

@@ -30,7 +30,7 @@ using ChatInput=FFXIVClientStructs.FFXIV.Client.System.String.Utf8String;
 #endif
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-[assembly:System.Reflection.AssemblyVersion("0.12.13.0")]
+[assembly:System.Reflection.AssemblyVersion("0.12.14.0")]
 namespace Motif;
 // Scan results describe a file and its targets. Multiple race variants may refer to one physical file.
 // Keep per-user edits in MovementLink so a rescan cannot erase a nickname or explicit ID.
@@ -2068,6 +2068,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  string settingsTab="Appearance";
  bool announceUpdate,showChangelog;
  static readonly (string Title,string Detail)[] Releases=[
+ ("0.12.14  /   Emote replacements","Run Set checks character paths separately for each emote. Conflicts identify the movement and time. Paired Songbird loops keep their companion animation on spare Cheers."),
  ("0.12.13  /   Dance duration","Improved detection for dances bundled with a short secondary animation. Existing timing overrides are preserved."),
  ("0.12.12  /   Dance variations","Save named sections and reuse them across sets. Trim before preview, nudge either edge by 1/30 s and switch between the original loop and your selection."),
  ("0.12.11  /   Trim dance","Right-click a supported movement to trim it. Hover over the amber edge or Trimmed label to check the source times. Guided Movements now gives both panels equal room."),
@@ -4356,7 +4357,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  // A single linked variant stays on its own emote even when other dances need spare hosts.
  var routed=pendingPair.Items.Select(i=>i.Key).ToHashSet();
  nativeItems=LinkedPacks(work.Moves.Where(m=>!routed.Contains(m.SourceKey)),testRoot,nativePaths);
- if(ActivePaths().Length==0)throw new IOException("No compatible game paths for all hosts.");
+ ActivePaths();
 
  }
  static string PairIssue(Action check){
@@ -4496,16 +4497,21 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  ReadOnlySpan<byte> original=System.Text.Encoding.ASCII.GetBytes("cbem_"+from+"_2lp");
  ReadOnlySpan<byte> target=System.Text.Encoding.ASCII.GetBytes("cbem_"+motion+"_2lp");
  if(source.Length<96||!source.AsSpan(0,8).SequenceEqual("pap \u0001\0\u0002\0"u8)||
- BinaryPrimitives.ReadUInt16LittleEndian(source.AsSpan(8))!=1||
  BinaryPrimitives.ReadInt32LittleEndian(source.AsSpan(14))!=26||
- BinaryPrimitives.ReadInt32LittleEndian(source.AsSpan(18))!=66||
  !source.AsSpan(26,original.Length).SequenceEqual(original))throw new IOException("Unsupported dance PAP layout. Choose another dance.");
  int timeline=BinaryPrimitives.ReadInt32LittleEndian(source.AsSpan(22));
- if(timeline<66||timeline>=source.Length)throw new IOException("Invalid PAP timeline offset.");
+ int clips=BinaryPrimitives.ReadUInt16LittleEndian(source.AsSpan(8));
+ int animation=BinaryPrimitives.ReadInt32LittleEndian(source.AsSpan(18));
+ if(animation!=26+40*clips||timeline<animation||timeline>=source.Length)throw new IOException("Invalid PAP timeline offset.");
+ // A paired Songbird PAP can carry a second prop loop. Only rebind the
+ // character name to an equal-width Cheer. Keep the companion and offsets intact.
+ if(clips!=1&&!(clips==2&&from==Songbird.Motion&&CheerHosts.Any(h=>h.Motion==motion)&&
+ source.AsSpan(66).StartsWith("cbep_e_sp05_2lp\0"u8)))throw new IOException("Unsupported dance PAP layout. Choose another dance.");
  var copy=source.ToArray();int count=0;
  for(int start=26;start<copy.Length;){
  int j=copy.AsSpan(start).IndexOf(original);if(j<0)break;
  int at=start+j;
+ if(clips==2&&at!=26&&at<timeline)throw new IOException("Unexpected body binding before the timeline.");
  if(at+original.Length>=copy.Length||copy[at+original.Length]!=0)throw new IOException("Unsupported animation name.");
  // Keep all PAP offsets intact when Hum is rebound to a shorter dance name.
  if(target.Length>original.Length)throw new IOException("Replacement binding is too long.");
@@ -4531,7 +4537,22 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  static string[] SlotHosts(string[] candidates,Func<string,bool> exists)=>candidates.Where(a=>BeePath(a)&&exists(a)&&exists(a.Replace("dance16_loop","dance10_loop"))).ToArray();
  readonly List<string> extraCopies=new();
  Host[] ActiveHosts=>pendingPair?.Used??[Hosts[0]];
- string[] ActivePaths()=>labPaths.Where(k=>BeePath(k)&&hostExists(Dest(k,pendingPair?.First??DanceHosts[0]))&&ActiveHosts.All(h=>hostExists(Dest(k,h)))).ToArray();
+ string[][] ActivePaths(){
+ if(pendingPair==null){
+ var shared=SlotHosts(labPaths,hostExists);
+ if(shared.Length==0)throw new IOException("No compatible paths for all hosts.");
+ return [shared,shared];
+ }
+ var plan=pendingPair;
+ var result=new string[plan.Items.Length][];
+ foreach(var family in plan.FamilyPaths){
+ var slots=Enumerable.Range(0,result.Length).Where(i=>plan.Sources[i]==family.Key).ToArray();
+ var paths=family.Value.Where(k=>slots.All(i=>hostExists(Dest(k,i==0?plan.First:plan.Used[i-1])))).ToArray();
+ if(paths.Length==0)throw new IOException($"No compatible game paths for {family.Key.Name} and its assigned hosts. Recheck the linked dance variants.");
+ foreach(int i in slots)result[i]=paths;
+ }
+ return result;
+ }
  // Slots supply their own animation files. Preserve each enabled pack's selected variants and priority.
  PackChange[] SlotChanges(){
  var changes=nativeItems.GroupBy(i=>i.PackKey)
@@ -4565,8 +4586,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  CheckContext();if(!PrepIdle(live))throw new IOException("Cancel your current emote before preparing.");
  if(!ReadyHosts())throw new IOException("Unlock the required hosts or check Emote Bypass compatibility in Playback settings.");
  CheckPap(testRoot,beeA.Source.File);
- var paths=ActivePaths();
- if(paths.Length==0)throw new IOException("No compatible paths for all hosts.");
+ var slotPaths=ActivePaths();var paths=slotPaths[0];
  // Keep rebound PAPs inside the verified mod root, outside every installed source pack.
  slotA=paths.ToDictionary(k=>Dest(k,pendingPair?.First??DanceHosts[0]),k=>beeA.Source.File);slotB=new();
  SongbirdStarts(slotA,paths,pendingPair?.First,beeA,beeA.Source.File);
@@ -4576,7 +4596,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  var file=(pendingPair==null?beeB:pendingPair.Items[n+1]).Source.File;
  CheckPap(testRoot,file);
  if(new FileInfo(file).Length>67108864)throw new IOException("Slot file exceeds 64 MB.");
- var from=pendingPair?.Sources[n+1].Motion??"dance16";var bytes=BindHost(File.ReadAllBytes(file),host.Motion,from);
+ var from=pendingPair?.Sources[n+1].Motion??"dance16";var bytes=File.ReadAllBytes(file);
+ // Native copies may include additional animation bindings. Leave their bytes intact.
+ if(from!=host.Motion)bytes=BindHost(bytes,host.Motion,from);
  var temp=Path.Combine(testRoot,"Motif-Dance-"+Guid.NewGuid().ToString("N")+".pap");
 #if SOUNDTRACK_LAB
  if(UsingSoundSlots)temp=soundPrep.ReplacementPath(testCollection,Guid.NewGuid());
@@ -4584,6 +4606,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  using(var f=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None)){
  if(n++==0)slotFile=temp;else extraCopies.Add(temp);
  f.Write(bytes);}
+ paths=slotPaths[n];
  foreach(var k in paths)slotB.Add(Dest(k,host),temp);
  if(pendingPair!=null)SongbirdStarts(slotB,paths,host,pendingPair.Items[n],temp);
  }
@@ -4610,7 +4633,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  slotB.Add(path.Key,path.Value);
  }}
 #if SOUNDTRACK_LAB
- StartAnimationWatch(paths[0]);
+ StartAnimationWatch(slotPaths);
 #endif
  lab.Apply(testCollection,redirects,changes);
  performance.BeginSlots(now);lastContextCheck=now;
@@ -9324,7 +9347,8 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }
  }
  static string[] Bases(LibraryItem item,Host h)=>item.Source.Paths.Where(k=>SlotPath(k)&&k.EndsWith(LoopSuffix(h),StringComparison.OrdinalIgnoreCase)).Select(k=>k.ToLowerInvariant().Replace(LoopSuffix(h),CanonicalLoop)).Distinct().ToArray();
- sealed record SlotPlan(Routine Routed,LibraryItem[] Items,Host[] Used,Host[] Sources,string[] Paths){
+ sealed record SlotPlan(Routine Routed,LibraryItem[] Items,Host[] Used,Host[] Sources,Dictionary<Host,string[]> FamilyPaths){
+ public string[] Paths=>FamilyPaths[First];
  public Host First=>Sources[0];
  public LibraryItem A=>Items[0];public LibraryItem B=>Items.ElementAtOrDefault(1);}
  static unsafe bool Available(ushort id){
@@ -9342,23 +9366,33 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  var list=options.ToLookup(i=>i.Key);
  var links=new List<(int Id,string Key)>();
  var entries=new List<LibraryItem>();var origins=new List<Host>();
+ var families=new Dictionary<Host,string[]>();
  foreach(var g in groups){
  var source=Native(g.Key);
- foreach(var key in g.Select(m=>m.SourceKey).Distinct()){
+ foreach(var block in g.DistinctBy(m=>m.SourceKey)){
+ var key=block.SourceKey;
  if(string.IsNullOrWhiteSpace(key))throw new InvalidOperationException($"Choose Link dance on each unlinked {source.Name} block. For imports, match each dance to a modded option instead of the standard emote.");
  var match=list[key].Where(i=>Bases(i,source).Length>0).ToArray();
  if(match.Length!=1){
- var block=g.First(m=>m.SourceKey==key);
+
  string issue=match.Length==0?"No matching":"More than one matching";
  throw new LoopLinkError(block,$"{issue} {source.Name} loop for {block.Name} at {Stamp(block.At)}.\nRescan the Movement Library. If this persists, relink this block under Advanced.");
  }
+ // Only replacements competing for the same emote must agree on a character path.
+ var paths=Bases(match[0],source);
+ if(families.TryGetValue(source,out var prior)){
+ var overlap=prior.Intersect(paths).ToArray();
+ if(overlap.Length==0){
+ string Codes(string[] keys)=>string.Join(", ",keys.Select(k=>k.Split('/')[2]).Distinct());
+ throw new LoopLinkError(block,$"{source.Name} replacements share no character loop paths. {block.Name} at {Stamp(block.At)} uses {Codes(paths)}. Earlier choices use {Codes(prior)}. Relink a matching variant under Advanced.");
+ }
+ paths=overlap;
+ }
+ families[source]=paths;
  links.Add((g.Key,key));entries.Add(match[0]);origins.Add(source);
  }}
  var items=entries.ToArray();
  if(items.Select(i=>i.Source.File).Distinct(StringComparer.OrdinalIgnoreCase).Count()!=items.Length)throw new InvalidOperationException("Choose distinct dance files.");
- var common=items.Select((item,i)=>Bases(item,origins[i])).Aggregate((a,b)=>a.Intersect(b).ToArray());
- if(common.Length==0)throw new InvalidOperationException("The selected dances share no character loop paths.");
- // Match spare slots within the source family on the same character path.
  var pool=origins.Any(h=>h.Cheer)?DanceHosts.Concat(CheerHosts).ToArray():DanceHosts;
  var busy=pool.Where(h=>set.Moves.Any(m=>m.Id==h.Id)).ToArray();
  var free=pool.Except(busy).ToArray();
@@ -9367,28 +9401,32 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  var native=origins.Distinct().ToArray();
  var locked=native.Where(h=>unlocked!=null&&!unlocked(h.Id)).ToArray();
  if(locked.Length!=0&&exists!=null&&native.Length>1)throw new InvalidOperationException("Unlock "+string.Join(", ",locked.Select(h=>h.Name))+" before performing.");
- int need=items.Length-native.Length;
- int cheerNeed=origins.Count(h=>h.Cheer)-native.Count(h=>h.Cheer);
+ // Reserve constrained emotes first, sharing the spare pool across the whole set.
+ var targets=origins.ToArray();
+ var reserved=new HashSet<Host>();
+ var requests=native.Select(source=>{
+ var slots=Enumerable.Range(0,origins.Count).Where(i=>origins[i]==source).Skip(1).ToArray();
+ var choices=families[source].Where(k=>exists==null||exists(Dest(k,source)))
+ .Select(k=>open.Where(h=>h.Cheer==source.Cheer&&(exists==null||exists(Dest(k,h)))).ToArray()).ToArray();
+ return (source,slots,choices);
+ }).Where(g=>g.slots.Length>0).OrderBy(g=>g.choices.SelectMany(x=>x).Distinct().Count()-g.slots.Length);
+ foreach(var (source,slots,choices) in requests){
+ int need=slots.Length;
  var used=new List<Host>();var seen=new HashSet<Host>();
- foreach(var k in common){
- if(exists!=null&&!native.All(h=>exists(Dest(k,h))))continue;
- var match=open.Where(h=>exists==null||exists(Dest(k,h))).ToList();
+ foreach(var match in choices){
  seen.UnionWith(match);
- var candidates=match.Where(h=>!h.Cheer).Take(need-cheerNeed)
- .Concat(match.Where(h=>h.Cheer).Take(cheerNeed)).ToList();
+ var candidates=match.Where(h=>!reserved.Contains(h)).Take(need).ToList();
  if(candidates.Count>used.Count)used=candidates;
  if(used.Count==need)break;
  }
  if(used.Count<need){
  string Reason(string why,IEnumerable<Host> group)=>group.Any()?" "+why+": "+string.Join(", ",group.Select(h=>h.Name))+".":"";
- throw new InvalidOperationException($"Need {need} extra hosts. Found {used.Count} together."+(cheerNeed>0?$" Requires {cheerNeed} unused, eligible looping Cheer emote(s).":"")+Reason("Available",used)+Reason("In set",busy)+Reason("Locked",free.Except(open))+Reason("Missing loop",open.Except(seen))+Reason("Different loop paths",seen.Except(used)));
+ throw new InvalidOperationException($"{source.Name} - Need {need} extra hosts. Found {used.Count} together."+(source.Cheer?$" Requires {need} unused, eligible looping Cheer emote(s).":"")+Reason("Available",used)+Reason("In set",busy)+Reason("Locked",free.Except(open))+Reason("Missing loop",open.Except(seen))+Reason("Reserved",reserved));
  }
- var assigned=new HashSet<Host>();
- var dances=new Queue<Host>(used.Where(h=>!h.Cheer));
- var cheers=new Queue<Host>(used.Where(h=>h.Cheer));
- var targets=origins.Select(h=>assigned.Add(h)?h:(h.Cheer?cheers:dances).Dequeue()).ToArray();
+ for(int i=0;i<need;i++){targets[slots[i]]=used[i];reserved.Add(used[i]);}
+ }
  var map=links.Zip(targets).ToDictionary(p=>p.First,p=>(int)p.Second.Id);
- return new(set with{Moves=set.Moves.Select(m=>map.TryGetValue((m.Id,m.SourceKey),out var id)?m with{Id=id}:m).ToArray()},items,targets.Skip(1).ToArray(),origins.ToArray(),common);
+ return new(set with{Moves=set.Moves.Select(m=>map.TryGetValue((m.Id,m.SourceKey),out var id)?m with{Id=id}:m).ToArray()},items,targets.Skip(1).ToArray(),origins.ToArray(),families);
 
 
 
